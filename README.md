@@ -1,6 +1,11 @@
 # Sabi
 
-A Nigerian everyday-skills companion. The first lesson teaches a trader to record sales in a practice ledger and understand **revenue vs. gross profit**, with animated SVG illustrations, spoken narration (or captions), targeted hints on wrong answers, independent practice, and CSV export.
+A Nigerian everyday-skills companion. The first lesson teaches a trader to record sales and understand **revenue vs. gross profit**.
+
+Two parts:
+
+1. **Web lesson** (`npm start`): a learner-led conversation. Sabi explains, then **waits** for the learner to pick a reply, type in the practice ledger, draw on the shared board, or ask a question. Wrong answers get targeted pictures and tutor marks on the board. Includes independent practice and CSV export.
+2. **Desktop Helper** (`npm run desktop`): an overlay on top of your real screen to guide you through the same sale in **LibreOffice Calc**. You do all the typing and clicking. Sabi points (you show it the cell), lets you draw on screen, and checks the CSV file you saved, using deterministic arithmetic.
 
 See [BUILD_GOAL.md](BUILD_GOAL.md) for the brief and [VERIFICATION.md](VERIFICATION.md) for what was actually checked.
 
@@ -27,6 +32,22 @@ npm test             # unit tests: arithmetic, naira parsing, CSV round-trip, le
 npm run e2e          # real Chromium walkthrough of the whole lesson (needs Playwright's Chromium: npx playwright install chromium)
 npm run demo         # same walkthrough paced for viewing, records demo/sabi-walkthrough.webm
 ```
+
+## Desktop Helper (overlay over real apps)
+
+```bash
+npm run desktop              # installs Electron in overlay/ the first time, then opens the helper panel
+npm run desktop:self-test    # automated smoke test: overlay geometry, callout, emergency stop
+```
+
+- **Click-through ON** (default): your clicks pass to the app underneath. Turn it off or use **Draw on screen** to annotate.
+- **Show me where**: click the cell you are working on; Sabi circles it and shows the instruction there. Sabi cannot see where cells are by itself.
+- **Check my sheet**: reads `~/Documents/Sabi/sales-book.csv` after you save in LibreOffice (Ctrl+S → *Use Text CSV Format*). Formulas such as `=B2*D2` are saved as values by LibreOffice and checked.
+- **Emergency stop**: red button, or **Esc** while the overlay is focused. It hides the overlay, clears marks and stops screen sharing. `Ctrl+Alt+Esc` is registered but may not fire on GNOME Wayland while another app is focused.
+- **Screen sharing** is optional and goes through the system's own picker (xdg-desktop-portal on GNOME). The panel shows a red "sharing" state and a live preview, and the overlay shows a red badge. In this version Sabi does **not** analyse, record or upload the stream.
+- Never does: click, type, or control other applications.
+
+Platform notes (this laptop runs GNOME on **Wayland**): native Wayland windows cannot keep themselves above other apps or read global coordinates, so the helper relaunches itself under **XWayland** (`--ozone-platform=x11`) as an ARGB dock window covering the screen. GPU acceleration is off because the Haswell GPU process crashed during testing.
 
 ## Voice modes (status is always shown in the header)
 

@@ -146,3 +146,11 @@ button.listening { background: var(--red-l); border-color: var(--red); }
 .msg.ok { background: var(--green-l); }
 .msg.answer { border-left: 4px solid var(--focus); }
 .hint-badge { z-index: 2; }
+.teach > * { flex-shrink: 0; }
+.teach { gap: 8px; }
+.controls button { min-height: 38px; padding: 4px 10px; }
+.caption { font-size: 1.1rem; }
+@media (max-height: 800px) {
+  .board-surface { width: min(100%, calc(34vh * 400 / 290)); }
+  .lesson-head h1 { font-size: 1.2rem; }
+}
