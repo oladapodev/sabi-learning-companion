@@ -1,4 +1,4 @@
-import { COLUMNS, Row, expectedForRow } from './ledger';
+import { Row, expectedForRow } from './ledger';
 import { parseAmount } from './money';
 
 /** Guard against spreadsheet formula injection for user-supplied text cells. */
@@ -25,7 +25,6 @@ export function toCSV(rows: Row[]): string {
     ];
     lines.push(cells.join(','));
   }
-  void COLUMNS;
   return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 

@@ -1,0 +1,71 @@
+// Sabi local API server. Holds provider keys server-side; the browser never sees them.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+loadDotEnv(path.join(root, '.env'));
+const PORT = Number(process.env.PORT || 8787);
+const SERVE_DIST = process.argv.includes('--serve-dist');
+const KEY = process.env.AZURE_SPEECH_KEY || '';
+const REGION = process.env.AZURE_SPEECH_REGION || '';
+const VOICE = /^[a-zA-Z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/.test(process.env.AZURE_SPEECH_VOICE || '') ? process.env.AZURE_SPEECH_VOICE : 'en-NG-EzinneNeural';
+
+function loadDotEnv(file) {
+  if (!fs.existsSync(file)) return;
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+const esc = (s) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
+
+async function readJson(req, limit = 8192) {
+  let body = '';
+  for await (const chunk of req) { body += chunk; if (body.length > limit) throw new Error('too large'); }
+  return JSON.parse(body || '{}');
+}
+
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://local');
+  try {
+    if (url.pathname === '/api/status') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE }));
+    }
+    if (url.pathname === '/api/tts' && req.method === 'POST') {
+      if (!KEY || !REGION) { res.writeHead(503); return res.end('Azure Speech is not configured on the server (.env).'); }
+      const { text, rate } = await readJson(req);
+      if (typeof text !== 'string' || !text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
+      const pct = Math.round((Math.min(1.5, Math.max(0.5, Number(rate) || 1)) - 1) * 100);
+      const ssml = `<speak version="1.0" xml:lang="en-NG"><voice name="${VOICE}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${esc(text)}</prosody></voice></speak>`;
+      const t0 = Date.now();
+      const r = await fetch(`https://${encodeURIComponent(REGION)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+        method: 'POST',
+        headers: { 'Ocp-Apim-Subscription-Key': KEY, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'sabi-prototype' },
+        body: ssml,
+      });
+      if (!r.ok) { res.writeHead(502); return res.end(`Azure TTS failed with HTTP ${r.status}`); }
+      const buf = Buffer.from(await r.arrayBuffer());
+      console.log(`[tts] ${text.length} chars -> ${buf.length} bytes in ${Date.now() - t0} ms`);
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
+      return res.end(buf);
+    }
+    if (SERVE_DIST) {
+      const dist = path.join(root, 'dist');
+      let f = path.normalize(path.join(dist, url.pathname));
+      if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html');
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
+      return fs.createReadStream(f).pipe(res);
+    }
+    res.writeHead(404); res.end('not found');
+  } catch (e) {
+    console.error('[server]', e.message);
+    if (!res.headersSent) { res.writeHead(500); res.end('server error'); }
+  }
+});
+server.listen(PORT, '127.0.0.1', () => console.log(`Sabi API on http://127.0.0.1:${PORT} (azure ${KEY && REGION ? 'configured' : 'not configured'})${SERVE_DIST ? ' serving dist/' : ''}`));
