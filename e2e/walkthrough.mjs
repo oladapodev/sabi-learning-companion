@@ -21,7 +21,8 @@ page.on('pageerror', (e) => errors.push(e.message));
 try {
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.getByText('Practice ledger inside Sabi. This is not Microsoft Excel.').waitFor();
-  await page.getByText('Guided lesson · scripted, not AI').waitFor();
+  await page.getByText('Lesson steps: scripted').waitFor();
+  await page.getByText('Your questions: scripted answers (AI off)').waitFor();
   log('labels: practice ledger + scripted/no-AI status visible');
   // Use captions mode so the run is deterministic without a speech engine.
   await page.locator('details.settings summary').click();
