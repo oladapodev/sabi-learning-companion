@@ -1,0 +1,14 @@
+{
+  "name": "sabi-overlay",
+  "private": true,
+  "version": "0.1.0",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron --ozone-platform=x11 .",
+    "self-test": "electron --ozone-platform=x11 . --self-test",
+    "test": "node --test calc-check.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}

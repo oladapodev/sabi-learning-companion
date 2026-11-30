@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-NG"><head><meta charset="utf-8"><title>Sabi Desktop Helper</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:">
+<style>
+  :root { --ink: #2a1f16; --soft: #6a5847; --paper: #fbf5ea; --green: #17734a; --red: #b91c1c; --orange: #d97706; }
+  body { margin: 0; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); font-size: 15px; }
+  header { padding: 10px 14px; border-bottom: 1px solid #e4d6bd; }
+  h1 { font-family: Georgia, serif; font-size: 1.25rem; margin: 0; }
+  .pill { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #fff1c9; border: 1px solid #e5c56a; margin-top: 4px; }
+  main { padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
+  button { font: inherit; font-weight: 600; min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 1.5px solid #cdb995; background: #fff; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  #stop { background: var(--red); border-color: var(--red); color: #fff; font-size: 1.05rem; min-height: 48px; width: 100%; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  section { background: #fffdf8; border: 1px solid #e4d6bd; border-radius: 12px; padding: 10px 12px; }
+  h2 { font-size: 1rem; margin: 0 0 6px; }
+  .say { font-size: 1.1rem; line-height: 1.45; margin: 4px 0 8px; }
+  .muted { color: var(--soft); font-size: .85rem; margin: 4px 0; }
+  .cell { display: inline-block; font-family: monospace; background: #e8f0ff; padding: 0 6px; border-radius: 4px; font-weight: 700; }
+  ul.res { list-style: none; margin: 6px 0 0; padding: 0; }
+  ul.res li { padding: 3px 0; } ul.res li.ok::before { content: '✓ '; color: var(--green); } ul.res li.bad::before { content: '✗ '; color: var(--red); }
+  video { width: 100%; border-radius: 8px; background: #000; display: none; }
+  .sharing { color: var(--red); font-weight: 700; }
+</style></head>
+<body>
+<header>
+  <h1>Sabi Desktop Helper</h1>
+  <span class="pill">Guided steps are scripted, not AI</span>
+  <p class="muted" id="env"></p>
+</header>
+<main>
+  <button id="stop" title="Hides the overlay, clears marks and stops screen sharing">■ EMERGENCY STOP</button>
+  <p class="muted">Also: <b>Esc</b> while the overlay has focus. Global shortcut: <span id="gs">Ctrl+Alt+Esc (may not work on GNOME Wayland)</span>.</p>
+
+  <section aria-label="Overlay controls">
+    <h2>Overlay on your screen</h2>
+    <div class="row">
+      <button id="ov" aria-pressed="false">Show overlay</button>
+      <button id="ct" aria-pressed="true" title="When on, your clicks go to the app underneath">Click-through: ON</button>
+      <button id="draw" aria-pressed="false">✏️ Draw on screen</button>
+      <button id="clear">Clear marks</button>
+    </div>
+    <p class="muted">Sabi never clicks or types in your apps. You do every action. Sabi only points and checks your saved file.</p>
+  </section>
+
+  <section aria-label="Lesson">
+    <h2>Lesson: your sales book in LibreOffice Calc <span class="muted" id="stepno"></span></h2>
+    <p class="say" id="say" aria-live="polite"></p>
+    <div class="row" id="actions"></div>
+    <ul class="res" id="results"></ul>
+  </section>
+
+  <section aria-label="Screen sharing">
+    <h2>Screen sharing <span id="shareState" class="muted">off</span></h2>
+    <p class="muted">Optional. Your system will ask which screen or window to share. Sabi only shows the preview below. It does not record, upload or analyse it in this version.</p>
+    <div class="row"><button id="share">Share my screen…</button><button id="unshare" disabled>Stop sharing</button></div>
+    <video id="preview" muted autoplay playsinline></video>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let st = {}; let stream = null; let i = 0; let lastPoint = null;
+const STEPS = [
+  { say: 'First, open your sales book. LibreOffice will ask how to read the file: just press OK.', open: true },
+  { cell: 'A2', say: 'In cell A2, type what Mama Ngozi sold: Yam.' },
+  { cell: 'B2', say: 'In B2, type how many yams she sold.' },
+  { cell: 'C2', say: 'In C2, type what she PAID for ONE yam: 1200.' },
+  { cell: 'D2', say: 'In D2, type what she sold ONE yam for. Not the total for all five.' },
+  { cell: 'E2', say: 'In E2, let the sheet multiply for you. Type =B2*D2 and press Enter.' },
+  { cell: 'F2', say: 'In F2, total cost. Type =B2*C2 and press Enter.' },
+  { cell: 'G2', say: 'In G2, gross profit. Type =E2-F2 and press Enter.' },
+  { say: 'Now save: press Ctrl+S. When asked, choose "Use Text CSV Format". Then press Check my sheet.', check: true },
+];
+function render() {
+  const s = STEPS[i];
+  $('stepno').textContent = `(${i + 1} of ${STEPS.length})`;
+  $('say').innerHTML = s.cell ? s.say.replace(s.cell, `<span class="cell">${s.cell}</span>`) : s.say;
+  const a = $('actions'); a.innerHTML = '';
+  const btn = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; a.appendChild(b); return b; };
+  if (s.open) btn('Open my sales book', async () => { const p = await sabi.openSheet(); $('results').innerHTML = `<li class="ok">Opened ${p}</li>`; });
+  if (s.cell) btn(`Show me where (${s.cell})`, async () => { await sabi.mode('point'); $('say').textContent = `Click on cell ${s.cell} in your spreadsheet. Sabi will mark it.`; });
+  if (s.check || i > 0) btn('Check my sheet', check);
+  if (i > 0) btn('← Back', () => { i--; render(); });
+  if (i < STEPS.length - 1) btn("Done, next →", () => { i++; lastPoint = null; sabi.clear(); render(); }, 'primary');
+}
+async function check() {
+  const r = await sabi.checkSheet();
+  $('results').innerHTML = (r.savedAt ? `<li class="muted">File last saved ${r.savedAt}</li>` : '') + r.messages.map((m) => `<li class="${m.ok ? 'ok' : 'bad'}"><b>${m.cell}</b> ${m.say}</li>`).join('') + (r.ok ? '<li class="ok"><b>Well done! Your real spreadsheet is correct.</b></li>' : '');
+}
+sabi.on('pointed', (p) => { lastPoint = p; const s = STEPS[i]; sabi.callout({ x: p.x, y: p.y, text: s.say }); render(); });
+sabi.on('state', (s) => {
+  st = s;
+  $('ov').textContent = s.overlay ? 'Hide overlay' : 'Show overlay'; $('ov').setAttribute('aria-pressed', s.overlay);
+  $('ct').textContent = `Click-through: ${s.clickThrough ? 'ON' : 'OFF'}`; $('ct').setAttribute('aria-pressed', s.clickThrough);
+  $('draw').setAttribute('aria-pressed', s.mode === 'draw');
+});
+sabi.on('stop-capture', stopShare);
+$('stop').onclick = () => { stopShare(); sabi.emergencyStop(); };
+$('ov').onclick = () => sabi.overlay(!st.overlay);
+$('ct').onclick = () => sabi.clickThrough(!st.clickThrough);
+$('draw').onclick = () => sabi.mode(st.mode === 'draw' ? 'idle' : 'draw');
+$('clear').onclick = () => sabi.clear();
+$('share').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+    $('preview').srcObject = stream; $('preview').style.display = 'block';
+    $('shareState').textContent = '● sharing'; $('shareState').className = 'sharing';
+    $('unshare').disabled = false; sabi.capturing(true);
+    stream.getVideoTracks()[0].addEventListener('ended', stopShare);
+  } catch (e) { $('shareState').textContent = `not shared (${e.name})`; }
+};
+function stopShare() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null; $('preview').srcObject = null; $('preview').style.display = 'none';
+  $('shareState').textContent = 'off'; $('shareState').className = 'muted'; $('unshare').disabled = true; sabi.capturing(false);
+}
+$('unshare').onclick = stopShare;
+sabi.getState().then((s) => { st = s; $('env').textContent = `Session: ${s.session} · window backend: ${s.ozone} · file: ${s.sheet}`; });
+render();
+</script>
+</body></html>

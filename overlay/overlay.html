@@ -1,0 +1,58 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Sabi overlay</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { position: fixed; inset: 0; }
+  body.draw canvas, body.point canvas { cursor: crosshair; }
+  body.draw, body.point { background: rgba(255, 240, 200, 0.06); }
+  #frame { position: fixed; inset: 0; border: 4px solid transparent; pointer-events: none; }
+  body.draw #frame, body.point #frame { border-color: #d97706; }
+  .badge { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
+  .badge span { background: #2a1f16; color: #fff; padding: 4px 12px; border-radius: 99px; font-size: 13px; font-weight: 600; box-shadow: 0 2px 6px #0004; }
+  .badge .rec { background: #b91c1c; }
+  .callout { position: fixed; pointer-events: none; }
+  .callout svg { position: absolute; left: -60px; top: -60px; overflow: visible; }
+  .callout .ring { fill: none; stroke: #d97706; stroke-width: 4; stroke-dasharray: 260; stroke-dashoffset: 260; animation: draw .8s ease forwards; }
+  .callout .bubble { position: absolute; left: 34px; top: -64px; max-width: 280px; background: #fffbeb; color: #2a1f16; border: 3px solid #d97706; border-radius: 12px; padding: 8px 12px; font-size: 18px; font-weight: 600; box-shadow: 0 4px 14px #0003; opacity: 0; animation: fade .4s ease .5s forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes fade { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .callout .ring, .callout .bubble { animation: none; stroke-dashoffset: 0; opacity: 1; } }
+</style></head>
+<body>
+<canvas id="c"></canvas><div id="frame"></div>
+<div class="badge" id="badge"><span>Sabi overlay · Esc = stop</span></div>
+<div id="callouts"></div>
+<script>
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let mode = 'idle', strokes = [], live = null;
+function size() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; paint(); }
+function paint() {
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); ctx.clearRect(0, 0, innerWidth, innerHeight);
+  ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 4; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const s of live ? [...strokes, live] : strokes) { ctx.beginPath(); s.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+}
+addEventListener('resize', size); size();
+cv.addEventListener('pointerdown', (e) => {
+  if (mode === 'point') { sabi.pointed({ x: e.clientX, y: e.clientY }); return; }
+  if (mode === 'draw') { live = [[e.clientX, e.clientY]]; cv.setPointerCapture(e.pointerId); }
+});
+cv.addEventListener('pointermove', (e) => { if (live) { live.push([e.clientX, e.clientY]); paint(); } });
+cv.addEventListener('pointerup', () => { if (live) { strokes.push(live); live = null; paint(); } });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') sabi.escape(); if ((e.ctrlKey) && e.key === 'z') { strokes.pop(); paint(); } });
+function clearAll() { strokes = []; live = null; paint(); document.getElementById('callouts').innerHTML = ''; }
+sabi.on('clear', clearAll);
+sabi.on('callout', ({ x, y, text }) => {
+  const box = document.getElementById('callouts');
+  box.innerHTML = '';
+  const d = document.createElement('div'); d.className = 'callout'; d.style.left = x + 'px'; d.style.top = y + 'px';
+  d.innerHTML = '<svg width="120" height="120"><ellipse class="ring" cx="60" cy="60" rx="46" ry="26"/></svg>';
+  const b = document.createElement('div'); b.className = 'bubble'; b.textContent = text; d.appendChild(b);
+  box.appendChild(d);
+});
+sabi.on('state', (s) => {
+  mode = s.mode; document.body.className = s.mode;
+  document.getElementById('badge').innerHTML = '<span>Sabi overlay · Esc = stop</span>' + (s.mode === 'draw' ? '<span>Drawing</span>' : s.mode === 'point' ? '<span>Click the cell you are working on</span>' : '<span>Click-through</span>') + (s.capturing ? '<span class="rec">● Screen shared with Sabi</span>' : '');
+});
+</script>
+</body></html>
