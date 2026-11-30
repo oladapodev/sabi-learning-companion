@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { parseSSE } from '../src/lib/ai';
+import { parseNDJSON } from '../src/lib/ai';
 import { initialLesson, lessonReducer } from '../src/lib/lesson';
 
 describe('AI client + conversation', () => {
-  it('parses server-sent events', () => {
-    const ev = parseSSE('event: sentence\ndata: {"text":"Hi."}\n\nevent: done\ndata: {"provider":"Groq","action":"show_me"}');
-    expect(ev.map((e) => e.event)).toEqual(['sentence', 'done']);
+  it('parses NDJSON beats and keeps the unfinished line', () => {
+    const { items, rest } = parseNDJSON('{"type":"beat","say":"Hi."}\n{"type":"done","provider":"Groq"}\n{"type":"be');
+    expect(items.map((e) => e.type)).toEqual(['beat', 'done']);
+    expect(rest).toBe('{"type":"be');
   });
   it('streams sentences into one AI bubble without advancing the lesson', () => {
     let s = lessonReducer(initialLesson, { type: 'AI_START', text: 'what is profit?' });

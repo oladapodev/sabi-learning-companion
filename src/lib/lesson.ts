@@ -21,7 +21,9 @@ export interface ExplainStep extends Base { kind: 'explain'; choices: Choice[] }
 export interface InputStep extends Base { kind: 'input'; row: number; col: ColumnKey; check: (raw: string) => Feedback; practice?: boolean }
 /** The learner draws on the board; the stroke's position is checked against target regions. */
 export interface BoardStep extends Base { kind: 'board'; checkStroke: (s: Stroke) => Feedback; practice?: boolean }
-export type Step = ExplainStep | InputStep | BoardStep;
+/** A multiple-choice question drawn on the board; the learner taps an option. Checked deterministically. */
+export interface QuizStep extends Base { kind: 'quiz'; practice?: boolean; question: string; options: Choice[]; answer: string; wrong: Record<string, string> }
+export type Step = ExplainStep | InputStep | BoardStep | QuizStep;
 
 const num = (raw: string) => parseAmount(raw);
 const OK: Choice = { id: 'next', label: 'Okay, I understand' };
@@ -88,6 +90,12 @@ export const LESSON: Step[] = [
   { kind: 'explain', id: 'revenue-explain', scene: 'revenue-multiply',
     say: 'Revenue means all the money that came in from selling. Five yams, two thousand naira each. Can you work out the total?',
     choices: [{ id: 'next', label: 'Let me try' }, { id: 'ask:what is revenue', label: 'What is revenue?' }, { id: 'ask:why multiply', label: 'Why multiply?' }] },
+  { kind: 'quiz', id: 'quiz-revenue', scene: 'revenue-multiply',
+    say: 'Quick check before you type. Which sum gives her revenue? Tap your answer on the board.',
+    question: 'Which sum gives her revenue?',
+    options: [{ id: 'add', label: '5 + ₦2,000' }, { id: 'times', label: '5 × ₦2,000' }, { id: 'minus', label: '₦2,000 − 5' }],
+    answer: 'times',
+    wrong: { add: 'Not quite. Adding mixes yams with money. Each of the five yams brings two thousand, so we multiply.', minus: 'Not quite. Taking away makes the money smaller, but she sold five yams. Each one brings two thousand, so we multiply.' } },
   { kind: 'input', id: 'revenue', scene: 'revenue-multiply', row: 0, col: 'revenue',
     say: 'Type the revenue in the Revenue box.',
     check: moneyCheck(10000, [
@@ -169,6 +177,7 @@ export type LessonEvent =
   | { type: 'BACK' } | { type: 'RESTART' }
   | { type: 'SUBMIT'; raw: string }
   | { type: 'DRAW'; stroke: Stroke }
+  | { type: 'QUIZ'; option: string; label?: string }
   | { type: 'ASK'; text: string; note?: string }
   | { type: 'AI_START'; text: string }
   | { type: 'AI_SENTENCE'; text: string }
@@ -239,6 +248,13 @@ export function lessonReducer(s: LessonState, e: LessonEvent): LessonState {
     case 'SUBMIT': {
       if (step.kind !== 'input') return s;
       return graded(learner(s, e.raw.trim() || '(empty)'), step, step.check(e.raw));
+    }
+    case 'QUIZ': {
+      if (step.kind !== 'quiz') return s;
+      const opt = step.options.find((o) => o.id === e.option);
+      if (!opt) return s;
+      const fb: Feedback = e.option === step.answer ? { ok: true, say: 'Yes! Five yams, two thousand naira each: we multiply.' } : { ok: false, say: step.wrong[e.option] ?? 'Not quite. Try another one.', scene: 'hint-forgot-multiply' };
+      return graded(learner(s, e.label ?? opt.label), step, fb);
     }
     case 'DRAW': {
       if (step.kind !== 'board' || e.stroke.by !== 'learner' || e.stroke.tool === 'eraser' || e.stroke.points.length < 3) return s;

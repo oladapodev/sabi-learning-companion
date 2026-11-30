@@ -1,26 +1,26 @@
-/** Client for the server's streamed AI tutor (/api/tutor). Keys never reach the browser. */
-export type AiAction = 'none' | 'show_me' | 'highlight_target' | 'repeat_step';
+/** Client for the server's streamed AI tutor (/api/tutor): NDJSON "beats". Keys never reach the browser. */
+import { validateOps } from '../../shared/ops.mjs';
+import type { Op } from '../board/layout';
+
+export interface Beat { say: string; ops: Op[] }
 export interface AiHandlers {
   onProvider?: (name: string, model: string) => void;
   onFirst?: (ms: number) => void;
-  onSentence: (text: string) => void;
+  onBeat: (b: Beat) => void;
   onBlocked?: (reason: string) => void;
   onFallback?: (from: string, reason: string) => void;
-  onDone: (info: { provider: string; model: string; ms: number; blocked: number; action: AiAction }) => void;
+  onDone: (info: { provider: string; model: string; ms: number; blocked: number }) => void;
   onError: (message: string) => void;
 }
-export interface AiRequest { question: string; stepId: string; stepSay: string; log: Array<{ from: string; text: string }> }
+export interface AiRequest { question: string; stepId: string; stepSay: string; log: Array<{ from: string; text: string }>; board?: string }
 
-const ACTIONS: AiAction[] = ['none', 'show_me', 'highlight_target', 'repeat_step'];
-
-export function parseSSE(chunk: string): Array<{ event: string; data: unknown }> {
-  const out: Array<{ event: string; data: unknown }> = [];
-  for (const block of chunk.split('\n\n')) {
-    const ev = /^event: (.+)$/m.exec(block)?.[1];
-    const data = /^data: (.+)$/m.exec(block)?.[1];
-    if (ev && data) { try { out.push({ event: ev, data: JSON.parse(data) }); } catch { /* skip */ } }
-  }
-  return out;
+/** Parse complete NDJSON lines; returns parsed objects and the unfinished remainder. */
+export function parseNDJSON(buf: string): { items: Array<Record<string, any>>; rest: string } {
+  const lines = buf.split('\n');
+  const rest = lines.pop() ?? '';
+  const items: Array<Record<string, any>> = [];
+  for (const l of lines) { const t = l.trim(); if (!t) continue; try { items.push(JSON.parse(t)); } catch { /* skip */ } }
+  return { items, rest };
 }
 
 export async function askTutor(req: AiRequest, h: AiHandlers, signal: AbortSignal): Promise<void> {
@@ -28,36 +28,34 @@ export async function askTutor(req: AiRequest, h: AiHandlers, signal: AbortSigna
   try {
     res = await fetch('/api/tutor', { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(req) });
   } catch (e) {
-    if (!signal.aborted) h.onError(`Could not reach the Sabi server (${(e as Error).message}).`);
+    if (!signal.aborted) h.onError('Sabi could not reach its server.');
     return;
   }
-  if (!res.ok || !res.body) { h.onError(`AI unavailable: ${(await res.text().catch(() => '')).slice(0, 120) || res.status}`); return; }
+  if (!res.ok || !res.body) { h.onError(res.status === 503 ? 'Live answers are off right now.' : 'Live answers are not available right now.'); return; }
   const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = ''; let finished = false;
   try {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buf += dec.decode(value, { stream: true });
-      const cut = buf.lastIndexOf('\n\n');
-      if (cut < 0) continue;
-      const ready = buf.slice(0, cut); buf = buf.slice(cut + 2);
-      for (const { event, data } of parseSSE(ready)) {
-        const d = data as Record<string, any>;
-        if (event === 'provider') h.onProvider?.(d.name, d.model);
-        else if (event === 'first') h.onFirst?.(d.ms);
-        else if (event === 'sentence' && typeof d.text === 'string') h.onSentence(d.text.slice(0, 300));
-        else if (event === 'blocked') h.onBlocked?.(d.reason);
-        else if (event === 'fallback') h.onFallback?.(d.from, d.reason);
-        else if (event === 'error') { finished = true; h.onError(d.message); }
-        else if (event === 'done') {
-          finished = true;
-          h.onDone({ provider: d.provider, model: d.model, ms: d.ms, blocked: d.blocked, action: ACTIONS.includes(d.action) ? d.action : 'none' });
+      const parsed = parseNDJSON(buf + dec.decode(value, { stream: true }));
+      buf = parsed.rest;
+      for (const d of parsed.items) {
+        if (d.type === 'provider') h.onProvider?.(d.name, d.model);
+        else if (d.type === 'first') h.onFirst?.(d.ms);
+        else if (d.type === 'beat') {
+          const say = typeof d.say === 'string' ? d.say.slice(0, 300) : '';
+          const { ops } = validateOps(d.ops, { stepId: req.stepId });
+          if (say || ops.length) h.onBeat({ say, ops: ops as Op[] });
         }
+        else if (d.type === 'blocked') h.onBlocked?.(d.reason);
+        else if (d.type === 'fallback') h.onFallback?.(d.from, d.reason);
+        else if (d.type === 'error') { finished = true; h.onError(d.message); }
+        else if (d.type === 'done') { finished = true; h.onDone({ provider: d.provider, model: d.model, ms: d.ms, blocked: d.blocked }); }
       }
     }
-  } catch (e) {
-    if (!signal.aborted) h.onError(`The AI connection dropped (${(e as Error).message}).`);
+  } catch {
+    if (!signal.aborted) h.onError('The live answer was cut off.');
     return;
   }
-  if (!finished && !signal.aborted) h.onError('The AI reply ended unexpectedly.');
+  if (!finished && !signal.aborted) h.onError('The live answer ended early.');
 }

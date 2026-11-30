@@ -11,7 +11,7 @@ const answers: Record<string, LessonEvent> = {
   item: { type: 'SUBMIT', raw: 'Yam' }, qty: { type: 'SUBMIT', raw: '5' }, cost: { type: 'SUBMIT', raw: '1200' }, price: { type: 'SUBMIT', raw: '2000' },
   revenue: { type: 'SUBMIT', raw: '10000' }, 'total-cost': { type: 'SUBMIT', raw: '6000' }, profit: { type: 'SUBMIT', raw: '4000' },
   'circle-one': { type: 'DRAW', stroke: circle(YAM_RECTS[1]) }, 'p-tag': { type: 'DRAW', stroke: circle(SELL_TAG) },
-  'p-revenue': { type: 'SUBMIT', raw: '40,000' }, 'p-cost': { type: 'SUBMIT', raw: '₦28,000' }, 'p-profit': { type: 'SUBMIT', raw: '12000' },
+  'p-revenue': { type: 'SUBMIT', raw: '40,000' }, 'quiz-revenue': { type: 'QUIZ', option: 'times' }, 'p-cost': { type: 'SUBMIT', raw: '₦28,000' }, 'p-profit': { type: 'SUBMIT', raw: '12000' },
 };
 function goTo(id: string): LessonState {
   let s = initialLesson; let guard = 0;

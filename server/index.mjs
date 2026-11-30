@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildVoiceMatrix, parseYarnVoices, AZURE_VOICES } from '../shared/languages.mjs';
+import { validateOps, actionToOps } from '../shared/ops.mjs';
 import { checkSentence, parseAction, takeSentences, systemPrompt, BLOCKED_REPLACEMENT } from '../shared/guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,7 +25,7 @@ function loadDotEnv(file) {
 }
 
 const PROVIDERS = [
-  process.env.GROQ_API_KEY && { name: 'Groq', model: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, extra: { reasoning_effort: 'low', max_tokens: 600 } },
+  process.env.GROQ_API_KEY && { name: 'Groq', model: 'openai/gpt-oss-120b', url: /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.GROQ_BASE_URL || '') ? `${process.env.GROQ_BASE_URL}/openai/v1/chat/completions` : 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, extra: { reasoning_effort: 'low', max_tokens: 600 } },
   process.env.DEEPSEEK_API_KEY && { name: 'DeepSeek', model: 'deepseek-flash', url: 'https://api.deepseek.com/chat/completions', key: process.env.DEEPSEEK_API_KEY, extra: { thinking: { type: 'disabled' }, max_tokens: 400 } },
 ].filter(Boolean);
 
@@ -153,6 +154,14 @@ const elVoice = (g) => {
 const ttsInfo = new Map(); // rid → { provider, voice, firstByteMs, fallbackReason }
 const remember = (rid, info) => { if (!rid) return; ttsInfo.set(rid, info); if (ttsInfo.size > 200) ttsInfo.delete(ttsInfo.keys().next().value); };
 
+// Replay audio: every finished /api/tts response is kept by its request id so replays and video export can use it.
+const AUDIO_DIR = path.resolve(process.env.SABI_AUDIO_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cache', 'audio'));
+const RID_OK = /^[a-z0-9]{6,40}$/;
+function keepAudio(rid, parts, complete) {
+  if (!rid || !RID_OK.test(rid) || !complete || !parts.length) return;
+  try { fs.mkdirSync(AUDIO_DIR, { recursive: true }); fs.writeFileSync(path.join(AUDIO_DIR, `${rid}.mp3`), Buffer.concat(parts)); } catch { /* best effort */ }
+}
+
 async function primaryTts(req, res, { text, rate, gender, rid }) {
   const ac = new AbortController();
   res.on('close', () => ac.abort());
@@ -182,7 +191,9 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
           res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-voice': 'elevenlabs' });
           res.write(firstChunk.value);
           let bytes = firstChunk.value.length;
-          try { for (let c = await it.next(); !c.done; c = await it.next()) { bytes += c.value.length; res.write(c.value); } } catch { /* client stopped (barge-in) */ }
+          const parts = [Buffer.from(firstChunk.value)];
+          try { for (let c = await it.next(); !c.done; c = await it.next()) { bytes += c.value.length; parts.push(Buffer.from(c.value)); res.write(c.value); } } catch { /* client stopped (barge-in) */ }
+          keepAudio(rid, parts, !ac.signal.aborted);
           remember(rid, { provider: 'elevenlabs', voice: `${v.name} (${v.accent})`, firstByteMs: fb });
           console.log(`[tts] elevenlabs ${v.name} ${text.length} chars, first byte ${fb} ms, ${bytes} bytes in ${Date.now() - t0} ms${ac.signal.aborted ? ' STOPPED' : ''}`);
           return res.end();
@@ -202,7 +213,9 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
   if (!r?.ok) { remember(rid, { provider: 'none', fallbackReason: reason }); res.writeHead(502); return res.end(`${reason}; Azure fallback failed too.`); }
   res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-voice': 'azure-fallback' });
   let fb = 0, bytes = 0;
-  try { for await (const c of r.body) { if (!fb) { fb = Date.now() - t0; remember(rid, { provider: 'azure', voice: `${az} (Nigerian English)`, firstByteMs: fb, fallbackReason: reason }); } bytes += c.length; res.write(c); } } catch { /* stopped */ }
+  const parts = [];
+  try { for await (const c of r.body) { parts.push(Buffer.from(c)); if (!fb) { fb = Date.now() - t0; remember(rid, { provider: 'azure', voice: `${az} (Nigerian English)`, firstByteMs: fb, fallbackReason: reason }); } bytes += c.length; res.write(c); } } catch { /* stopped */ }
+  keepAudio(rid, parts, !ac.signal.aborted);
   console.log(`[tts] azure fallback (${reason}) ${text.length} chars, first byte ${fb} ms, ${bytes} bytes`);
   return res.end();
 }
@@ -222,14 +235,16 @@ const server = http.createServer(async (req, res) => {
       const question = String(body.question || '').slice(0, 500).trim();
       const stepId = String(body.stepId || '').slice(0, 40);
       const stepSay = String(body.stepSay || '').slice(0, 600);
+      const boardCtx = String(body.board || '').slice(0, 300);
       const recentLog = (Array.isArray(body.log) ? body.log : []).slice(-6).map((m) => `${m.from === 'tutor' ? 'Sabi' : 'Learner'}: ${String(m.text).slice(0, 300)}`).join('\n');
       if (!question) { res.writeHead(400); return res.end('empty question'); }
       if (!PROVIDERS.length) { res.writeHead(503); return res.end('No AI provider configured on the server.'); }
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-      const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
+      // Streamed beats (NDJSON): one JSON object per line. {type:'beat', say, ops} is shown + spoken immediately.
+      res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', connection: 'keep-alive' });
+      const send = (type, data) => res.write(JSON.stringify({ type, ...data }) + '\n');
       const ac = new AbortController();
       res.on('close', () => ac.abort());
-      const messages = [{ role: 'system', content: systemPrompt({ stepId, stepSay, recentLog }) }, { role: 'user', content: question }];
+      const messages = [{ role: 'system', content: systemPrompt({ stepId, stepSay, recentLog }) }, { role: 'user', content: boardCtx ? `${question}\n\n(The learner is pointing at this on the board: ${boardCtx})` : question }];
       const t0 = Date.now();
       let emitted = 0, blocked = 0, action = null;
       const handle = (sentence) => {
@@ -239,12 +254,12 @@ const server = http.createServer(async (req, res) => {
         if (!clean) return;
         if (emitted >= 4) return;
         const v = checkSentence(clean, stepId);
-        if (v.ok) { if (!emitted) send('first', { ms: Date.now() - t0 }); emitted++; send('sentence', { text: clean }); }
+        if (v.ok) { if (!emitted) send('first', { ms: Date.now() - t0 }); emitted++; send('beat', { say: clean, ops: [] }); }
         else {
           blocked++;
           send('blocked', { reason: v.reason });
           const rep = BLOCKED_REPLACEMENT[v.reason];
-          if (rep && emitted < 4) { emitted++; send('sentence', { text: rep }); }
+          if (rep && emitted < 4) { emitted++; send('beat', { say: rep, ops: [] }); }
         }
       };
       for (const p of PROVIDERS) {
@@ -262,7 +277,10 @@ const server = http.createServer(async (req, res) => {
           });
           if (buf.trim()) handle(buf.trim());
           clearTimeout(timer);
-          if (!emitted) { send('sentence', { text: "Sorry, I don't have a good answer for that. Try asking in another way." }); }
+          if (!emitted) { send('beat', { say: "Sorry, I don't have a good answer for that. Try asking in another way.", ops: [] }); }
+          const { ops } = validateOps(actionToOps(action), { stepId });
+          if (ops.length) send('beat', { say: '', ops });
+          send('wait', { type: 'answer' });
           send('done', { provider: p.name, model: p.model, ms: Date.now() - t0, blocked, action: action || 'none' });
           console.log(`[tutor] ${p.name} ${Date.now() - t0} ms, ${emitted} sentences, ${blocked} blocked, action ${action || 'none'}`);
           return res.end();
@@ -407,6 +425,13 @@ const server = http.createServer(async (req, res) => {
       const gender = q.voice === 'male' ? 'male' : 'female';
       const rid = typeof q.rid === 'string' ? q.rid.slice(0, 40) : '';
       return primaryTts(req, res, { text, rate: Number(q.rate) || 1, gender, rid });
+    }
+    if (url.pathname.startsWith('/api/audio/')) {
+      const rid = url.pathname.slice(11).replace(/\.mp3$/, '');
+      const f = path.join(AUDIO_DIR, `${rid}.mp3`);
+      if (!RID_OK.test(rid) || !fs.existsSync(f)) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=86400' });
+      return res.end(fs.readFileSync(f));
     }
     if (url.pathname === '/api/tts-info') {
       res.writeHead(200, { 'content-type': 'application/json' });

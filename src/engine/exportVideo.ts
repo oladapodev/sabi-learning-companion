@@ -1,0 +1,76 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { BoardScene } from '../board/BoardScene';
+import { SalesBookStatic } from '../board/SalesBook';
+import { stateAt, type Session } from './recorder';
+
+/** Real-time, cancellable WebM export. Missing cached speech is reported, never silently invented. */
+export async function exportVideo(session: Session, signal: AbortSignal, onProgress: (n: number) => void): Promise<Blob> {
+  if (!HTMLCanvasElement.prototype.captureStream || typeof MediaRecorder === 'undefined') throw new Error('Video export needs Chrome or Edge.');
+  const canvas = document.createElement('canvas'); canvas.width = 1280; canvas.height = 720;
+  const ctx = canvas.getContext('2d')!;
+  const audio = new AudioContext();
+  await audio.resume();
+  const destination = audio.createMediaStreamDestination();
+  // A silent source keeps an audio track in captions-only recordings too.
+  const silent = audio.createOscillator(), gain = audio.createGain(); gain.gain.value = 0;
+  silent.connect(gain).connect(destination); silent.start();
+  const sources: AudioBufferSourceNode[] = [];
+  let recorder: MediaRecorder | undefined;
+  try {
+    const clips = new Map<string, AudioBuffer>();
+    for (const e of session.events.filter(e => e.kind === 'audio')) {
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      if (clips.has(e.payload.rid)) continue;
+      const r = await fetch(`/api/audio/${encodeURIComponent(e.payload.rid)}`, { signal });
+      if (!r.ok) throw new Error('A saved voice clip is missing. Replay audio needs the original Sabi server cache.');
+      clips.set(e.payload.rid, await audio.decodeAudioData(await r.arrayBuffer()));
+    }
+    const stream = canvas.captureStream(20);
+    destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!mimeType) throw new Error('This browser cannot record WebM. Try Chrome or Edge.');
+    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2500000 });
+    const chunks: BlobPart[] = [];
+    const finished = new Promise<Blob>((resolve, reject) => {
+      recorder!.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      recorder!.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
+      recorder!.onerror = () => reject(new Error('Video recording failed.'));
+    });
+    recorder.start(250);
+    const start = performance.now(), audioStart = audio.currentTime + 0.08;
+    for (const e of session.events.filter(e => e.kind === 'audio')) {
+      const buffer = clips.get(e.payload.rid); if (!buffer) continue;
+      const node = audio.createBufferSource(); node.buffer = buffer; node.connect(destination);
+      const end = session.events.find(x => x.kind === 'audio.end' && x.payload.rid === e.payload.rid && x.t >= e.t);
+      node.start(audioStart + e.t / 1000, 0, Math.min(buffer.duration, ((end?.t ?? session.duration) - e.t) / 1000)); sources.push(node);
+    }
+    const duration = Math.max(500, session.duration);
+    do {
+      if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+      const t = Math.min(duration, performance.now() - start), st = stateAt(session.events, t);
+      const cam = st.camera ?? { x: 0, y: 0, zoom: 0.75 };
+      const scene = renderToStaticMarkup(createElement(BoardScene, { objects: st.objects, mode: 'static', t, renderTableStatic: o => createElement(SalesBookStatic, { o }) }));
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><style>:root{--ink:#1E2125;--muted:#6B6F76;--line:#E8E4DC;--primary:#0F7B4F;--on-primary:white;--paper:#FBFAF7}.hand{font-family:cursive}.quiz-opt rect{fill:#fff;stroke:#E8E4DC}.quiz-dot{fill:#E3F2EA}</style><defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#E4DFD5"/></pattern></defs><rect width="1280" height="720" fill="#FBFAF7"/><rect width="1280" height="720" fill="url(#dots)"/><g transform="scale(${cam.zoom}) translate(${-cam.x} ${-cam.y})">${scene}${st.cursor?.visible ? `<path transform="translate(${st.cursor.x} ${st.cursor.y})" d="M0 0v24l7-7 6 10 4-2-6-10h10z" fill="#0F7B4F"/>` : ''}</g></svg>`;
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      try { const img = new Image(); img.src = url; await img.decode(); ctx.drawImage(img, 0, 0); } finally { URL.revokeObjectURL(url); }
+      if (st.caption) {
+        ctx.font = '20px Inter, sans-serif';
+        const words = st.caption.split(' '), lines: string[] = []; let line = '';
+        for (const word of words) { if (ctx.measureText(`${line} ${word}`).width > 1080) { lines.push(line); line = word; } else line = line ? `${line} ${word}` : word; } if (line) lines.push(line);
+        const h = lines.length * 28 + 24; ctx.fillStyle = '#1E2125'; ctx.fillRect(70, 700 - h, 1140, h); ctx.fillStyle = 'white'; ctx.textAlign = 'center'; lines.forEach((l, i) => ctx.fillText(l, 640, 700 - h + 30 + i * 28));
+      }
+      onProgress(t / duration);
+      if (t >= duration) break;
+      await new Promise(r => setTimeout(r, 50));
+    } while (true);
+    recorder.stop(); const blob = await finished; stream.getTracks().forEach(t => t.stop()); return blob;
+  } finally {
+    if (recorder?.state === 'recording') recorder.stop();
+    sources.forEach(s => { try { s.stop(); } catch { /* already ended */ } }); silent.stop(); await audio.close();
+  }
+}
+
+export function downloadVideo(blob: Blob, id: string) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `sabi-${id}.webm`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+}

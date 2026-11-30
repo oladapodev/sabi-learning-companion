@@ -22,8 +22,13 @@
     "tts:pregen": "node scripts/pregen-yarn.mjs"
   },
   "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/kalam": "^5.3.0",
+    "lucide-react": "^1.84.0",
+    "perfect-freehand": "^1.2.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "roughjs": "^4.6.6"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
