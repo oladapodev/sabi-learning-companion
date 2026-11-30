@@ -11,3 +11,4 @@ demo/*.webm
 demo/*.mp4
 demo/failure.png
 demo/exported-sales.csv
+overlay/node_modules/
