@@ -154,7 +154,7 @@ function practiceCheck(expected: number, unit: number, what: 'revenue' | 'cost')
 }
 
 /* ---------- conversation state machine ---------- */
-export interface Msg { from: 'tutor' | 'learner'; text: string; kind?: 'hint' | 'ok' | 'answer' }
+export interface Msg { from: 'tutor' | 'learner'; text: string; kind?: 'hint' | 'ok' | 'answer' | 'ai'; via?: string; pending?: boolean }
 export interface LessonState {
   index: number;
   attempts: Record<string, number>;
@@ -169,12 +169,20 @@ export type LessonEvent =
   | { type: 'BACK' } | { type: 'RESTART' }
   | { type: 'SUBMIT'; raw: string }
   | { type: 'DRAW'; stroke: Stroke }
-  | { type: 'ASK'; text: string };
+  | { type: 'ASK'; text: string; note?: string }
+  | { type: 'AI_START'; text: string }
+  | { type: 'AI_SENTENCE'; text: string }
+  | { type: 'AI_END'; via: string }
+  | { type: 'AI_FAIL'; text: string; reason: string };
 
 export const initialLesson: LessonState = { index: 0, attempts: {}, feedback: null, finished: false, log: [{ from: 'tutor', text: LESSON[0].say }], turn: 0 };
 
 const tutor = (s: LessonState, text: string, kind?: Msg['kind']): LessonState => ({ ...s, log: [...s.log, { from: 'tutor', text, kind }], turn: s.turn + 1 });
 const learner = (s: LessonState, text: string): LessonState => ({ ...s, log: [...s.log, { from: 'learner', text }] });
+function lastPendingAi(s: LessonState) {
+  for (let i = s.log.length - 1; i >= 0; i--) if (s.log[i].kind === 'ai' && s.log[i].pending) return i;
+  return -1;
+}
 function enter(s: LessonState, index: number): LessonState {
   return tutor({ ...s, index, feedback: null }, LESSON[index].say);
 }
@@ -195,6 +203,30 @@ export function lessonReducer(s: LessonState, e: LessonEvent): LessonState {
     case 'ASK': {
       const q = e.text.trim(); if (!q) return s;
       return tutor(learner(s, q), answerQuestion(q, step.id), 'answer');
+    }
+    case 'AI_START': {
+      const q = e.text.trim(); if (!q) return s;
+      return { ...learner(s, q), log: [...learner(s, q).log, { from: 'tutor', text: '', kind: 'ai', pending: true }] };
+    }
+    case 'AI_SENTENCE': {
+      const i = lastPendingAi(s); if (i < 0) return s;
+      const log = s.log.slice(); log[i] = { ...log[i], text: (log[i].text ? log[i].text + ' ' : '') + e.text };
+      return { ...s, log };
+    }
+    case 'AI_END': {
+      const i = lastPendingAi(s); if (i < 0) return s;
+      const log = s.log.slice(); log[i] = { ...log[i], pending: false, via: e.via };
+      if (!log[i].text) log.splice(i, 1);
+      return { ...s, log };
+    }
+    case 'AI_FAIL': {
+      // Drop the unfinished AI bubble only if it is empty; then give the scripted answer, clearly labelled.
+      const i = lastPendingAi(s);
+      let log = s.log.slice();
+      if (i >= 0) { if (log[i].text) log[i] = { ...log[i], pending: false, via: 'AI (stopped)' }; else log.splice(i, 1); }
+      const base = { ...s, log };
+      if (i >= 0 && s.log[i].text) return base;
+      return tutor(base, answerQuestion(e.text, step.id), 'answer');
     }
     case 'CHOOSE': {
       if (e.id === 'back') return lessonReducer(learner(s, e.label ?? 'Go back'), { type: 'BACK' });

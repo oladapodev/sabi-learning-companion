@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkSentence, parseAction, takeSentences, systemPrompt, BLOCKED_REPLACEMENT } from '../shared/guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 loadDotEnv(path.join(root, '.env'));
@@ -17,6 +18,33 @@ function loadDotEnv(file) {
   for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+const PROVIDERS = [
+  process.env.GROQ_API_KEY && { name: 'Groq', model: 'openai/gpt-oss-120b', url: 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, extra: { reasoning_effort: 'low', max_tokens: 600 } },
+  process.env.DEEPSEEK_API_KEY && { name: 'DeepSeek', model: 'deepseek-flash', url: 'https://api.deepseek.com/chat/completions', key: process.env.DEEPSEEK_API_KEY, extra: { thinking: { type: 'disabled' }, max_tokens: 400 } },
+].filter(Boolean);
+
+/** Stream one provider; calls onText for each content delta. Throws on HTTP/network failure. */
+async function streamProvider(p, messages, signal, onText) {
+  const r = await fetch(p.url, {
+    method: 'POST', signal,
+    headers: { authorization: `Bearer ${p.key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: p.model, messages, stream: true, temperature: 0.4, ...p.extra }),
+  });
+  if (!r.ok) throw new Error(`${p.name} HTTP ${r.status}`);
+  const dec = new TextDecoder(); let buf = '';
+  for await (const chunk of r.body) {
+    buf += dec.decode(chunk, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') return;
+      try { const t = JSON.parse(data).choices?.[0]?.delta?.content; if (t) onText(t); } catch { /* ignore keep-alives */ }
+    }
   }
 }
 
@@ -35,7 +63,67 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
-      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE }));
+      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })) }));
+    }
+    // AI tutor: streamed, sentence-validated replies as Server-Sent Events.
+    if (url.pathname === '/api/tutor' && req.method === 'POST') {
+      const body = await readJson(req, 16000);
+      const question = String(body.question || '').slice(0, 500).trim();
+      const stepId = String(body.stepId || '').slice(0, 40);
+      const stepSay = String(body.stepSay || '').slice(0, 600);
+      const recentLog = (Array.isArray(body.log) ? body.log : []).slice(-6).map((m) => `${m.from === 'tutor' ? 'Sabi' : 'Learner'}: ${String(m.text).slice(0, 300)}`).join('\n');
+      if (!question) { res.writeHead(400); return res.end('empty question'); }
+      if (!PROVIDERS.length) { res.writeHead(503); return res.end('No AI provider configured on the server.'); }
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+      const send = (ev, data) => res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
+      const ac = new AbortController();
+      res.on('close', () => ac.abort());
+      const messages = [{ role: 'system', content: systemPrompt({ stepId, stepSay, recentLog }) }, { role: 'user', content: question }];
+      const t0 = Date.now();
+      let emitted = 0, blocked = 0, action = null;
+      const handle = (sentence) => {
+        const a = parseAction(sentence);
+        if (a) { action = a; return; }
+        const clean = sentence.replace(/[*_#`>]/g, '').trim();
+        if (!clean) return;
+        if (emitted >= 4) return;
+        const v = checkSentence(clean, stepId);
+        if (v.ok) { if (!emitted) send('first', { ms: Date.now() - t0 }); emitted++; send('sentence', { text: clean }); }
+        else {
+          blocked++;
+          send('blocked', { reason: v.reason });
+          const rep = BLOCKED_REPLACEMENT[v.reason];
+          if (rep && emitted < 4) { emitted++; send('sentence', { text: rep }); }
+        }
+      };
+      for (const p of PROVIDERS) {
+        if (ac.signal.aborted) break;
+        let buf = '';
+        const pc = new AbortController();
+        ac.signal.addEventListener('abort', () => pc.abort());
+        const timer = setTimeout(() => pc.abort(new Error('timeout')), 20000);
+        try {
+          send('provider', { name: p.name, model: p.model });
+          await streamProvider(p, messages, pc.signal, (t) => {
+            buf += t;
+            const [ss, rest] = takeSentences(buf); buf = rest;
+            ss.forEach(handle);
+          });
+          if (buf.trim()) handle(buf.trim());
+          clearTimeout(timer);
+          if (!emitted) { send('sentence', { text: "Sorry, I don't have a good answer for that. Try asking in another way." }); }
+          send('done', { provider: p.name, model: p.model, ms: Date.now() - t0, blocked, action: action || 'none' });
+          console.log(`[tutor] ${p.name} ${Date.now() - t0} ms, ${emitted} sentences, ${blocked} blocked, action ${action || 'none'}`);
+          return res.end();
+        } catch (e) {
+          clearTimeout(timer);
+          console.log(ac.signal.aborted ? `[tutor] ${p.name} stopped by learner` : `[tutor] ${p.name} failed: ${e.message}`);
+          if (emitted || ac.signal.aborted) break;
+          send('fallback', { from: p.name, reason: String(e.message).slice(0, 120) });
+        }
+      }
+      if (!res.writableEnded) { send('error', { message: emitted ? 'The AI stopped early.' : 'No AI provider answered.' }); res.end(); }
+      return;
     }
     // Streaming variant: the browser starts playing MP3 while Azure is still synthesising.
     if (url.pathname === '/api/tts-stream' && req.method === 'GET') {
@@ -76,6 +164,12 @@ const server = http.createServer(async (req, res) => {
       console.log(`[tts] ${text.length} chars -> ${buf.length} bytes in ${Date.now() - t0} ms`);
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
       return res.end(buf);
+    }
+    if (url.pathname === '/voice-sample.mp3') {
+      const f = path.join(root, 'demo', 'sabi-nigerian-voice.mp3');
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end('no recorded sample'); }
+      res.writeHead(200, { 'content-type': 'audio/mpeg' });
+      return fs.createReadStream(f).pipe(res);
     }
     if (SERVE_DIST) {
       const dist = path.join(root, 'dist');

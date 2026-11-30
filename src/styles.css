@@ -154,3 +154,9 @@ button.listening { background: var(--red-l); border-color: var(--red); }
   .board-surface { width: min(100%, calc(34vh * 400 / 290)); }
   .lesson-head h1 { font-size: 1.2rem; }
 }
+.pill.ai { background: #dbe7ff; border-color: #1d4ed8; }
+button.listen { min-height: 30px; padding: 2px 12px; font-size: .8rem; border-radius: 99px; background: var(--green); color: #fff; border-color: var(--green); }
+.msg .via { display: block; font-size: .72rem; color: var(--ink-soft); margin-top: 2px; }
+.msg.ai { border-left: 4px solid #1d4ed8; background: #eef3ff; }
+.thinking { margin: 0; color: #1d4ed8; font-weight: 600; }
+.muted-note { font-size: .82rem; color: var(--ink-soft); }

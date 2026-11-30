@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 
 const DEMO = !!process.env.DEMO;
 const PORT = 8799;
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '' }, stdio: 'pipe' });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '', GROQ_API_KEY: '', DEEPSEEK_API_KEY: '' }, stdio: 'pipe' });
 await new Promise((r) => srv.stdout.once('data', r));
 const pause = (ms) => new Promise((r) => setTimeout(r, DEMO ? ms : Math.min(ms, 60)));
 const log = (...a) => console.log('✓', ...a);

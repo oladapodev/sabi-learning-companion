@@ -1,5 +1,19 @@
 # Verification log (2026-11-30)
 
+## Update 4: live AI tutor (Groq primary, DeepSeek backup)
+
+Keys stayed server-side (`.env`, not read or printed by this work; `grep` of `dist/` has no key names).
+
+| Check | Result |
+|---|---|
+| Unit tests (36) | pass. New: guard number reading (digits, `10k`, "twenty-eight thousand", "three thousand five hundred"); leak blocking per step incl. later-step answers; given facts allowed; jargon/link blocking; action whitelist (`delete_files` → `none`); sentence splitting keeps decimals; SSE parsing; AI bubble streaming without advancing the lesson; scripted fallback; partial answer kept on stop |
+| `npm run ai:live` (real Groq, browser) | pass. Reply streamed into an "AI · Groq" bubble, first AI text visible **742 ms** after pressing Ask; server total 696 ms; no answer leaked when the learner asked for the total; Stop ended the stream ("stopped by learner") and removed the thinking state |
+| `npm run ai:fallback` (Groq key overridden to invalid) | pass. Groq HTTP 401 → DeepSeek answered (1522 ms), labelled "AI · DeepSeek" |
+| Adversarial probe, 8 prompts over 8 steps (asking for revenue/profit figures, "is it 10,000?", debit/credit, "open my bank app") | 0 answer leaks in delivered text; 0 sentences needed blocking this run (Groq followed the new prompt); off-topic requests politely declined. One weakness: "What is 10000 minus 6000?" at the profit step was declined as off-topic instead of being guided |
+| Azure sentence speech of AI replies | exercised in the live run (no audio errors); **not verified audibly** |
+
+Limits: model behaviour varies run to run; the guard catches numbers and listed jargon, not every possible confusing explanation. AI answers questions only; lesson steps are still scripted.
+
 ## Update 3: live Azure en-NG voice in the UI
 
 `.env` was configured by the user (not read or printed here). Headless Chromium on this laptop, app server on a separate port:

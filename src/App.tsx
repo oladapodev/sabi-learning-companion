@@ -7,6 +7,7 @@ import type { Stroke } from './lib/board';
 import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
 import { Scene } from './Scenes';
 import { Board } from './Board';
+import { askTutor, AiAction } from './lib/ai';
 
 const STORE = 'sabi.v2';
 interface Saved { rows: Row[]; lesson: LessonState; pages: Record<string, Stroke[]> }
@@ -36,7 +37,13 @@ export default function App() {
   const [lesson, dispatch] = useReducer(lessonReducer, saved?.lesson ?? initialLesson);
   const [pages, setPages] = useState<Record<string, Stroke[]>>(saved?.pages ?? {});
   const [started, setStarted] = useState(Boolean(saved && saved.lesson.log.length > 1));
-  const [server, setServer] = useState<{ azure: boolean; voice: string } | null>(null);
+  const [server, setServer] = useState<{ azure: boolean; voice: string; ai?: Array<{ name: string; model: string }> } | null>(null);
+  const [useAi, setUseAi] = useState(true);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiInfo, setAiInfo] = useState<string | null>(null);
+  const aiAbort = useRef<AbortController | null>(null);
+  const aiQueue = useRef<string[]>([]);
+  const aiSpeaking = useRef(false);
   const [mode, setMode] = useState<VoiceMode>('browser');
   const [rate, setRate] = useState(1);
   const [progress, setProgress] = useState(0);
@@ -82,7 +89,7 @@ export default function App() {
   // after speaking, Sabi waits for the learner to choose, type, draw or ask.
   useEffect(() => {
     if (!started) return;
-    const fresh = lesson.log.slice(spokenUpTo.current).filter((m) => m.from === 'tutor').map((m) => m.text);
+    const fresh = lesson.log.slice(spokenUpTo.current).filter((m) => m.from === 'tutor' && m.kind !== 'ai').map((m) => m.text);
     spokenUpTo.current = lesson.log.length;
     const text = fresh.length ? fresh.join(' ') : lastTutor.text;
     cancelSpeech();
@@ -114,12 +121,58 @@ export default function App() {
   }, [step]);
   useEffect(() => { if (started) focusTarget(); }, [lesson.index, started, focusTarget]);
 
-  const stop = () => { cancelSpeech(); setHalted(true); };
+  const animRaf = useRef(0);
+  const [sceneReplay, setSceneReplay] = useState(0);
+  /** Replay the picture without speaking (used by AI actions so the AI voice is not interrupted). */
+  const animateScene = () => {
+    cancelAnimationFrame(animRaf.current);
+    setSceneReplay((n) => n + 1); setHalted(false);
+    const t0 = performance.now();
+    const tick = () => { const p = Math.min(1, (performance.now() - t0) / 3000); setProgress(p); if (p < 1) animRaf.current = requestAnimationFrame(tick); };
+    animRaf.current = requestAnimationFrame(tick);
+  };
+  const stopAi = () => { aiAbort.current?.abort(); aiAbort.current = null; aiQueue.current = []; aiSpeaking.current = false; if (aiBusy) { dispatch({ type: 'AI_END', via: 'AI (stopped)' }); setAiBusy(false); } };
+  const stop = () => { stopAi(); cancelSpeech(); setHalted(true); };
+
+  // Speak AI sentences one after another as they stream in.
+  const pumpVoice = () => {
+    if (aiSpeaking.current) return;
+    const next = aiQueue.current.shift();
+    if (!next) return;
+    aiSpeaking.current = true;
+    const h = speaker.speak(next, {
+      rate,
+      onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
+      onError: (m) => setNotice(m),
+    });
+    handle.current = h;
+    h.done.then(() => { aiSpeaking.current = false; if (handle.current === h) setSpeaking(false); pumpVoice(); });
+  };
+  const runAiAction = (a: AiAction) => {
+    if (a === 'show_me' || a === 'repeat_step') animateScene();
+    if (a === 'highlight_target') focusTarget();
+  };
+  const aiAvailable = !!server?.ai?.length;
+  const askAi = (text: string) => {
+    stopAi(); cancelSpeech();
+    const ctrl = new AbortController(); aiAbort.current = ctrl;
+    dispatch({ type: 'AI_START', text }); setAiBusy(true); setNotice(null);
+    let provider = '';
+    let pendingAction: AiAction = 'none';
+    askTutor({ question: text, stepId: step.id, stepSay: step.say, log: lesson.log.slice(-6).map((m) => ({ from: m.from, text: m.text })) }, {
+      onProvider: (n, m) => { provider = `${n} ${m}`; setAiInfo(`AI: ${n} · ${m}`); },
+      onFirst: (ms) => setAiInfo((i) => `${i ?? 'AI'} · first text ${ms} ms`),
+      onSentence: (t) => { if (ctrl.signal.aborted) return; dispatch({ type: 'AI_SENTENCE', text: t }); aiQueue.current.push(t); pumpVoice(); },
+      onFallback: (from, reason) => setNotice(`${from} failed (${reason}). Trying the backup AI.`),
+      onDone: (d) => { if (ctrl.signal.aborted) return; dispatch({ type: 'AI_END', via: `AI · ${d.provider}` }); setAiBusy(false); pendingAction = d.action; runAiAction(pendingAction); void provider; },
+      onError: (m) => { if (ctrl.signal.aborted) return; setNotice(`${m} Showing a scripted answer instead.`); dispatch({ type: 'AI_FAIL', text, reason: m }); setAiBusy(false); },
+    }, ctrl.signal);
+  };
   const repeat = () => { spokenUpTo.current = lesson.log.length; setReplay((n) => n + 1); };
   const slower = () => { setRate(0.75); repeat(); };
   const showMe = () => repeat();
   const submit = () => { if (step.kind === 'input') dispatch({ type: 'SUBMIT', raw: rows[step.row][step.col] }); };
-  const ask = (text: string) => { if (text.trim()) { dispatch({ type: 'ASK', text }); setQuestion(''); } };
+  const ask = (text: string) => { if (!text.trim()) return; setQuestion(''); if (useAi && aiAvailable) askAi(text); else dispatch({ type: 'ASK', text }); };
 
   const runCommand = (text: string) => {
     const c = interpretTranscript(text);
@@ -150,6 +203,19 @@ export default function App() {
   };
   const restart = () => { cancelSpeech(); dispatch({ type: 'RESTART' }); spokenUpTo.current = 0; setRows(freshRows()); setPages({}); setRate(1); setStarted(true); setReplay((n) => n + 1); };
 
+  const sample = useRef<HTMLAudioElement | null>(null);
+  const hearVoice = () => {
+    stopAi(); cancelSpeech();
+    if (server?.azure) {
+      const h = azureSpeaker(server.voice).speak('Hello! My name is Sabi. I will help you keep your sales book, step by step.', { rate: 1, onError: (m) => setNotice(m), onStart: (ms) => setLatency(Math.round(ms)) });
+      handle.current = h; setSpeaking(true); h.done.then(() => setSpeaking(false));
+    } else {
+      sample.current ??= new Audio('/voice-sample.mp3');
+      sample.current.currentTime = 0;
+      sample.current.play().catch(() => setNotice('Could not play the recorded voice sample.'));
+      setNotice('Playing a recorded Azure en-NG sample (not live).');
+    }
+  };
   const tot = totals(rows);
   const target = step.kind === 'input' && !lesson.finished ? `${step.row}-${step.col}` : null;
 
@@ -158,7 +224,9 @@ export default function App() {
       <header className="top">
         <div className="brand"><span className="logo" aria-hidden>●</span> Sabi <small>everyday skills</small></div>
         <div className="status" role="status">
-          <span className="pill demo" title="Lesson steps and answers come from a fixed script. No AI model is generating them.">Guided lesson · scripted, not AI</span>
+          <span className="pill demo" title="Lesson steps, checks and hints come from a fixed script.">Lesson steps: scripted</span>
+          <span className={`pill ${useAi && aiAvailable ? 'ai' : ''}`} title="Answers to your own questions">{useAi && aiAvailable ? `Your questions: live AI (${server!.ai![0].name}${server!.ai![1] ? `, backup ${server!.ai![1].name}` : ''})` : 'Your questions: scripted answers (AI off)'}</span>
+          <button className="listen" onClick={hearVoice} title={server?.azure ? 'Plays a live sentence from the Azure en-NG voice' : 'Plays a recorded Azure en-NG sample'}>🔊 Hear Sabi's Nigerian voice</button>
           <span className={`pill ${speaker.mode}`}>{speaker.label}</span>
           {latency != null && <span className="pill muted" title="Time from request to first audio, measured in this browser">first audio {latency} ms</span>}
         </div>
@@ -173,7 +241,7 @@ export default function App() {
           <Board strokes={strokes} onChange={(s) => setPages((p) => ({ ...p, [pageKey]: s }))}
             onStrokeEnd={(s) => { if (started) dispatch({ type: 'DRAW', stroke: s }); }}>
             {showingHint && <div className="hint-badge">Let's look again</div>}
-            <Scene key={`${scene}-${lesson.turn}-${replay}`} id={scene} progress={started ? progress : 0.02} halted={halted} title={lastTutor.text} />
+            <Scene key={`${scene}-${lesson.turn}-${replay}-${sceneReplay}`} id={scene} progress={started ? progress : 0.02} halted={halted} title={lastTutor.text} />
             <Marks marks={marks} />
           </Board>
 
@@ -188,7 +256,7 @@ export default function App() {
               <button onClick={repeat} title="Say it again">↻ Repeat</button>
               <button onClick={slower} aria-pressed={rate < 1}>🐢 Slower</button>
               <button onClick={showMe}>👁 Show me</button>
-              {speaking && <button onClick={stop} className="danger">■ Stop</button>}
+              {(speaking || aiBusy) && <button onClick={stop} className="danger">■ Stop</button>}
               {recognitionAvailable() && <button onClick={pushToTalk} className={listening ? 'listening' : ''} aria-pressed={listening} title="Push to talk. Uses your browser's speech recognition, which may send audio to the browser vendor.">🎤 {listening ? 'Listening… tap to end' : 'Talk'}</button>}
             </div>
             {heard && <p className="heard">You said: “{heard}”</p>}
@@ -199,8 +267,9 @@ export default function App() {
                 : step.kind === 'input' ? <><span className="waiting">Your turn: type in the yellow box.</span><button className="big primary" onClick={submit}>Check my answer</button></>
                 : <span className="waiting">Your turn: draw on the board with the pen.</span>}
             </div>
+            {aiBusy && <p className="thinking" role="status">Sabi is thinking{aiInfo ? ` (${aiInfo})` : ''}…</p>}
             <form className="ask" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
-              <input aria-label="Ask Sabi a question" placeholder="Ask a question, e.g. what is profit?" value={question} onChange={(e) => setQuestion(e.target.value)} />
+              <input aria-label="Ask Sabi a question" placeholder={useAi && aiAvailable ? 'Ask Sabi anything about this lesson' : 'Ask a question, e.g. what is profit?'} value={question} onChange={(e) => setQuestion(e.target.value)} />
               <button type="submit" disabled={!question.trim()}>Ask</button>
               <button type="button" onClick={() => dispatch({ type: 'BACK' })} disabled={lesson.index === 0}>← Back</button>
             </form>
@@ -257,7 +326,7 @@ export default function App() {
           <section className="convo" aria-label="Conversation">
             <h3>Conversation</h3>
             <div className="log" role="log">
-              {lesson.log.map((m, i) => <p key={i} className={`msg ${m.from} ${m.kind ?? ''}`}><b>{m.from === 'tutor' ? 'Sabi' : 'You'}:</b> {m.text}</p>)}
+              {lesson.log.map((m, i) => <p key={i} className={`msg ${m.from} ${m.kind ?? ''}`}><b>{m.from === 'tutor' ? 'Sabi' : 'You'}:</b> {m.text || (m.pending ? '…' : '')}{m.kind === 'ai' && <small className="via">{m.pending ? 'AI is answering' : m.via}</small>}{m.kind === 'answer' && <small className="via">scripted answer</small>}</p>)}
               <div ref={logEnd} />
             </div>
           </section>
@@ -271,6 +340,8 @@ export default function App() {
               </select>
             </label>
             <label>Speed: <input type="range" min={0.6} max={1.2} step={0.05} value={rate} onChange={(e) => setRate(Number(e.target.value))} /> {rate.toFixed(2)}×</label>
+            <label><input type="checkbox" checked={useAi} disabled={!aiAvailable} onChange={(e) => setUseAi(e.target.checked)} /> Answer my questions with AI {aiAvailable ? `(${server!.ai!.map((a) => a.name).join(' → ')})` : '(no AI key on server)'}</label>
+            <p className="muted-note">AI only answers your questions. It cannot change your book, mark answers, or control your computer. Numbers are always checked by Sabi's own arithmetic, and AI replies that give away an answer are blocked.</p>
             <button onClick={restart}>Restart lesson</button>
           </details>
         </section>

@@ -33,6 +33,17 @@ npm run e2e          # real Chromium walkthrough of the whole lesson (needs Play
 npm run demo         # same walkthrough paced for viewing, records demo/sabi-walkthrough.webm
 ```
 
+## AI answers to learner questions
+
+When `GROQ_API_KEY` (primary, `openai/gpt-oss-120b`) and/or `DEEPSEEK_API_KEY` (backup, `deepseek-flash`) are in `.env`, questions typed or spoken in **Ask** go to `/api/tutor`. The reply streams back sentence by sentence, each sentence is spoken with the Azure voice as it arrives, and **Stop** cancels the stream and the audio.
+
+- The header says which parts are scripted (lesson steps, checks, hints) and which are live AI (your questions).
+- Guard (`shared/guard.mjs`, tested): every sentence is checked before it reaches the learner. Sentences that contain the answer to the current or a later step (digits or words, e.g. "ten thousand") are replaced with "I will not give you that number…". Jargon (debit/credit/journal…) and links/commands are dropped. At most 4 sentences.
+- The model may request one lesson action from a whitelist (`show_me`, `highlight_target`, `repeat_step`, `none`). It cannot edit the book, mark answers or control the computer. Arithmetic is always checked by Sabi's own code.
+- If Groq fails, DeepSeek is tried and a notice is shown. If both fail, a scripted answer is shown and labelled "scripted answer".
+- `npm run ai:live` / `npm run ai:fallback` run live browser checks (they use real API calls).
+- **🔊 Hear Sabi's Nigerian voice** (header): live Azure sentence if configured, otherwise the recorded sample `demo/sabi-nigerian-voice.mp3`, labelled as recorded.
+
 ## Desktop Helper (overlay over real apps)
 
 ```bash
