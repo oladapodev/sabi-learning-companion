@@ -14,7 +14,7 @@ const pause = (ms) => new Promise((r) => setTimeout(r, DEMO ? ms : Math.min(ms, 
 const log = (...a) => console.log('✓', ...a);
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...(DEMO ? { recordVideo: { dir: 'demo/raw', size: { width: 1366, height: 768 } } } : {}) });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, acceptDownloads: true, ...(DEMO ? { recordVideo: { dir: 'demo/raw', size: { width: 1280, height: 720 } } } : {}) });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
