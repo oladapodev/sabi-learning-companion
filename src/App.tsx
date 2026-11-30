@@ -4,7 +4,7 @@ import { LESSON, LessonState, initialLesson, lessonReducer, TOMATO, Mark } from 
 import { formatNaira, parseAmount, sameAmount } from './lib/money';
 import { toCSV } from './lib/csv';
 import type { Stroke } from './lib/board';
-import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
+import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, yarnSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
 import { Scene } from './Scenes';
 import { Board } from './Board';
 import { askTutor, AiAction } from './lib/ai';
@@ -45,6 +45,9 @@ export default function App() {
   const aiQueue = useRef<string[]>([]);
   const aiSpeaking = useRef(false);
   const [mode, setMode] = useState<VoiceMode>('browser');
+  type LangRow = { code: string; label: string; native: string; text: string; textNote: string | null; genders: Record<'female' | 'male' | 'unstated', { available: boolean; reason: string | null; voices: Array<{ provider: string; id: string; name: string; description?: string }> }> };
+  const [langs, setLangs] = useState<LangRow[] | null>(null);
+  const [lang, setLang] = useState('en-NG');
   const [rate, setRate] = useState(1);
   const [progress, setProgress] = useState(0);
   const [speaking, setSpeaking] = useState(false);
@@ -74,17 +77,20 @@ export default function App() {
   useEffect(() => {
     fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); if (s.azure) setMode('azure'); })
       .catch(() => setServer({ azure: false, voice: '' }));
+    fetch('/api/languages').then((r) => r.json()).then((j) => setLangs(j.languages)).catch(() => setLangs(null));
     if (typeof speechSynthesis === 'undefined') setMode('captions');
   }, []);
   useEffect(() => { logEnd.current?.scrollIntoView?.({ block: 'nearest' }); }, [lesson.log.length]);
 
   const speaker: Speaker = useMemo(() => {
     if (mode === 'azure' && server?.azure) return azureSpeaker(server.voice);
+    if (mode.startsWith('azure:') && server?.azure) { const id = mode.slice(6); return azureSpeaker(id, { mode, endpoint: `/api/tts-stream?voice=${encodeURIComponent(id)}&` }); }
+    if (mode.startsWith('yarn:')) { const id = mode.slice(5); const row = langs?.find((l) => l.code === lang); const v = row && [...row.genders.female.voices, ...row.genders.male.voices, ...row.genders.unstated.voices].find((x) => x.id === id); if (row && v) return yarnSpeaker(id, v.name, lang, row.label); }
     const ev = server?.eleven?.find((v) => mode === `eleven-${v.key}`);
     if (ev) return elevenSpeaker(ev.key, ev.name, ev.accent);
     if (mode === 'browser') return browserSpeaker() ?? captionsSpeaker();
     return captionsSpeaker();
-  }, [mode, server]);
+  }, [mode, server, langs, lang]);
 
   const cancelSpeech = useCallback(() => { handle.current?.cancel(); handle.current = null; setSpeaking(false); }, []);
 
@@ -336,15 +342,29 @@ export default function App() {
           </section>
           <details className="settings">
             <summary>Voice settings</summary>
+            <label>Language:{' '}
+              <select value={lang} onChange={(e) => { cancelSpeech(); setLang(e.target.value); }} aria-label="Lesson language">
+                {(langs ?? [{ code: 'en-NG', label: 'English (Nigerian accent)', native: 'English', text: 'reviewed', textNote: null, genders: { female: { available: false, reason: null, voices: [] }, male: { available: false, reason: null, voices: [] }, unstated: { available: false, reason: null, voices: [] } } } as LangRow]).map((l) => {
+                  const usable = l.text === 'reviewed' && (l.genders.female.available || l.genders.male.available || l.genders.unstated.available);
+                  return <option key={l.code} value={l.code} disabled={!usable}>{l.label}{l.code !== 'en-NG' ? ` (${l.native})` : ''}{usable ? '' : ' (unavailable)'}</option>;
+                })}
+              </select>
+            </label>
             <label>Voice:{' '}
               <select value={mode} onChange={(e) => { cancelSpeech(); setMode(e.target.value as VoiceMode); }}>
-                <option value="azure" disabled={!server?.azure}>Azure en-NG neural voice {server?.azure ? '(live)' : '(needs server key)'}</option>
-                {(server?.eleven ?? []).map((v) => <option key={v.key} value={`eleven-${v.key}`}>ElevenLabs {v.name}, upbeat {v.key} ({v.accent}, not Nigerian)</option>)}
-                <option value="browser">Browser voice (generic)</option>
+                {(() => { const row = langs?.find((l) => l.code === lang); if (!row) return <option value="azure" disabled={!server?.azure}>Azure Ezinne, female, Nigerian English {server?.azure ? '(live)' : '(needs server key)'}</option>;
+                  return (['female', 'male', 'unstated'] as const).flatMap((g) => row.genders[g].available
+                    ? row.genders[g].voices.map((v) => <option key={v.provider + v.id} value={v.provider === 'azure' ? (v.id === server?.voice ? 'azure' : `azure:${v.id}`) : `yarn:${v.id}`}>{v.provider === 'azure' ? 'Azure' : 'YarnGPT'} {v.name}, {g === 'unstated' ? 'gender not stated' : g}{v.description ? `, "${v.description}"` : ''}, {row.label}</option>)
+                    : g === 'unstated' ? [] : [<option key={g} disabled value={`none-${g}`}>{g === 'female' ? 'Female' : 'Male'} {row.label} voice: unavailable (not labelled by provider)</option>]); })()}
+                {(server?.eleven ?? []).map((v) => <option key={v.key} value={`eleven-${v.key}`}>Audition only: ElevenLabs {v.name} ({v.accent}, not Nigerian)</option>)}
+                <option value="browser">Browser voice (generic, not Nigerian)</option>
                 <option value="captions">Captions only</option>
               </select>
             </label>
-            {(server?.eleven?.length ?? 0) > 0 && <p className="muted-note">ElevenLabs voices are livelier but American-accented. Nigerian ElevenLabs voices need a paid plan, so the Azure voice stays the Nigerian option. If ElevenLabs fails, Sabi switches back to Azure.</p>}
+            {langs && <ul className="muted-note lang-status" aria-label="Language availability">
+              {langs.filter((l) => l.code !== 'en-NG').map((l) => <li key={l.code}><b>{l.label}:</b> unavailable. {l.genders.unstated.available ? `YarnGPT lists ${l.genders.unstated.voices.length} voices for it, unverified by listening or native review.` : (l.genders.female.reason ?? '')} {l.textNote}</li>)}
+            </ul>}
+            <p className="muted-note">The Azure voices speak Nigerian-accented English only. A Nigerian accent is not the same as speaking Yoruba, Pidgin, Igbo or Hausa. Those stay unavailable until a provider voice that lists the language is verified and the lesson text is reviewed by a native speaker. Sabi never quietly swaps in English.</p>
             <label>Speed: <input type="range" min={0.6} max={1.2} step={0.05} value={rate} onChange={(e) => setRate(Number(e.target.value))} /> {rate.toFixed(2)}×</label>
             <label><input type="checkbox" checked={useAi} disabled={!aiAvailable} onChange={(e) => setUseAi(e.target.checked)} /> Answer my questions with AI {aiAvailable ? `(${server!.ai!.map((a) => a.name).join(' → ')})` : '(no AI key on server)'}</label>
             <p className="muted-note">AI only answers your questions. It cannot change your book, mark answers, or control your computer. Numbers are always checked by Sabi's own arithmetic, and AI replies that give away an answer are blocked.</p>

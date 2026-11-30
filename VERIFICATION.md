@@ -1,5 +1,19 @@
 # Verification log (2026-11-30)
 
+## Update 6: language architecture + YarnGPT (2026-11-30)
+
+| Check | Result |
+|---|---|
+| YarnGPT provider identity | yarngpt.ai docs: base `api.yarngpt.ai`, Bearer key, `/api/v1/voices`, `/streaming/conversation`. The key in `.env` returns 200 |
+| Live catalogue | 16 voices (umar, osagie, mary, adaora, zainab, adam, idera, emma, wura, jude, chinenye, tayo, regina, femi, nonso, remi). Every one lists english, pidgin, hausa, yoruba and igbo. **There is no gender field.** Descriptions include "Upbeat, energetic" (tayo) and "Energetic, youthful" (mary) |
+| Synthesis per language (mary, tayo × en/pcm/yo/ig/ha) | 10/10 HTTP 200, no warnings, first byte 671–1107 ms, clips 2.4–3.8 s |
+| Sabi server `/api/tts-yarn` en-NG (tayo) | 200, first byte 1100 ms |
+| Sabi server refuses Yoruba lesson speech | 409 "Lesson text is not written in Yoruba yet…" (no English substitution) |
+| Azure male `en-NG-AbeoNeural` | 200, 2.66 s clip |
+| ElevenLabs | `/api/tts-eleven` returns 404 and no longer appears in the menu unless `SABI_SHOW_AUDITIONS=1` |
+| Unit tests | `tests/languages.test.ts`: matrix, no guessed genders, unavailable reasons |
+| **Not verified** | how the clips sound, whether the yo/ig/ha/pcm pronunciation and translations are correct (needs native speakers), ASR, translation |
+
 ## Update 5: optional ElevenLabs upbeat voices (American accent)
 
 | Check | Result |

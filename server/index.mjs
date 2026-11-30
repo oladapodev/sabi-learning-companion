@@ -3,6 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildVoiceMatrix, parseYarnVoices, AZURE_VOICES } from '../shared/languages.mjs';
 import { checkSentence, parseAction, takeSentences, systemPrompt, BLOCKED_REPLACEMENT } from '../shared/guard.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -55,6 +56,30 @@ const ELEVEN_VOICES = {
   male: { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', accent: 'American English' },
 };
 
+// ElevenLabs auditions were rejected by the user (American accent). Hidden unless explicitly re-enabled.
+const SHOW_AUDITIONS = process.env.SABI_SHOW_AUDITIONS === '1';
+
+// YarnGPT (yarngpt.ai, api.yarngpt.ai). Key stays on the server. Voice catalogue is read live, never hardcoded.
+const YARN_KEY = process.env.YARNGPT_API_KEY || '';
+const YARN_BASE = 'https://api.yarngpt.ai';
+let yarnCache = { at: 0, voices: null, error: null };
+async function yarnCatalog() {
+  if (!YARN_KEY) return { voices: null, error: null };
+  if (Date.now() - yarnCache.at < 10 * 60_000) return yarnCache;
+  try {
+    const r = await fetch(`${YARN_BASE}/api/v1/voices`, { headers: { authorization: `Bearer ${YARN_KEY}` }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const raw = await r.json();
+    yarnCache = { at: Date.now(), voices: parseYarnVoices(raw), error: null, raw };
+  } catch (e) { yarnCache = { at: Date.now() - 9 * 60_000, voices: null, error: String(e.message || e) }; }
+  return yarnCache;
+}
+async function languageMatrix() {
+  const y = await yarnCatalog();
+  return buildVoiceMatrix({ azure: Boolean(KEY && REGION), yarn: y.voices, yarnError: y.error });
+}
+const azureVoiceParam = (v) => (AZURE_VOICES.some((a) => a.id === v) ? v : VOICE);
+
 const esc = (s) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 
 async function readJson(req, limit = 8192) {
@@ -70,7 +95,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
-      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
+      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
     }
     // AI tutor: streamed, sentence-validated replies as Server-Sent Events.
     if (url.pathname === '/api/tutor' && req.method === 'POST') {
@@ -133,7 +158,39 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     // ElevenLabs streaming TTS (optional, upbeat American voices).
+    if (url.pathname === '/api/languages') {
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+      return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', languages: await languageMatrix() }));
+    }
+    if (url.pathname === '/api/tts-yarn' && req.method === 'GET') {
+      if (!YARN_KEY) { res.writeHead(503); return res.end('YarnGPT is not configured (no YARNGPT_API_KEY).'); }
+      const lang = url.searchParams.get('lang') || 'en-NG';
+      const voice = url.searchParams.get('voice') || '';
+      const text = url.searchParams.get('text') || '';
+      if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
+      const row = (await languageMatrix()).find((l) => l.code === lang);
+      const ok = row && ['female', 'male', 'unstated'].some((g) => row.genders[g].voices.some((v) => v.provider === 'yarngpt' && v.id === voice));
+      if (!ok) { res.writeHead(409); return res.end(`Voice ${voice} does not list ${lang}.`); }
+      // Only lesson text that is actually written in this language is sent. No silent machine translation.
+      if (row.text !== 'reviewed') { res.writeHead(409); return res.end(row.textNote); }
+      const t0 = Date.now();
+      const ac = new AbortController();
+      req.on('close', () => ac.abort());
+      const r = await fetch(`${YARN_BASE}/api/v1/streaming/conversation`, {
+        method: 'POST', signal: ac.signal,
+        headers: { authorization: `Bearer ${YARN_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ text, voice, output_format: 'mp3' }),
+      });
+      if (!r.ok) { res.writeHead(502); return res.end(`YarnGPT failed with HTTP ${r.status}`); }
+      const warn = r.headers.get('x-synthesis-warning');
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', ...(warn ? { 'x-synthesis-warning': warn } : {}) });
+      let first = 0, bytes = 0;
+      for await (const chunk of r.body) { if (!first) first = Date.now() - t0; bytes += chunk.length; res.write(chunk); }
+      console.log(`[tts-yarn] ${voice} ${lang} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms${warn ? ' warn=' + warn : ''}`);
+      return res.end();
+    }
     if (url.pathname === '/api/tts-eleven' && req.method === 'GET') {
+      if (!SHOW_AUDITIONS) { res.writeHead(404); return res.end('ElevenLabs auditions are disabled.'); }
       const v = ELEVEN_VOICES[url.searchParams.get('voice')];
       if (!ELEVEN_KEY || !v) { res.writeHead(503); return res.end('ElevenLabs is not configured.'); }
       const text = url.searchParams.get('text') || '';
@@ -160,7 +217,7 @@ const server = http.createServer(async (req, res) => {
       const text = url.searchParams.get('text') || '';
       if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
       const pct = Math.round((Math.min(1.5, Math.max(0.5, Number(url.searchParams.get('rate')) || 1)) - 1) * 100);
-      const ssml = `<speak version="1.0" xml:lang="en-NG"><voice name="${VOICE}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${esc(text)}</prosody></voice></speak>`;
+      const ssml = `<speak version="1.0" xml:lang="en-NG"><voice name="${azureVoiceParam(url.searchParams.get('voice'))}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${esc(text)}</prosody></voice></speak>`;
       const t0 = Date.now();
       const ac = new AbortController();
       req.on('close', () => ac.abort());

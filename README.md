@@ -33,18 +33,20 @@ npm run e2e          # real Chromium walkthrough of the whole lesson (needs Play
 npm run demo         # same walkthrough paced for viewing, records demo/sabi-walkthrough.webm
 ```
 
-## Voices
+## Voices and languages
 
-Pick in **Voice settings**. Default is the Azure Nigerian voice when configured.
+Under **Voice settings** you pick a **Language** and then a **Voice**. Language support comes from `shared/languages.mjs`, a capability matrix built from what each provider actually lists, and the server exposes it at `/api/languages`. A language or gender is only offered when a provider voice explicitly lists it **and** the lesson text exists in that language. Sabi never quietly swaps in English.
 
-| Option | Accent | Notes |
+| Provider | What it really does | Status |
 |---|---|---|
-| Azure `en-NG-EzinneNeural` | Nigerian English | default; fallback for everything else |
-| ElevenLabs Jessica (upbeat female) | **American**, not Nigerian | `ELEVENLABS_API_KEY`; `eleven_multilingual_v2`, stability 0.38, similarity 0.75, style 0.4, speed 1.02 × chosen speed |
-| ElevenLabs Liam (upbeat male) | **American**, not Nigerian | same settings |
-| Browser voice / Captions only | generic / none | no keys |
+| Azure `en-NG-EzinneNeural` (female), `en-NG-AbeoNeural` (male) | Nigerian-**accented English only** | default. Both voices return audio live |
+| YarnGPT (`api.yarngpt.ai`, `YARNGPT_API_KEY`) | 16 voices. Each one lists english, pidgin, hausa, yoruba and igbo. **The catalogue has no gender field** | key works. All 5 languages synthesise (HTTP 200) for `mary` and `tayo`. Nobody has listened yet and no native speaker has reviewed them. See `demo/yarn-samples/` |
+| ElevenLabs Jessica/Liam | American English | **rejected by the user.** Hidden unless `SABI_SHOW_AUDITIONS=1` |
+| Browser voice / captions | generic / none | no keys |
 
-Nigerian ElevenLabs library voices (e.g. Chinedu, Ifeoma) returned HTTP 402 *paid plan required* on the current free account, so they are not offered. If an ElevenLabs request fails, Sabi switches to the Azure voice and says so. `node e2e/voices-live.mjs` (and `BAD_ELEVEN=1 …`) checks this live.
+The lesson exists only in English today, so Yoruba, Pidgin, Igbo and Hausa appear as **unavailable** with the reason. Turning them on needs lesson text in that language that a native speaker has reviewed. YarnGPT voices go under "gender not stated" because the provider does not say whether a voice is male or female, and Sabi does not guess from names.
+
+Speech recognition and translation for these languages are **not verified**. YarnGPT documents ASR and `target_language` translation, but neither has been tested or reviewed.
 
 ## AI answers to learner questions
 

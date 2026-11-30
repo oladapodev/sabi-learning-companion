@@ -2,7 +2,7 @@
  * Voice output providers. Every provider reports progress (0..1) so illustrations
  * can follow the narration, and every speak() can be cancelled.
  */
-export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions';
+export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions' | `azure:${string}` | `yarn:${string}`;
 
 export interface SpeakHandle {
   /** Resolves when speech ends naturally (true) or was cancelled/failed (false). */
@@ -154,4 +154,9 @@ export function startRecognition(onText: (t: string, final: boolean) => void, on
 /** ElevenLabs upbeat voices via our server. These are American-accented, labelled honestly. */
 export function elevenSpeaker(voice: 'female' | 'male', name: string, accent: string): Speaker {
   return azureSpeaker(name, { mode: voice === 'female' ? 'eleven-female' : 'eleven-male', label: `ElevenLabs ${name} (live, ${accent}, not Nigerian)`, endpoint: `/api/tts-eleven?voice=${voice}&` });
+}
+
+/** YarnGPT voice via the server (key stays server-side). Only for text actually written in `lang`. */
+export function yarnSpeaker(id: string, name: string, lang: string, langLabel: string): Speaker {
+  return azureSpeaker(name, { mode: `yarn:${id}`, label: `YarnGPT ${name} (live, ${langLabel})`, endpoint: `/api/tts-yarn?voice=${encodeURIComponent(id)}&lang=${encodeURIComponent(lang)}&` });
 }
