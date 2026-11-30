@@ -14,7 +14,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 try {
   await p.goto(`http://127.0.0.1:${PORT}/`);
   await p.locator('details.settings summary').click();
-  const sel = p.locator('details.settings select');
+  const sel = p.locator('details.settings select').last();
   const opts = await sel.locator('option').allTextContents();
   console.log('options:', opts);
   assert.ok(opts.some((o) => /Jessica.*American.*not Nigerian/.test(o)) && opts.some((o) => /Liam.*American.*not Nigerian/.test(o)));

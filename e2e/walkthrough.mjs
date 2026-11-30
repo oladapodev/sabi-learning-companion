@@ -26,7 +26,7 @@ try {
   log('labels: practice ledger + scripted/no-AI status visible');
   // Use captions mode so the run is deterministic without a speech engine.
   await page.locator('details.settings summary').click();
-  await page.locator('details.settings select').selectOption('captions');
+  await page.locator('details.settings select').last().selectOption('captions');
   await page.locator('details.settings summary').click();
   await pause(800);
   await page.getByRole('button', { name: '▶ Start lesson' }).click();
