@@ -45,6 +45,7 @@ npm run desktop:self-test    # automated smoke test: overlay geometry, callout, 
 - **Check my sheet**: reads `~/Documents/Sabi/sales-book.csv` after you save in LibreOffice (Ctrl+S → *Use Text CSV Format*). Formulas such as `=B2*D2` are saved as values by LibreOffice and checked.
 - **Emergency stop**: red button, or **Esc** while the overlay is focused. It hides the overlay, clears marks and stops screen sharing. `Ctrl+Alt+Esc` is registered but may not fire on GNOME Wayland while another app is focused.
 - **Screen sharing** is optional and goes through the system's own picker (xdg-desktop-portal on GNOME). The panel shows a red "sharing" state and a live preview, and the overlay shows a red badge. In this version Sabi does **not** analyse, record or upload the stream.
+- 🔊 **Read aloud** speaks the current step with the Azure en-NG voice through the Sabi server (`npm start` must be running). Emergency stop also stops the voice.
 - Never does: click, type, or control other applications.
 
 Platform notes (this laptop runs GNOME on **Wayland**): native Wayland windows cannot keep themselves above other apps or read global coordinates, so the helper relaunches itself under **XWayland** (`--ozone-platform=x11`) as an ARGB dock window covering the screen. GPU acceleration is off because the Haswell GPU process crashed during testing.

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en-NG"><head><meta charset="utf-8"><title>Sabi Desktop Helper</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream: http://127.0.0.1:8787">
 <style>
   :root { --ink: #2a1f16; --soft: #6a5847; --paper: #fbf5ea; --green: #17734a; --red: #b91c1c; --orange: #d97706; }
   body { margin: 0; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); font-size: 15px; }
@@ -80,6 +80,7 @@ function render() {
   const a = $('actions'); a.innerHTML = '';
   const btn = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; a.appendChild(b); return b; };
   if (s.open) btn('Open my sales book', async () => { const p = await sabi.openSheet(); $('results').innerHTML = `<li class="ok">Opened ${p}</li>`; });
+  btn('🔊 Read aloud', () => speak(s.say));
   if (s.cell) btn(`Show me where (${s.cell})`, async () => { await sabi.mode('point'); $('say').textContent = `Click on cell ${s.cell} in your spreadsheet. Sabi will mark it.`; });
   if (s.check || i > 0) btn('Check my sheet', check);
   if (i > 0) btn('← Back', () => { i--; render(); });
@@ -96,8 +97,8 @@ sabi.on('state', (s) => {
   $('ct').textContent = `Click-through: ${s.clickThrough ? 'ON' : 'OFF'}`; $('ct').setAttribute('aria-pressed', s.clickThrough);
   $('draw').setAttribute('aria-pressed', s.mode === 'draw');
 });
-sabi.on('stop-capture', stopShare);
-$('stop').onclick = () => { stopShare(); sabi.emergencyStop(); };
+sabi.on('stop-capture', () => { voice.pause(); stopShare(); });
+$('stop').onclick = () => { voice.pause(); stopShare(); sabi.emergencyStop(); };
 $('ov').onclick = () => sabi.overlay(!st.overlay);
 $('ct').onclick = () => sabi.clickThrough(!st.clickThrough);
 $('draw').onclick = () => sabi.mode(st.mode === 'draw' ? 'idle' : 'draw');
@@ -111,6 +112,16 @@ $('share').onclick = async () => {
     stream.getVideoTracks()[0].addEventListener('ended', stopShare);
   } catch (e) { $('shareState').textContent = `not shared (${e.name})`; }
 };
+const voice = new Audio();
+async function speak(text) {
+  voice.pause();
+  try {
+    const st = await fetch('http://127.0.0.1:8787/api/status').then((r) => r.json());
+    if (!st.azure) throw new Error('no voice configured');
+    voice.src = `http://127.0.0.1:8787/api/tts-stream?text=${encodeURIComponent(text)}`;
+    await voice.play();
+  } catch (e) { $('results').innerHTML = `<li class="bad">Voice unavailable (${e.message}). Start the Sabi server with "npm start" in another terminal. The text above is the same.</li>`; }
+}
 function stopShare() {
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null; $('preview').srcObject = null; $('preview').style.display = 'none';
