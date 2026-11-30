@@ -67,7 +67,7 @@ export const LESSON: Step[] = [
     say: 'In the sales book, the quantity and the price of ONE yam go in separate boxes. Two thousand naira is the price of one yam, not of all five.',
     choices: [OK, { id: 'ask:why separate boxes', label: 'Why separate boxes?' }] },
   { kind: 'input', id: 'item', scene: 'yams-count', row: 0, col: 'item',
-    say: 'Now the sales book on the right. Tap the yellow Item box and type what she sold, then press Enter.',
+    say: 'Now find the sales book on the board. Tap the highlighted Item box and type what she sold, then press Enter.',
     check: (raw) => raw.trim().length > 0
       ? { ok: true, say: 'Good. That is the item.' }
       : { ok: false, say: 'Type the name of the thing she sold, for example: Yam.', scene: 'hint-generic' } },

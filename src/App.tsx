@@ -22,7 +22,7 @@ const loadPrefs = (): Prefs => {
 };
 
 export default function App() {
-  const [route, setRoute] = useState<Route>(() => (location.hash.startsWith('#/replay/') ? 'replays' : 'home'));
+  const [route, setRoute] = useState<Route>(() => (location.hash.startsWith('#/replay') ? 'replays' : location.hash === '#/lesson' ? 'lesson' : 'home'));
   const [replayId, setReplayId] = useState<string | null>(() => (location.hash.startsWith('#/replay/') ? location.hash.slice(9) : null));
   const [server, setServer] = useState<ServerStatus | null>(null);
   const [online, setOnline] = useState(true);
@@ -36,6 +36,11 @@ export default function App() {
   useEffect(() => {
     fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); setOnline(true); }).catch(() => { setServer({ azure: false }); setOnline(false); });
     fetch('/api/warm').catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const syncHash = () => { const hash = location.hash; setRoute(hash.startsWith('#/replay') ? 'replays' : hash === '#/lesson' ? 'lesson' : 'home'); setReplayId(hash.startsWith('#/replay/') ? hash.slice(9) : null); };
+    addEventListener('hashchange', syncHash); return () => removeEventListener('hashchange', syncHash);
   }, []);
 
   const go = useCallback((r: Route) => { setRoute(r); if (r !== 'replays') setReplayId(null); history.replaceState(null, '', r === 'home' ? '#/' : `#/${r}`); }, []);
@@ -55,7 +60,7 @@ export default function App() {
         {route === 'home' && <Home server={server} prefs={prefs} setPrefs={setPrefs} onStart={openLesson} onOpenReplay={openReplay} />}
         {route === 'lesson' && <LessonView key={lessonKey} server={server} online={online} prefs={prefs} setPrefs={setPrefs} resume={resume}
           onSettings={() => setSettingsOpen(true)} onExit={() => go('home')} onOpenReplay={openReplay} />}
-        {route === 'replays' && (replayId ? <ReplayView id={replayId} onBack={() => { setReplayId(null); history.replaceState(null, '', '#/replays'); }} /> : <ReplaysPage onOpen={openReplay} />)}
+        {route === 'replays' && (replayId ? <ReplayView key={replayId} id={replayId} onBack={() => { setReplayId(null); history.replaceState(null, '', '#/replays'); }} /> : <ReplaysPage onOpen={openReplay} />)}
       </main>
       <SettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} server={server} online={online} prefs={prefs} setPrefs={setPrefs} />
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}

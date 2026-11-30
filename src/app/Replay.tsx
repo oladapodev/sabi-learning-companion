@@ -3,7 +3,6 @@ import { ArrowLeft, Download, Pause, Play, Trash2, SkipBack, SkipForward } from 
 import { Board } from '../board/Board';
 import { SalesBookStatic } from '../board/SalesBook';
 import { chapters, deleteSession, getSession, listSessions, stateAt, type Session } from '../engine/recorder';
-import { downloadVideo, exportVideo } from '../engine/exportVideo';
 import { fmtDuration, fmtWhen } from './format';
 
 function ExportButton({ id }: { id: string }) {
@@ -12,7 +11,7 @@ function ExportButton({ id }: { id: string }) {
   useEffect(() => () => controller.current?.abort(), []);
   const run = async () => {
     const ac = new AbortController(); controller.current = ac; setProgress(0); setError('');
-    try { const session = await getSession(id); if (!session) throw new Error('Replay not found.'); downloadVideo(await exportVideo(session, ac.signal, setProgress), id); }
+    try { const session = await getSession(id); if (!session) throw new Error('Replay not found.'); const { downloadVideo, exportVideo } = await import('../engine/exportVideo'); downloadVideo(await exportVideo(session, ac.signal, setProgress), id); }
     catch (e) { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : 'Export failed.'); }
     finally { setProgress(null); controller.current = null; }
   };

@@ -68,7 +68,10 @@ export class Voice {
     const done = new Promise<boolean>((r) => (settle = (b) => { if (!settled) { settled = true; r(b); } }));
     this.current = { audio, settle };
     audio.playbackRate = 1;
+    let began = false;
     audio.onplaying = () => {
+      if (began) return;
+      began = true;
       ev.onStart?.(performance.now() - t0);
       fetch(`/api/tts-info?rid=${rid}`).then((r) => r.json()).then((i) => i && ev.onInfo?.(i)).catch(() => {});
     };

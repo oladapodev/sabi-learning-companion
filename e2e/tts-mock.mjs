@@ -63,22 +63,25 @@ try {
   browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   await p.goto(base + '/');
-  await p.getByText('ElevenLabs Jessica (American English)').waitFor(); ok('default voice: ElevenLabs Jessica, labelled American English');
-  await p.locator('details.settings summary').click();
-  const langs = await p.getByLabel('Lesson language').locator('option').allTextContents();
-  assert.ok(langs.filter((l) => /coming soon/.test(l)).length === 4); ok('other languages marked coming soon');
-  await p.getByRole('button', { name: '▶ Start lesson' }).click();
-  await p.locator('.pill.muted', { hasText: 'first audio' }).waitFor({ timeout: 8000 });
-  ok('UI:', await p.locator('.pill.muted').first().textContent());
-  await p.getByRole('button', { name: '♂ Male' }).click();
+  await p.getByText('Jessica · American English').waitFor(); ok('voice sample labels its accent');
+  await p.getByRole('button', { name: 'Start lesson', exact: true }).click();
+  await p.waitForFunction(() => window.__sabiFirstAudioMs != null, null, { timeout: 8000 });
+  ok('first audio starts in new canvas UI');
+  const langs = await p.getByLabel('Language', { exact: true }).locator('option').allTextContents();
+  assert.equal(langs.filter(l => /soon/.test(l)).length, 4); ok('other languages marked coming soon');
+  await p.getByRole('radio', { name: 'Male voice', exact: true }).click();
+  await p.keyboard.press('Escape');
+  await p.getByRole('button', { name: 'Message Sabi', exact: true }).count();
+  // Repeat is exposed after the intro, so use a contextual question to trigger a new male clip.
+  await p.getByLabel('Message Sabi').fill('What will I learn?'); await p.getByLabel('Message Sabi').press('Enter');
   await p.waitForTimeout(1200); assert.equal(st.el.at(-1).id, 'TX3LPaxmHKxFdv7VOQHJ'); ok('gender toggle → Liam');
-  st.mode = '402'; await p.getByRole('button', { name: /Repeat/ }).first().click();
-  await p.locator('.notice', { hasText: 'Azure Nigerian English' }).waitFor({ timeout: 8000 });
-  ok('notice:', (await p.locator('.notice').first().textContent()).trim());
-  st.mode = 'trickle'; const c0 = st.closed; await p.getByRole('button', { name: /Repeat/ }).first().click();
-  await p.waitForTimeout(700); const inp = p.locator('[data-cell]').first();  await inp.click(); await p.waitForTimeout(1000);
-  await p.waitForTimeout(300); if (st.closed <= c0) console.log('debug', { closed: st.closed, c0, pills: await p.locator('.status .pill').allTextContents(), log: srv.out.slice(-3) });
-  assert.ok(st.closed > c0); ok('barge-in: clicking an input stopped the audio stream');
+  st.mode = '402'; await p.keyboard.press('Escape');
+  await p.getByLabel('Message Sabi').fill('What is a sales book?'); await p.getByLabel('Message Sabi').press('Enter');
+  await p.locator('.toast', { hasText: 'backup Nigerian English' }).waitFor({ timeout: 8000 }); ok('fallback explained in plain language');
+  st.mode = 'trickle'; await p.keyboard.press('Escape'); const c0 = st.closed;
+  await p.getByLabel('Message Sabi').fill('What is revenue?'); await p.getByLabel('Message Sabi').press('Enter');
+  await p.waitForTimeout(700); await p.keyboard.press('Escape'); await p.waitForTimeout(800);
+  assert.ok(st.closed > c0); ok('barge-in stopped the audio stream');
   console.log('TTS MOCK CHECKS PASSED');
 } catch (e) { console.error('TTS MOCK FAILED', e.message, '\n' + srv.out.join('')); process.exitCode = 1; }
 finally { await browser?.close(); srv.kill(); srv2?.kill(); mock.close(); }

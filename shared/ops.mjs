@@ -47,7 +47,7 @@ export function validateOps(input, { stepId, max = MAX_OPS_PER_BEAT } = {}) {
   if (!Array.isArray(input)) return { ops: out, dropped: input == null ? [] : ['not a list'] };
   for (const raw of input) {
     if (out.length >= max) { dropped.push('over the op limit'); continue; }
-    if (!raw || typeof raw !== 'object' || !SPEC[raw.op]) { dropped.push(`unknown op ${raw && raw.op}`); continue; }
+    if (!raw || typeof raw !== 'object' || !Object.hasOwn(SPEC, raw.op)) { dropped.push(`unknown op ${raw && raw.op}`); continue; }
     const spec = SPEC[raw.op];
     const op = { op: raw.op };
     let bad = false;

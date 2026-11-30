@@ -159,7 +159,7 @@ export function LessonView({ server, online, prefs, setPrefs, resume, onSettings
       </section>
       {panelOpen && <ChatPanel s={s} prefs={prefs} setPrefs={setPrefs} mic={mic} heard={heard} onClose={() => setPanelOpen(false)}
         onSettings={onSettings} onExit={() => { s.stopAll(); s.persist(); onExit(); }} onExport={exportCSV}
-        onReplay={() => { s.stopAll(); s.persist(); setTimeout(() => onOpenReplay(s.sessionId), 50); }} />}
+        onReplay={async () => { s.stopAll(); await s.persist(); onOpenReplay(s.sessionId); }} />}
     </div>
   );
 }

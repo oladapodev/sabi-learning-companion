@@ -80,17 +80,19 @@ export function useSession(opts: SessionOpts) {
   /* ---------- recording ---------- */
   const record = rec.current;
   useEffect(() => {
-    if (record.events.length) return;
+    if (record.events.some(e => e.kind === 'obj.add')) return;
     // Initial board snapshot so a replay starts from the same picture.
     for (const o of objRef.current) record.push('obj.add', { ...o, drawMs: 0 }, 0);
     record.push('step', { index: lesson.index, label: stepNumber(lesson.index) + ' · ' + LESSON[lesson.index].id }, 0);
+    record.events.sort((a, b) => a.t - b.t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const persist = useCallback(() => {
     const ev = record.events;
     if (ev.length < 3) return;
     const s: Session = { id: sessionId.current, title: 'Record your sales', lessonId: 'sales-book', createdAt: createdAt.current, duration: record.duration(), events: ev, version: 1 };
-    saveSession(s).catch(() => toast('Your replay could not be saved. Check storage space.', 'error'));
+    const saving = saveSession(s).catch(() => toast('Your replay could not be saved. Check storage space.', 'error'));
     try { const current = JSON.parse(localStorage.getItem(STORE) ?? '{}'); if (current.sessionId === sessionId.current) localStorage.setItem(STORE, JSON.stringify({ ...current, events: ev })); } catch { /* storage may be full */ }
+    return saving;
   }, [record]);
   useEffect(() => {
     const iv = setInterval(persist, 4000);
@@ -141,11 +143,11 @@ export function useSession(opts: SessionOpts) {
     const next = queue.current[0];
     if (next?.say) voice.current.prefetch(next.say);
     const clip = b.say ? voice.current.speak(b.say, {
-      onStart: (ms) => { setMetrics((m) => ({ ...m, firstAudioMs: Math.round(ms) })); (window as any).__sabiFirstAudioMs = Math.round(ms); },
+      onStart: (ms) => { if (clip?.rid) record.push('audio', { rid: clip.rid, text: b.say }); setMetrics((m) => ({ ...m, firstAudioMs: Math.round(ms) })); (window as any).__sabiFirstAudioMs = Math.round(ms); },
       onInfo: (i) => { setMetrics((m) => ({ ...m, provider: i.provider, voice: i.voice, fallback: i.fallbackReason })); if (i.fallbackReason) toast(`${i.fallbackReason.replace(/\s*\(\d+\)$/, '')}. Using the backup Nigerian English voice.`); },
       onError: (m) => toast(m, 'error'),
     }) : null;
-    if (clip?.rid) { record.push('audio', { rid: clip.rid, text: b.say }); clip.done.then(() => record.push('audio.end', { rid: clip.rid })); }
+    if (clip?.rid) clip.done.then(() => record.push('audio.end', { rid: clip.rid }));
 
     // Drawing runs alongside the voice.
     const now = () => Date.now();
@@ -215,6 +217,7 @@ export function useSession(opts: SessionOpts) {
   const bargeIn = useCallback((why = 'interrupt') => {
     const t0 = performance.now();
     token.current++;
+    if (aiAbort.current && !aiAbort.current.signal.aborted) dispatch({ type: 'AI_END', via: 'Live answer (interrupted)' });
     aiAbort.current?.abort();
     setAiBusy(false);
     queue.current = [];
@@ -241,7 +244,7 @@ export function useSession(opts: SessionOpts) {
     const prevStep = LESSON[prevIndex.current];
     const stepChanged = prevIndex.current !== lesson.index;
     fresh.forEach((m, k) => {
-      record.push('chat', { id: `m${firstIdx + k}`, from: m.from, text: m.text, kind: m.kind });
+      if (m.kind !== 'ai') record.push('chat', { id: `m${firstIdx + k}`, from: m.from, text: m.text, kind: m.kind });
       if (m.from !== 'tutor' || m.kind === 'ai') return;
       const ss = sentences(m.text);
       let ops: Op[] = []; let fixed: BoardObject[] | undefined; let focusKey: string | undefined; let transient = false;
@@ -267,7 +270,7 @@ export function useSession(opts: SessionOpts) {
     if (stepChanged) prevIndex.current = lesson.index;
     if (beats.length) enqueue(beats);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson.turn, started]);
+  }, [lesson.turn, lesson.log.length, started]);
 
   // Record sales-book edits on the table object (debounced) so replays show the numbers.
   useEffect(() => {
@@ -321,18 +324,18 @@ export function useSession(opts: SessionOpts) {
     setAiBusy(true);
     dispatch({ type: 'AI_START', text: board ? `${q} (about: ${board.text ?? board.kind})` : q });
     const t0 = performance.now();
-    let gotBeat = false;
+    let gotBeat = false, reply = '';
     void askTutor({ question: q, stepId: step.id, stepSay: step.say, log: lessonRef.current.log.slice(-6).map((m) => ({ from: m.from, text: m.text })), board: boardCtx }, {
       onProvider: (name) => setMetrics((m) => ({ ...m, aiProvider: name })),
       onFirst: () => setMetrics((m) => ({ ...m, aiFirstMs: Math.round(performance.now() - t0) })),
       onBeat: (b) => {
         if (ac.signal.aborted) return;
-        if (b.say) dispatch({ type: 'AI_SENTENCE', text: b.say });
+        if (b.say) { reply += (reply ? ' ' : '') + b.say; dispatch({ type: 'AI_SENTENCE', text: b.say }); }
         gotBeat = true;
         enqueue([{ say: b.say, ops: b.ops, transient: true }]);
       },
       onFallback: () => {},
-      onDone: (i) => { dispatch({ type: 'AI_END', via: `Live answer · ${i.provider}` }); setAiBusy(false); const l = lessonRef.current.log; record.push('chat', { id: `m${l.length}`, from: 'tutor', text: l[l.length - 1]?.text ?? '', kind: 'ai' }); },
+      onDone: (i) => { if (ac.signal.aborted) return; dispatch({ type: 'AI_END', via: `Live answer · ${i.provider}` }); setAiBusy(false); record.push('chat', { id: `ai-${Date.now()}`, from: 'tutor', text: reply, kind: 'ai' }); },
       onError: (m) => { if (ac.signal.aborted) return; setAiBusy(false); if (!gotBeat) toast(`${m} Here is a quick answer instead.`); dispatch({ type: 'AI_FAIL', text: q, reason: m }); },
     }, ac.signal);
   }, [opts.aiAvailable, bargeIn, step, enqueue, toast, record]);

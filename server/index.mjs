@@ -158,7 +158,8 @@ const remember = (rid, info) => { if (!rid) return; ttsInfo.set(rid, info); if (
 const AUDIO_DIR = path.resolve(process.env.SABI_AUDIO_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cache', 'audio'));
 const RID_OK = /^[a-z0-9]{6,40}$/;
 function keepAudio(rid, parts, complete) {
-  if (!rid || !RID_OK.test(rid) || !complete || !parts.length) return;
+  // Partial MP3 frames are usable for an interrupted utterance, and its audio.end event limits playback.
+  if (!rid || !RID_OK.test(rid) || !parts.length) return;
   try { fs.mkdirSync(AUDIO_DIR, { recursive: true }); fs.writeFileSync(path.join(AUDIO_DIR, `${rid}.mp3`), Buffer.concat(parts)); } catch { /* best effort */ }
 }
 
@@ -178,9 +179,9 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
         body: JSON.stringify({ text, model_id: ELEVEN_PRIMARY_MODEL, voice_settings: { stability: 0.38, similarity_boost: 0.75, style: 0.4, speed: Math.min(1.2, Math.max(0.7, 1.02 * rate)) } }),
       });
       if (!r.ok) {
-        const body = await r.text().catch(() => '');
+        await r.body?.cancel().catch(() => {});
         reason = r.status === 402 ? 'ElevenLabs needs a paid plan or more credits (402)' : r.status === 429 ? 'ElevenLabs is busy (429)' : `ElevenLabs error ${r.status}`;
-        console.log(`[tts] elevenlabs HTTP ${r.status} ${body.replace(/sk_[A-Za-z0-9]+/g, '[key]').slice(0, 160)}`);
+        console.log(`[tts] elevenlabs HTTP ${r.status}`);
       } else {
         const it = r.body[Symbol.asyncIterator]();
         const firstChunk = await it.next(); // timeout still armed until the first byte arrives

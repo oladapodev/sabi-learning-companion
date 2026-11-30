@@ -95,7 +95,13 @@ function db(): Promise<IDBDatabase> {
 }
 async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const d = await db();
-  return new Promise((ok, bad) => { const r = fn(d.transaction(STORE, mode).objectStore(STORE)); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); });
+  return new Promise((ok, bad) => {
+    const transaction = d.transaction(STORE, mode);
+    const r = fn(transaction.objectStore(STORE));
+    transaction.oncomplete = () => { const value = r.result; d.close(); ok(value); };
+    transaction.onerror = () => { d.close(); bad(transaction.error); };
+    transaction.onabort = () => { d.close(); bad(transaction.error ?? new Error('Replay storage transaction aborted')); };
+  });
 }
 export const saveSession = (s: Session) => tx('readwrite', (st) => st.put(s));
 export const deleteSession = (id: string) => tx('readwrite', (st) => st.delete(id));
