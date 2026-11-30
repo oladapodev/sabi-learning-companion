@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { checkYamSheet, templateCSV } = require('./calc-check.cjs');
+const { createReplay } = require('./replay.cjs');
 
 // On GNOME Wayland, normal Wayland windows cannot stay above other apps. Running through
 // XWayland lets the overlay request "always on top" and an input-transparent (click-through) region.
@@ -25,11 +26,15 @@ app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
 
 const SHEET_DIR = path.join(os.homedir(), 'Documents', 'Sabi');
 const SHEET = path.join(SHEET_DIR, 'sales-book.csv');
+const replay = createReplay(path.join(SHEET_DIR, 'replays'));
+const PANEL_W = 320, BUBBLE = 72;
+const WEB_APP = 'http://127.0.0.1:5173/';
 let panel, overlay;
 let state = { overlay: false, clickThrough: true, mode: 'idle', capturing: false };
 const log = (...a) => console.log('[sabi-overlay]', ...a);
 
 function broadcast() {
+  replay.record('mode', { overlay: state.overlay, clickThrough: state.clickThrough, mode: state.mode, capturing: state.capturing });
   for (const w of [panel, overlay]) if (w && !w.isDestroyed()) w.webContents.send('state', state);
 }
 
@@ -65,6 +70,7 @@ function applyClickThrough() {
 
 function emergencyStop(reason) {
   log('EMERGENCY STOP', reason || '');
+  replay.record('stop', { reason: reason || '' });
   state = { overlay: false, clickThrough: true, mode: 'idle', capturing: false };
   if (overlay) { overlay.webContents.send('clear'); overlay.hide(); }
   if (panel) panel.webContents.send('stop-capture');
@@ -81,14 +87,19 @@ app.whenReady().then(() => {
     } catch (e) { log('capture refused', e.message); cb({}); }
   }, { useSystemPicker: true });
 
+  const wa = screen.getPrimaryDisplay().workArea;
   panel = new BrowserWindow({
-    width: 420, height: 680, title: 'Sabi Desktop Helper', alwaysOnTop: true,
+    width: PANEL_W, height: 560, x: wa.x + wa.width - PANEL_W - 24, y: wa.y + 24,
+    title: 'Sabi Desktop Helper', alwaysOnTop: true, frame: false, transparent: true, resizable: false,
+    backgroundColor: '#00000000', hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true },
   });
   panel.setAlwaysOnTop(true, 'floating');
   panel.loadFile(path.join(__dirname, 'panel.html'));
   panel.on('closed', () => app.quit());
   createOverlay();
+  replay.record('session', { started: new Date().toISOString(), session: process.env.XDG_SESSION_TYPE || 'unknown', video: false });
+  log('replay log:', replay.file);
 
   for (const acc of ['CommandOrControl+Alt+Escape', 'CommandOrControl+Shift+F12']) {
     const ok = globalShortcut.register(acc, () => emergencyStop(`shortcut ${acc}`));
@@ -111,7 +122,23 @@ ipcMain.handle('mode', (_e, mode) => {
   if (mode !== 'idle' && !state.overlay) { state.overlay = true; overlay.showInactive(); raise(); }
   applyClickThrough(); broadcast(); return state;
 });
-ipcMain.handle('callout', (_e, c) => { overlay?.webContents.send('callout', c); return true; });
+ipcMain.handle('callout', (_e, c) => { replay.record('annotation', c); overlay?.webContents.send('callout', c); return true; });
+// Panel fits its content; collapsed it becomes a small round bubble. Clamped so it can never cover the screen.
+ipcMain.handle('panel-size', (_e, { height, collapsed }) => {
+  if (!panel) return;
+  const b = panel.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const w = collapsed ? BUBBLE : PANEL_W;
+  const h = collapsed ? BUBBLE : Math.max(200, Math.min(Math.ceil(Number(height) || 560), wa.height - 16));
+  const right = b.x + b.width; // keep the right edge anchored so the bubble stays where the panel was
+  const x = Math.max(wa.x, Math.min(right - w, wa.x + wa.width - w));
+  const y = Math.max(wa.y, Math.min(b.y, wa.y + wa.height - h));
+  panel.setBounds({ x, y, width: w, height: h });
+});
+ipcMain.on('record', (_e, ev) => { if (ev && typeof ev.kind === 'string') replay.record(ev.kind, ev.payload); });
+// "Talk" opens Sabi's own tutor page in the browser. Fixed URL only; nothing else is launched.
+ipcMain.handle('open-tutor', () => shell.openExternal(WEB_APP));
+ipcMain.handle('replay-file', () => replay.file);
 ipcMain.handle('clear', () => { overlay?.webContents.send('clear'); return true; });
 ipcMain.handle('emergency-stop', () => { emergencyStop('button'); return state; });
 ipcMain.handle('capturing', (_e, on) => { state.capturing = !!on; broadcast(); return state; });
@@ -129,7 +156,9 @@ ipcMain.handle('open-sheet', async () => {
 ipcMain.handle('check-sheet', () => {
   if (!fs.existsSync(SHEET)) return { ok: false, messages: [{ cell: '-', ok: false, say: 'The sales book file does not exist yet. Press "Open my sales book" first.' }] };
   const st = fs.statSync(SHEET);
-  return { ...checkYamSheet(fs.readFileSync(SHEET, 'utf8')), savedAt: st.mtime.toLocaleTimeString() };
+  const res = { ...checkYamSheet(fs.readFileSync(SHEET, 'utf8')), savedAt: st.mtime.toLocaleTimeString() };
+  replay.record('check', { ok: res.ok, messages: res.messages });
+  return res;
 });
 
 // Automated smoke test: windows exist, overlay is on top + click-through, IPC works, then quit.

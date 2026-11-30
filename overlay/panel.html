@@ -1,101 +1,255 @@
 <!doctype html>
 <html lang="en-NG"><head><meta charset="utf-8"><title>Sabi Desktop Helper</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream: http://127.0.0.1:8787">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream: http://127.0.0.1:8787; connect-src 'self' http://127.0.0.1:8787">
+<link rel="stylesheet" href="sabi.css">
 <style>
-  :root { --ink: #2a1f16; --soft: #6a5847; --paper: #fbf5ea; --green: #17734a; --red: #b91c1c; --orange: #d97706; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: var(--paper); color: var(--ink); font-size: 15px; }
-  header { padding: 10px 14px; border-bottom: 1px solid #e4d6bd; }
-  h1 { font-family: Georgia, serif; font-size: 1.25rem; margin: 0; }
-  .pill { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 99px; background: #fff1c9; border: 1px solid #e5c56a; margin-top: 4px; }
-  main { padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; }
-  button { font: inherit; font-weight: 600; min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 1.5px solid #cdb995; background: #fff; cursor: pointer; }
-  button:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
-  button.primary { background: var(--green); border-color: var(--green); color: #fff; }
-  button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  #stop { background: var(--red); border-color: var(--red); color: #fff; font-size: 1.05rem; min-height: 48px; width: 100%; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; }
-  section { background: #fffdf8; border: 1px solid #e4d6bd; border-radius: 12px; padding: 10px 12px; }
-  h2 { font-size: 1rem; margin: 0 0 6px; }
-  .say { font-size: 1.1rem; line-height: 1.45; margin: 4px 0 8px; }
-  .muted { color: var(--soft); font-size: .85rem; margin: 4px 0; }
-  .cell { display: inline-block; font-family: monospace; background: #e8f0ff; padding: 0 6px; border-radius: 4px; font-weight: 700; }
-  ul.res { list-style: none; margin: 6px 0 0; padding: 0; }
-  ul.res li { padding: 3px 0; } ul.res li.ok::before { content: '✓ '; color: var(--green); } ul.res li.bad::before { content: '✗ '; color: var(--red); }
-  video { width: 100%; border-radius: 8px; background: #000; display: none; }
-  .sharing { color: var(--red); font-weight: 700; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font: 400 14px/20px var(--font-ui); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  #panel { width: 320px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); overflow: hidden; }
+  body.collapsed #panel { display: none; }
+
+  header { -webkit-app-region: drag; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); background: #fff; }
+  header button { -webkit-app-region: no-drag; }
+  .logo { width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font: 700 16px/1 var(--font-hand); flex: none; }
+  .brand { font-weight: 600; font-size: 15px; }
+  .grip { color: var(--dots); display: flex; }
+  .status { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--primary-tint); color: var(--primary-hover); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+  .status.watching { background: #FDECEC; color: #A3191E; } .status.watching .dot { background: var(--red); animation: pulse 1.6s ease-in-out infinite; }
+  .status.checking { background: var(--note); color: #7A5300; } .status.checking .dot { background: var(--note-stroke); }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  main { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  button { font: 500 14px/20px var(--font-ui); color: var(--ink); min-height: 40px; padding: 0 12px; border-radius: var(--r-control); border: 1px solid var(--line); background: #fff; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; transition: background .15s, border-color .15s; }
+  button:hover { border-color: var(--dots); background: #F6F4EF; }
+  button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  button:disabled { color: var(--muted); cursor: default; background: #fff; opacity: .7; }
+  button.icon { width: 40px; padding: 0; flex: none; }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+  button[aria-pressed="true"] { background: var(--primary-tint); border-color: var(--primary); color: var(--primary-hover); }
+  button.ghost { border-color: transparent; background: transparent; }
+  button.ghost:hover { background: #F1EEE8; }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); padding: 12px; }
+  .stepline { display: flex; align-items: baseline; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
+  .stepline b { color: var(--primary); font-weight: 600; }
+  .title { font-weight: 600; font-size: 16px; line-height: 24px; margin: 4px 0 0; }
+  .progress { display: flex; gap: 4px; margin-top: 8px; }
+  .progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+  .progress i.done { background: var(--primary); }
+  .caption { margin: 0; font-size: 15px; line-height: 22px; min-height: 44px; }
+  .cell { font-weight: 600; background: var(--note); border: 1px solid var(--note-stroke); padding: 0 4px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+  .nav { display: flex; gap: 8px; margin-top: 12px; }
+  .nav .primary { flex: 1; }
+
+  .row { display: flex; gap: 8px; }
+  .row > .grow { flex: 1; padding: 0 8px; }
+  .grid2 > button { padding: 0 8px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 8px; }
+  .stack > button { justify-content: flex-start; padding: 0 12px; }
+  .mic[aria-pressed="true"] { background: #FDECEC; border-color: var(--red); color: #A3191E; }
+  .meter { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; display: none; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--success); }
+  body.mic-on .meter { display: block; }
+
+  ul.res { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  ul.res:empty { display: none; }
+  ul.res li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 20px; }
+  ul.res li svg { flex: none; margin-top: 2px; }
+  ul.res li.ok svg { color: var(--success); } ul.res li.bad svg { color: var(--red); }
+  ul.res li.info { color: var(--muted); }
+
+  details { border: 1px solid var(--line); border-radius: var(--r-card); background: #fff; }
+  summary { list-style: none; cursor: pointer; min-height: 40px; padding: 0 12px; display: flex; align-items: center; gap: 8px; font-weight: 500; border-radius: var(--r-card); }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  summary .chev { margin-left: auto; transition: transform .2s; color: var(--muted); display: flex; }
+  details[open] summary .chev { transform: rotate(90deg); }
+  .tools { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .note { font-size: 12px; line-height: 16px; color: var(--muted); margin: 0; }
+  video { width: 100%; border-radius: var(--r-control); background: var(--ink); display: none; }
+
+  #stop { width: 100%; min-height: 52px; background: var(--red); border-color: var(--red); color: #fff; font-size: 18px; font-weight: 600; letter-spacing: .01em; }
+  #stop:hover { background: var(--red-hover); border-color: var(--red-hover); }
+  footer { padding: 0 12px 12px; }
+
+  #bubble { display: none; width: 72px; height: 72px; padding: 6px; -webkit-app-region: drag; }
+  body.collapsed #bubble { display: block; }
+  #bubble button { -webkit-app-region: no-drag; width: 60px; height: 60px; border-radius: 50%; padding: 0; border: 3px solid #fff; background: var(--primary); color: #fff; font: 700 26px/1 var(--font-hand); box-shadow: var(--shadow); position: relative; }
+  #bubble button:hover { background: var(--primary-hover); }
+  #bubble .rec { position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 2px solid #fff; display: none; }
+  body.sharing #bubble .rec { display: block; }
 </style></head>
 <body>
-<header>
-  <h1>Sabi Desktop Helper</h1>
-  <span class="pill">Guided steps are scripted, not AI</span>
-  <p class="muted" id="env"></p>
-</header>
-<main>
-  <button id="stop" title="Hides the overlay, clears marks and stops screen sharing">■ EMERGENCY STOP</button>
-  <p class="muted">Also: <b>Esc</b> while the overlay has focus. Global shortcut: <span id="gs">Ctrl+Alt+Esc (may not work on GNOME Wayland)</span>.</p>
+<div id="panel">
+  <header>
+    <span class="grip" title="Drag to move"></span>
+    <span class="logo" aria-hidden="true">S</span>
+    <span class="brand">Sabi</span>
+    <span class="status" id="status" role="status"><span class="dot"></span><span id="statusText">Your turn</span></span>
+    <button class="icon ghost" id="collapse" title="Make Sabi small" aria-label="Collapse to bubble"></button>
+  </header>
+  <main>
+    <section class="card" aria-label="Current step">
+      <div class="stepline" id="stepline"></div>
+      <p class="title" id="title"></p>
+      <div class="progress" id="progress" aria-hidden="true"></div>
+    </section>
 
-  <section aria-label="Overlay controls">
-    <h2>Overlay on your screen</h2>
+    <section aria-label="Sabi says">
+      <p class="caption" id="say" aria-live="polite"></p>
+      <div class="nav">
+        <button id="back" class="icon" aria-label="Previous step" title="Previous step"></button>
+        <button id="next" class="primary"></button>
+      </div>
+    </section>
+
     <div class="row">
-      <button id="ov" aria-pressed="false">Show overlay</button>
-      <button id="ct" aria-pressed="true" title="When on, your clicks go to the app underneath">Click-through: ON</button>
-      <button id="draw" aria-pressed="false">✏️ Draw on screen</button>
-      <button id="clear">Clear marks</button>
+      <button id="mic" class="icon mic" aria-pressed="false" aria-label="Microphone" title="Turn your microphone on to test it. Nothing is recorded."></button>
+      <button id="talk" class="grow" title="Opens the Sabi tutor in your browser"></button>
+      <button id="read" class="grow"></button>
     </div>
-    <p class="muted">Sabi never clicks or types in your apps. You do every action. Sabi only points and checks your saved file.</p>
-  </section>
+    <div class="meter" aria-hidden="true"><i id="level"></i></div>
 
-  <section aria-label="Lesson">
-    <h2>Lesson: your sales book in LibreOffice Calc <span class="muted" id="stepno"></span></h2>
-    <p class="say" id="say" aria-live="polite"></p>
-    <div class="row" id="actions"></div>
+    <div class="stack">
+      <button id="where"></button>
+      <button id="check"></button>
+    </div>
     <ul class="res" id="results"></ul>
-  </section>
 
-  <section aria-label="Screen sharing">
-    <h2>Screen sharing <span id="shareState" class="muted">off</span></h2>
-    <p class="muted">Optional. Your system will ask which screen or window to share. Sabi only shows the preview below. It does not record, upload or analyse it in this version.</p>
-    <div class="row"><button id="share">Share my screen…</button><button id="unshare" disabled>Stop sharing</button></div>
-    <video id="preview" muted autoplay playsinline></video>
-  </section>
-</main>
+    <details id="toolsBox">
+      <summary><span id="toolsIcon"></span>Screen tools<span class="chev" id="chev"></span></summary>
+      <div class="tools">
+        <button id="open"></button>
+        <div class="grid2">
+          <button id="ov" aria-pressed="false"></button>
+          <button id="ct" aria-pressed="true" title="When on, your clicks go to the app underneath"></button>
+          <button id="draw" aria-pressed="false"></button>
+          <button id="clear"></button>
+        </div>
+        <div class="grid2">
+          <button id="share" title="Your system asks which screen to share. Preview only, nothing is recorded or uploaded."></button>
+          <button id="unshare" disabled></button>
+        </div>
+        <video id="preview" muted autoplay playsinline></video>
+        <p class="note">Sabi never clicks or types in your apps. You do every action. Sabi only points and checks your saved file. Steps are scripted, not AI.</p>
+        <p class="note" id="env"></p>
+      </div>
+    </details>
+  </main>
+  <footer>
+    <button id="stop" title="Hides the overlay, clears marks and stops screen sharing"></button>
+    <p class="note" style="margin-top:8px;text-align:center">Esc also stops · Ctrl+Alt+Esc</p>
+  </footer>
+</div>
+<div id="bubble"><button id="expand" aria-label="Open Sabi" title="Open Sabi">S<span class="rec"></span></button></div>
+<script src="icons.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let st = {}; let stream = null; let i = 0; let lastPoint = null;
+const setBtn = (id, ic, label) => { $(id).innerHTML = (ic ? icon(ic) : '') + (label ? `<span>${label}</span>` : ''); };
+let st = {}; let stream = null; let micStream = null; let i = 0; let checking = false; let collapsed = false;
 const STEPS = [
-  { say: 'First, open your sales book. LibreOffice will ask how to read the file: just press OK.', open: true },
-  { cell: 'A2', say: 'In cell A2, type what Mama Ngozi sold: Yam.' },
-  { cell: 'B2', say: 'In B2, type how many yams she sold.' },
-  { cell: 'C2', say: 'In C2, type what she PAID for ONE yam: 1200.' },
-  { cell: 'D2', say: 'In D2, type what she sold ONE yam for. Not the total for all five.' },
-  { cell: 'E2', say: 'In E2, let the sheet multiply for you. Type =B2*D2 and press Enter.' },
-  { cell: 'F2', say: 'In F2, total cost. Type =B2*C2 and press Enter.' },
-  { cell: 'G2', say: 'In G2, gross profit. Type =E2-F2 and press Enter.' },
-  { say: 'Now save: press Ctrl+S. When asked, choose "Use Text CSV Format". Then press Check my sheet.', check: true },
+  { title: 'Open your sales book', say: 'First, open your sales book. LibreOffice will ask how to read the file: just press OK.', open: true },
+  { cell: 'A2', title: 'Type the item in A2', say: 'In cell A2, type what Mama Ngozi sold: Yam.' },
+  { cell: 'B2', title: 'Type how many in B2', say: 'In B2, type how many yams she sold.' },
+  { cell: 'C2', title: 'Type the price in C2', say: 'In C2, type what she PAID for ONE yam: 1200.' },
+  { cell: 'D2', title: 'Type the selling price in D2', say: 'In D2, type what she sold ONE yam for. Not the total for all five.' },
+  { cell: 'E2', title: 'Let the sheet multiply in E2', say: 'In E2, let the sheet multiply for you. Type =B2*D2 and press Enter.' },
+  { cell: 'F2', title: 'Total cost in F2', say: 'In F2, total cost. Type =B2*C2 and press Enter.' },
+  { cell: 'G2', title: 'Gross profit in G2', say: 'In G2, gross profit. Type =E2-F2 and press Enter.' },
+  { title: 'Save and check', say: 'Now save: press Ctrl+S. When asked, choose "Use Text CSV Format". Then press Check my sheet.', check: true },
 ];
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function fit() { sabi.panelSize({ collapsed, height: collapsed ? 72 : $('panel').getBoundingClientRect().height }); }
+function setStatus() {
+  const s = $('status');
+  const [cls, text] = checking ? ['checking', 'Checking…'] : st.capturing ? ['watching', 'Watching your screen'] : ['turn', 'Your turn'];
+  s.className = 'status ' + cls; $('statusText').textContent = text;
+  document.body.classList.toggle('sharing', !!st.capturing);
+  sabi.record('status', { status: cls });
+}
+function caption(html, text) { $('say').innerHTML = html; sabi.record('caption', { text: text ?? $('say').textContent }); }
 function render() {
   const s = STEPS[i];
-  $('stepno').textContent = `(${i + 1} of ${STEPS.length})`;
-  $('say').innerHTML = s.cell ? s.say.replace(s.cell, `<span class="cell">${s.cell}</span>`) : s.say;
-  const a = $('actions'); a.innerHTML = '';
-  const btn = (label, fn, cls) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; a.appendChild(b); return b; };
-  if (s.open) btn('Open my sales book', async () => { const p = await sabi.openSheet(); $('results').innerHTML = `<li class="ok">Opened ${p}</li>`; });
-  btn('🔊 Read aloud', () => speak(s.say));
-  if (s.cell) btn(`Show me where (${s.cell})`, async () => { await sabi.mode('point'); $('say').textContent = `Click on cell ${s.cell} in your spreadsheet. Sabi will mark it.`; });
-  if (s.check || i > 0) btn('Check my sheet', check);
-  if (i > 0) btn('← Back', () => { i--; render(); });
-  if (i < STEPS.length - 1) btn("Done, next →", () => { i++; lastPoint = null; sabi.clear(); render(); }, 'primary');
+  $('stepline').innerHTML = `<b>Step ${i + 1} of ${STEPS.length}</b>`;
+  $('title').textContent = s.title;
+  $('progress').innerHTML = STEPS.map((_, k) => `<i class="${k <= i ? 'done' : ''}"></i>`).join('');
+  caption(s.cell ? esc(s.say).replace(s.cell, `<span class="cell">${s.cell}</span>`) : esc(s.say), s.say);
+  $('back').disabled = i === 0;
+  const last = i === STEPS.length - 1;
+  if (s.open) setBtn('next', 'file-spreadsheet', 'Open my sales book');
+  else setBtn('next', last ? 'clipboard-check' : null, last ? 'Check my sheet' : 'Done, next');
+  if (!last && !s.open) $('next').insertAdjacentHTML('beforeend', icon('chevron-right', 18));
+  $('where').disabled = !s.cell;
+  $('where').title = s.cell ? `Click cell ${s.cell} and Sabi will circle it` : 'Nothing to point at in this step';
+  sabi.record('step', { index: i, of: STEPS.length, title: s.title, cell: s.cell || null });
+  setTimeout(fit, 0);
 }
 async function check() {
-  const r = await sabi.checkSheet();
-  $('results').innerHTML = (r.savedAt ? `<li class="muted">File last saved ${r.savedAt}</li>` : '') + r.messages.map((m) => `<li class="${m.ok ? 'ok' : 'bad'}"><b>${m.cell}</b> ${m.say}</li>`).join('') + (r.ok ? '<li class="ok"><b>Well done! Your real spreadsheet is correct.</b></li>' : '');
+  checking = true; setStatus();
+  try {
+    const r = await sabi.checkSheet();
+    const ok = icon('check', 16), bad = icon('x', 16);
+    $('results').innerHTML = (r.savedAt ? `<li class="info">File last saved ${esc(r.savedAt)}</li>` : '') +
+      r.messages.map((m) => `<li class="${m.ok ? 'ok' : 'bad'}">${m.ok ? ok : bad}<span><b>${esc(m.cell)}</b> ${esc(m.say)}</span></li>`).join('') +
+      (r.ok ? `<li class="ok">${ok}<b>Well done! Your real spreadsheet is correct.</b></li>` : '');
+  } finally { checking = false; setStatus(); fit(); }
 }
-sabi.on('pointed', (p) => { lastPoint = p; const s = STEPS[i]; sabi.callout({ x: p.x, y: p.y, text: s.say }); render(); });
+function results(html) { $('results').innerHTML = html; fit(); }
+
+setBtn('collapse', 'minimize-2'); setBtn('back', 'chevron-left');
+setBtn('mic', 'mic-off'); setBtn('talk', 'message-circle', 'Talk'); setBtn('read', 'volume-2', 'Read aloud');
+setBtn('where', 'crosshair', 'Show me where'); setBtn('check', 'clipboard-check', 'Check my sheet');
+setBtn('open', 'file-spreadsheet', 'Open my sales book');
+setBtn('ov', 'eye', 'Show overlay'); setBtn('ct', 'mouse-pointer-2', 'Click-through');
+setBtn('draw', 'pencil', 'Draw'); setBtn('clear', 'eraser', 'Clear marks');
+setBtn('share', 'monitor-up', 'Share screen'); setBtn('unshare', 'monitor-x', 'Stop sharing');
+setBtn('stop', 'square', 'Stop'); $('stop').querySelector('svg').setAttribute('fill', 'currentColor');
+$('toolsIcon').outerHTML = icon('grip-horizontal', 18).replace('<svg', '<svg style="color:var(--muted)"');
+$('chev').innerHTML = icon('chevron-right', 18);
+document.querySelector('.grip').innerHTML = icon('grip-horizontal', 16);
+
+$('collapse').onclick = () => { collapsed = true; document.body.classList.add('collapsed'); fit(); $('expand').focus(); };
+$('expand').onclick = () => { collapsed = false; document.body.classList.remove('collapsed'); fit(); $('collapse').focus(); };
+$('toolsBox').addEventListener('toggle', fit);
+$('back').onclick = () => { if (i > 0) { i--; render(); } };
+$('next').onclick = async () => {
+  if (STEPS[i].open) { await $('open').onclick(); i++; render(); return; } if (i < STEPS.length - 1) { i++; sabi.clear(); results(''); render(); } else check(); };
+$('check').onclick = check;
+$('read').onclick = () => speak(STEPS[i].say);
+$('talk').onclick = () => sabi.openTutor();
+$('where').onclick = async () => {
+  const s = STEPS[i]; if (!s.cell) return;
+  await sabi.mode('point');
+  caption(`Click on cell <span class="cell">${s.cell}</span> in your spreadsheet. Sabi will mark it.`);
+};
+$('open').onclick = async () => { const p = await sabi.openSheet(); results(`<li class="ok">${icon('check', 16)}<span>Opened ${esc(p)}</span></li>`); };
+// (the first step's main button opens the book and moves on)
+$('mic').onclick = async () => {
+  if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+  else {
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ac = new AudioContext(); const an = ac.createAnalyser(); ac.createMediaStreamSource(micStream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const tick = () => { if (!micStream) { ac.close(); $('level').style.width = '0'; return; } an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); $('level').style.width = Math.min(100, m * 1.6) + '%'; requestAnimationFrame(tick); };
+      tick();
+    } catch (e) { results(`<li class="bad">${icon('x', 16)}<span>Microphone not available (${esc(e.name)}).</span></li>`); }
+  }
+  const on = !!micStream; $('mic').setAttribute('aria-pressed', on); setBtn('mic', on ? 'mic' : 'mic-off');
+  document.body.classList.toggle('mic-on', on); sabi.record('voice', { mic: on }); fit();
+};
+
+sabi.on('pointed', (p) => { const s = STEPS[i]; sabi.callout({ x: p.x, y: p.y, text: s.say, cell: s.cell || null }); render(); });
 sabi.on('state', (s) => {
   st = s;
-  $('ov').textContent = s.overlay ? 'Hide overlay' : 'Show overlay'; $('ov').setAttribute('aria-pressed', s.overlay);
-  $('ct').textContent = `Click-through: ${s.clickThrough ? 'ON' : 'OFF'}`; $('ct').setAttribute('aria-pressed', s.clickThrough);
+  setBtn('ov', s.overlay ? 'eye-off' : 'eye', s.overlay ? 'Hide overlay' : 'Show overlay'); $('ov').setAttribute('aria-pressed', s.overlay);
+  setBtn('ct', 'mouse-pointer-2', 'Click-through'); $('ct').setAttribute('aria-pressed', s.clickThrough);
   $('draw').setAttribute('aria-pressed', s.mode === 'draw');
+  setStatus();
 });
 sabi.on('stop-capture', () => { voice.pause(); stopShare(); });
 $('stop').onclick = () => { voice.pause(); stopShare(); sabi.emergencyStop(); };
@@ -107,28 +261,32 @@ $('share').onclick = async () => {
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
     $('preview').srcObject = stream; $('preview').style.display = 'block';
-    $('shareState').textContent = '● sharing'; $('shareState').className = 'sharing';
-    $('unshare').disabled = false; sabi.capturing(true);
+    $('unshare').disabled = false; sabi.capturing(true); sabi.record('share', { on: true, video: false });
     stream.getVideoTracks()[0].addEventListener('ended', stopShare);
-  } catch (e) { $('shareState').textContent = `not shared (${e.name})`; }
+    fit();
+  } catch (e) { results(`<li class="bad">${icon('x', 16)}<span>Screen not shared (${esc(e.name)}).</span></li>`); }
 };
 const voice = new Audio();
 async function speak(text) {
   voice.pause();
   try {
-    const st = await fetch('http://127.0.0.1:8787/api/status').then((r) => r.json());
-    if (!st.azure) throw new Error('no voice configured');
+    const s = await fetch('http://127.0.0.1:8787/api/status').then((r) => r.json());
+    if (!s.azure) throw new Error('no voice configured');
     voice.src = `http://127.0.0.1:8787/api/tts-stream?text=${encodeURIComponent(text)}`;
-    await voice.play();
-  } catch (e) { $('results').innerHTML = `<li class="bad">Voice unavailable (${e.message}). Start the Sabi server with "npm start" in another terminal. The text above is the same.</li>`; }
+    await voice.play(); sabi.record('voice', { read: text });
+  } catch (e) { results(`<li class="bad">${icon('x', 16)}<span>Voice unavailable (${esc(e.message)}). Start the Sabi server with "npm start". The text above is the same.</span></li>`); }
 }
 function stopShare() {
+  const was = !!stream;
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null; $('preview').srcObject = null; $('preview').style.display = 'none';
-  $('shareState').textContent = 'off'; $('shareState').className = 'muted'; $('unshare').disabled = true; sabi.capturing(false);
+  $('unshare').disabled = true; sabi.capturing(false); if (was) sabi.record('share', { on: false }); fit();
 }
 $('unshare').onclick = stopShare;
-sabi.getState().then((s) => { st = s; $('env').textContent = `Session: ${s.session} · window backend: ${s.ozone} · file: ${s.sheet}`; });
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('stop').click(); });
+$('preview').addEventListener('loadedmetadata', fit);
+sabi.getState().then((s) => { st = s; setStatus(); $('env').textContent = `Session: ${s.session} · backend: ${s.ozone} · file: ${s.sheet}`; fit(); });
+document.fonts.ready.then(fit);
 render();
 </script>
 </body></html>

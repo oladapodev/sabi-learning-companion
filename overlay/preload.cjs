@@ -12,5 +12,9 @@ contextBridge.exposeInMainWorld('sabi', {
   checkSheet: () => ipcRenderer.invoke('check-sheet'),
   pointed: (p) => ipcRenderer.send('pointed', p),
   escape: () => ipcRenderer.send('overlay-escape'),
+  panelSize: (o) => ipcRenderer.invoke('panel-size', o),
+  record: (kind, payload) => ipcRenderer.send('record', { kind, payload }),
+  openTutor: () => ipcRenderer.invoke('open-tutor'),
+  replayFile: () => ipcRenderer.invoke('replay-file'),
   on: (ch, fn) => ipcRenderer.on(ch, (_e, v) => fn(v)),
 });

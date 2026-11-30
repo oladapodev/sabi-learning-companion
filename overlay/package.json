@@ -6,7 +6,7 @@
   "scripts": {
     "start": "electron --ozone-platform=x11 .",
     "self-test": "electron --ozone-platform=x11 . --self-test",
-    "test": "node --test calc-check.test.cjs"
+    "test": "node --test calc-check.test.cjs replay.test.cjs"
   },
   "devDependencies": {
     "electron": "^45.5.0"
