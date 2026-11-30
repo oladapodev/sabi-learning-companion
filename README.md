@@ -33,6 +33,19 @@ npm run e2e          # real Chromium walkthrough of the whole lesson (needs Play
 npm run demo         # same walkthrough paced for viewing, records demo/sabi-walkthrough.webm
 ```
 
+## Voices
+
+Pick in **Voice settings**. Default is the Azure Nigerian voice when configured.
+
+| Option | Accent | Notes |
+|---|---|---|
+| Azure `en-NG-EzinneNeural` | Nigerian English | default; fallback for everything else |
+| ElevenLabs Jessica (upbeat female) | **American**, not Nigerian | `ELEVENLABS_API_KEY`; `eleven_multilingual_v2`, stability 0.38, similarity 0.75, style 0.4, speed 1.02 × chosen speed |
+| ElevenLabs Liam (upbeat male) | **American**, not Nigerian | same settings |
+| Browser voice / Captions only | generic / none | no keys |
+
+Nigerian ElevenLabs library voices (e.g. Chinedu, Ifeoma) returned HTTP 402 *paid plan required* on the current free account, so they are not offered. If an ElevenLabs request fails, Sabi switches to the Azure voice and says so. `node e2e/voices-live.mjs` (and `BAD_ELEVEN=1 …`) checks this live.
+
 ## AI answers to learner questions
 
 When `GROQ_API_KEY` (primary, `openai/gpt-oss-120b`) and/or `DEEPSEEK_API_KEY` (backup, `deepseek-flash`) are in `.env`, questions typed or spoken in **Ask** go to `/api/tutor`. The reply streams back sentence by sentence, each sentence is spoken with the Azure voice as it arrives, and **Stop** cancels the stream and the audio.

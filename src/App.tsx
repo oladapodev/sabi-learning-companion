@@ -4,7 +4,7 @@ import { LESSON, LessonState, initialLesson, lessonReducer, TOMATO, Mark } from 
 import { formatNaira, parseAmount, sameAmount } from './lib/money';
 import { toCSV } from './lib/csv';
 import type { Stroke } from './lib/board';
-import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
+import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
 import { Scene } from './Scenes';
 import { Board } from './Board';
 import { askTutor, AiAction } from './lib/ai';
@@ -37,7 +37,7 @@ export default function App() {
   const [lesson, dispatch] = useReducer(lessonReducer, saved?.lesson ?? initialLesson);
   const [pages, setPages] = useState<Record<string, Stroke[]>>(saved?.pages ?? {});
   const [started, setStarted] = useState(Boolean(saved && saved.lesson.log.length > 1));
-  const [server, setServer] = useState<{ azure: boolean; voice: string; ai?: Array<{ name: string; model: string }> } | null>(null);
+  const [server, setServer] = useState<{ azure: boolean; voice: string; ai?: Array<{ name: string; model: string }>; eleven?: Array<{ key: 'female' | 'male'; name: string; accent: string }> } | null>(null);
   const [useAi, setUseAi] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiInfo, setAiInfo] = useState<string | null>(null);
@@ -56,6 +56,7 @@ export default function App() {
   const [question, setQuestion] = useState('');
   const [replay, setReplay] = useState(0);
   const handle = useRef<SpeakHandle | null>(null);
+  const keepNotice = useRef(false);
   const stopRec = useRef<(() => void) | null>(null);
   const spokenUpTo = useRef(saved?.lesson.log.length ?? 0);
   const logEnd = useRef<HTMLDivElement>(null);
@@ -79,6 +80,8 @@ export default function App() {
 
   const speaker: Speaker = useMemo(() => {
     if (mode === 'azure' && server?.azure) return azureSpeaker(server.voice);
+    const ev = server?.eleven?.find((v) => mode === `eleven-${v.key}`);
+    if (ev) return elevenSpeaker(ev.key, ev.name, ev.accent);
     if (mode === 'browser') return browserSpeaker() ?? captionsSpeaker();
     return captionsSpeaker();
   }, [mode, server]);
@@ -93,13 +96,14 @@ export default function App() {
     spokenUpTo.current = lesson.log.length;
     const text = fresh.length ? fresh.join(' ') : lastTutor.text;
     cancelSpeech();
-    setHalted(false); setProgress(0); setNotice(null);
+    setHalted(false); setProgress(0);
+    if (keepNotice.current) keepNotice.current = false; else setNotice(null);
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const h = speaker.speak(text, {
       rate,
       onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
       onProgress: (p) => setProgress(reduce ? 1 : p),
-      onError: (m) => { setNotice(m); setProgress(1); if (speaker.mode !== 'captions') setMode('captions'); },
+      onError: (m) => { setProgress(1); const next = speaker.mode.startsWith('eleven') && server?.azure ? 'azure' : 'captions'; keepNotice.current = true; setNotice(`${m} Switched to ${next === 'azure' ? 'the Azure Nigerian voice' : 'captions'}.`); if (speaker.mode !== 'captions') setMode(next); },
     });
     handle.current = h;
     h.done.then(() => { if (handle.current === h) { setSpeaking(false); setProgress(1); } });
@@ -143,7 +147,7 @@ export default function App() {
     const h = speaker.speak(next, {
       rate,
       onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
-      onError: (m) => setNotice(m),
+      onError: (m) => { if (speaker.mode.startsWith('eleven') && server?.azure) { keepNotice.current = true; setNotice(`${m} Switched to the Azure Nigerian voice.`); setMode('azure'); } else setNotice(m); },
     });
     handle.current = h;
     h.done.then(() => { aiSpeaking.current = false; if (handle.current === h) setSpeaking(false); pumpVoice(); });
@@ -335,10 +339,12 @@ export default function App() {
             <label>Voice:{' '}
               <select value={mode} onChange={(e) => { cancelSpeech(); setMode(e.target.value as VoiceMode); }}>
                 <option value="azure" disabled={!server?.azure}>Azure en-NG neural voice {server?.azure ? '(live)' : '(needs server key)'}</option>
+                {(server?.eleven ?? []).map((v) => <option key={v.key} value={`eleven-${v.key}`}>ElevenLabs {v.name}, upbeat {v.key} ({v.accent}, not Nigerian)</option>)}
                 <option value="browser">Browser voice (generic)</option>
                 <option value="captions">Captions only</option>
               </select>
             </label>
+            {(server?.eleven?.length ?? 0) > 0 && <p className="muted-note">ElevenLabs voices are livelier but American-accented. Nigerian ElevenLabs voices need a paid plan, so the Azure voice stays the Nigerian option. If ElevenLabs fails, Sabi switches back to Azure.</p>}
             <label>Speed: <input type="range" min={0.6} max={1.2} step={0.05} value={rate} onChange={(e) => setRate(Number(e.target.value))} /> {rate.toFixed(2)}×</label>
             <label><input type="checkbox" checked={useAi} disabled={!aiAvailable} onChange={(e) => setUseAi(e.target.checked)} /> Answer my questions with AI {aiAvailable ? `(${server!.ai!.map((a) => a.name).join(' → ')})` : '(no AI key on server)'}</label>
             <p className="muted-note">AI only answers your questions. It cannot change your book, mark answers, or control your computer. Numbers are always checked by Sabi's own arithmetic, and AI replies that give away an answer are blocked.</p>

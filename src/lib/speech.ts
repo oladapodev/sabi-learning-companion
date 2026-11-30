@@ -2,7 +2,7 @@
  * Voice output providers. Every provider reports progress (0..1) so illustrations
  * can follow the narration, and every speak() can be cancelled.
  */
-export type VoiceMode = 'azure' | 'browser' | 'captions';
+export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions';
 
 export interface SpeakHandle {
   /** Resolves when speech ends naturally (true) or was cancelled/failed (false). */
@@ -95,9 +95,9 @@ export function browserSpeaker(): Speaker | null {
 }
 
 /* ---------------- Azure Neural TTS via our server (key never reaches the browser) ---------------- */
-export function azureSpeaker(voiceName: string): Speaker {
+export function azureSpeaker(voiceName: string, opts?: { mode?: VoiceMode; label?: string; endpoint?: string }): Speaker {
   return {
-    mode: 'azure', label: `Azure neural voice: ${voiceName} (live, Nigerian English)`,
+    mode: opts?.mode ?? 'azure', label: opts?.label ?? `Azure neural voice: ${voiceName} (live, Nigerian English)`,
     speak(text, { rate, onProgress, onStart, onError }) {
       const ctrl = new AbortController();
       const audio = new Audio();
@@ -107,12 +107,12 @@ export function azureSpeaker(voiceName: string): Speaker {
       const t0 = performance.now();
       // Stream: the <audio> element plays while the server is still receiving audio from Azure.
       audio.preload = 'auto';
-      audio.src = `/api/tts-stream?rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(text)}`;
+      audio.src = `${opts?.endpoint ?? '/api/tts-stream?'}rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(text)}`;
       audio.ontimeupdate = () => audio.duration && Number.isFinite(audio.duration) ? onProgress?.(audio.currentTime / audio.duration) : onProgress?.(Math.min(0.95, audio.currentTime / Math.max(1.5, text.split(/\s+/).length / 2.6 / rate)));
       audio.onplaying = () => onStart?.(performance.now() - t0);
       audio.onended = () => { onProgress?.(1); settle(true); };
       audio.onerror = () => { if (!ctrl.signal.aborted) onError?.('Azure voice failed (server or network). Showing captions instead.'); settle(false); };
-      audio.play().catch((e) => { if (!ctrl.signal.aborted) onError?.(e instanceof Error && e.name === 'NotAllowedError' ? 'The browser blocked audio. Press Repeat to play.' : String(e)); settle(false); });
+      audio.play().catch((e) => { if (!ctrl.signal.aborted) onError?.(e instanceof Error && e.name === 'NotAllowedError' ? 'The browser blocked audio. Press Repeat to play.' : e instanceof Error && e.name === 'NotSupportedError' ? 'That voice could not load (voice service or account problem).' : String(e)); settle(false); });
       return { done, cancel() { ctrl.abort(); audio.pause(); audio.removeAttribute('src'); settle(false); } };
     },
   };
@@ -149,4 +149,9 @@ export function startRecognition(onText: (t: string, final: boolean) => void, on
   r.onend = onEnd;
   try { r.start(); } catch (e) { onErr(String(e)); }
   return () => r.stop();
+}
+
+/** ElevenLabs upbeat voices via our server. These are American-accented, labelled honestly. */
+export function elevenSpeaker(voice: 'female' | 'male', name: string, accent: string): Speaker {
+  return azureSpeaker(name, { mode: voice === 'female' ? 'eleven-female' : 'eleven-male', label: `ElevenLabs ${name} (live, ${accent}, not Nigerian)`, endpoint: `/api/tts-eleven?voice=${voice}&` });
 }

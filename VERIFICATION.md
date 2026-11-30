@@ -1,5 +1,15 @@
 # Verification log (2026-11-30)
 
+## Update 5: optional ElevenLabs upbeat voices (American accent)
+
+| Check | Result |
+|---|---|
+| Voice menu (live server) | offers "ElevenLabs Jessica, upbeat female (American English, not Nigerian)" and "… Liam, upbeat male (…)", plus Azure en-NG, browser, captions |
+| Lesson narration with Jessica | header "ElevenLabs Jessica (live, American English, not Nigerian)", first audio **1019 ms** in UI; server first byte 808 ms |
+| Lesson narration with Liam | first audio **1625 ms** in UI; server first byte 753–769 ms |
+| ElevenLabs failure (key overridden invalid) | UI switched to Azure en-NG automatically, notice "That voice could not load … Switched to the Azure Nigerian voice", Azure first audio ~1.3 s |
+| Audible quality / which voice learners prefer | **not verified** (headless; user is auditioning) |
+
 ## Update 4: live AI tutor (Groq primary, DeepSeek backup)
 
 Keys stayed server-side (`.env`, not read or printed by this work; `grep` of `dist/` has no key names).

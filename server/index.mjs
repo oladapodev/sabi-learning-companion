@@ -48,6 +48,13 @@ async function streamProvider(p, messages, signal, onText) {
   }
 }
 
+// Optional ElevenLabs voices. Both are AMERICAN-accented (Nigerian library voices need a paid plan); labelled as such.
+const ELEVEN_KEY = process.env.ELEVENLABS_API_KEY || '';
+const ELEVEN_VOICES = {
+  female: { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', accent: 'American English' },
+  male: { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', accent: 'American English' },
+};
+
 const esc = (s) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 
 async function readJson(req, limit = 8192) {
@@ -63,7 +70,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
-      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })) }));
+      return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
     }
     // AI tutor: streamed, sentence-validated replies as Server-Sent Events.
     if (url.pathname === '/api/tutor' && req.method === 'POST') {
@@ -124,6 +131,28 @@ const server = http.createServer(async (req, res) => {
       }
       if (!res.writableEnded) { send('error', { message: emitted ? 'The AI stopped early.' : 'No AI provider answered.' }); res.end(); }
       return;
+    }
+    // ElevenLabs streaming TTS (optional, upbeat American voices).
+    if (url.pathname === '/api/tts-eleven' && req.method === 'GET') {
+      const v = ELEVEN_VOICES[url.searchParams.get('voice')];
+      if (!ELEVEN_KEY || !v) { res.writeHead(503); return res.end('ElevenLabs is not configured.'); }
+      const text = url.searchParams.get('text') || '';
+      if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
+      const speed = Math.min(1.2, Math.max(0.7, 1.02 * (Number(url.searchParams.get('rate')) || 1)));
+      const t0 = Date.now();
+      const ac = new AbortController();
+      req.on('close', () => ac.abort());
+      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.id}/stream?output_format=mp3_44100_128`, {
+        method: 'POST', signal: ac.signal,
+        headers: { 'xi-api-key': ELEVEN_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
+        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.38, similarity_boost: 0.75, style: 0.4, speed } }),
+      });
+      if (!r.ok) { res.writeHead(502); return res.end(`ElevenLabs failed with HTTP ${r.status}`); }
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
+      let first = 0, bytes = 0;
+      for await (const chunk of r.body) { if (!first) first = Date.now() - t0; bytes += chunk.length; res.write(chunk); }
+      console.log(`[tts-eleven] ${v.name} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms`);
+      return res.end();
     }
     // Streaming variant: the browser starts playing MP3 while Azure is still synthesising.
     if (url.pathname === '/api/tts-stream' && req.method === 'GET') {
