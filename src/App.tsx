@@ -4,7 +4,7 @@ import { LESSON, LessonState, initialLesson, lessonReducer, TOMATO, Mark } from 
 import { formatNaira, parseAmount, sameAmount } from './lib/money';
 import { toCSV } from './lib/csv';
 import type { Stroke } from './lib/board';
-import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, elevenNgSpeaker, yarnSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
+import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, elevenNgSpeaker, primarySpeaker, TtsInfo, yarnSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
 import { Scene } from './Scenes';
 import { Board } from './Board';
 import { askTutor, AiAction } from './lib/ai';
@@ -37,7 +37,7 @@ export default function App() {
   const [lesson, dispatch] = useReducer(lessonReducer, saved?.lesson ?? initialLesson);
   const [pages, setPages] = useState<Record<string, Stroke[]>>(saved?.pages ?? {});
   const [started, setStarted] = useState(Boolean(saved && saved.lesson.log.length > 1));
-  const [server, setServer] = useState<{ azure: boolean; voice: string; ai?: Array<{ name: string; model: string }>; eleven?: Array<{ key: 'female' | 'male'; name: string; accent: string }> } | null>(null);
+  const [server, setServer] = useState<{ primary?: { provider: string; model: string; female: { name: string; accent: string }; male: { name: string; accent: string } } | null; azure: boolean; voice: string; ai?: Array<{ name: string; model: string }>; eleven?: Array<{ key: 'female' | 'male'; name: string; accent: string }> } | null>(null);
   const [useAi, setUseAi] = useState(true);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiInfo, setAiInfo] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export default function App() {
   const [mode, setMode] = useState<VoiceMode>('browser');
   type LangRow = { code: string; label: string; native: string; text: string; textNote: string | null; genders: Record<'female' | 'male' | 'unstated', { available: boolean; reason: string | null; voices: Array<{ provider: string; id: string; name: string; description?: string }> }> };
   const [preparing, setPreparing] = useState(false);
+  const [ttsInfo, setTtsInfo] = useState<TtsInfo | null>(null);
   const aiMuted = useRef(false); // barge-in: text keeps streaming, voice stays quiet until the next question
   const [langs, setLangs] = useState<LangRow[] | null>(null);
   const [cands, setCands] = useState<{ female: string; male: string } | null>(null);
@@ -78,15 +79,16 @@ export default function App() {
 
   useEffect(() => { localStorage.setItem(STORE, JSON.stringify({ rows, lesson, pages })); }, [rows, lesson, pages]);
   useEffect(() => {
-    fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); if (s.azure) setMode('azure'); })
+    fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); if (s.primary) setMode('primary-female'); else if (s.azure) setMode('azure'); })
       .catch(() => setServer({ azure: false, voice: '' }));
     fetch('/api/warm').catch(() => {});
-    fetch('/api/languages').then((r) => r.json()).then((j) => { setLangs(j.languages); if (j.yarn === 'configured' && j.candidates) setCands(j.candidates); if (j.realtime?.length) setMode(`eleven-${j.realtime[0]}`); else if (j.yarn === 'configured' && j.candidates) setMode(`yarn:${j.candidates.female}`); }).catch(() => setLangs(null));
+    fetch('/api/languages').then((r) => r.json()).then((j) => { setLangs(j.languages); if (j.yarn === 'configured' && j.candidates) setCands(j.candidates); setMode((m) => (m.startsWith('primary-') ? m : j.realtime?.length ? `eleven-${j.realtime[0]}` : j.yarn === 'configured' && j.candidates ? `yarn:${j.candidates.female}` : m)); }).catch(() => setLangs(null));
     if (typeof speechSynthesis === 'undefined') setMode('captions');
   }, []);
   useEffect(() => { logEnd.current?.scrollIntoView?.({ block: 'nearest' }); }, [lesson.log.length]);
 
   const speaker: Speaker = useMemo(() => {
+    if (mode.startsWith('primary-') && server?.primary) { const g = mode === 'primary-male' ? 'male' : 'female'; const v = server.primary[g]; return primarySpeaker(g, `ElevenLabs ${v.name} (${v.accent})`, (i) => { setTtsInfo(i); if (i.fallbackReason) { keepNotice.current = true; setNotice(`${i.fallbackReason}. Using the Azure Nigerian English voice for this line.`); } }); }
     if (mode === 'azure' && server?.azure) return azureSpeaker(server.voice);
     if (mode.startsWith('azure:') && server?.azure) { const id = mode.slice(6); return azureSpeaker(id, { mode, endpoint: `/api/tts-stream?voice=${encodeURIComponent(id)}&` }); }
     if (mode.startsWith('yarn:')) { const id = mode.slice(5); const row = langs?.find((l) => l.code === lang); const v = row && [...row.genders.female.voices, ...row.genders.male.voices, ...row.genders.unstated.voices].find((x) => x.id === id); if (row && v) return yarnSpeaker(id, v.name, lang, row.label); }
@@ -98,7 +100,7 @@ export default function App() {
   }, [mode, server, langs, lang]);
 
   // Azure speaks Nigerian English only, so it is a fallback only when the chosen language is English.
-  const fallbackFor = (m: string): VoiceMode => ((m.startsWith('eleven') || m.startsWith('yarn:')) && server?.azure && lang === 'en-NG' ? 'azure' : 'captions');
+  const fallbackFor = (m: string): VoiceMode => (m.startsWith('primary-') ? 'captions' : (m.startsWith('eleven') || m.startsWith('yarn:')) && server?.azure && lang === 'en-NG' ? 'azure' : 'captions');
   const cancelSpeech = useCallback(() => { handle.current?.cancel(); handle.current = null; setSpeaking(false); }, []);
 
   // Speak whatever the tutor said since the last narration. The lesson never advances on its own:
@@ -114,7 +116,7 @@ export default function App() {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Short delay so changing language and voice together starts one paid request, not two.
     let h: SpeakHandle = { cancel: () => clearTimeout(timer), done: Promise.resolve(false) } as SpeakHandle;
-    const timer = setTimeout(() => { h = speakNow(); handle.current = h; h.done.then(() => { setPreparing(false); if (handle.current === h) { setSpeaking(false); setProgress(1); } }); }, speaker.mode.startsWith('yarn:') ? 350 : 0);
+    const timer = setTimeout(() => { h = speakNow(); handle.current = h; h.done.then(() => { if (handle.current === h) { setPreparing(false); setSpeaking(false); setProgress(1); } }); }, speaker.mode.startsWith('yarn:') ? 350 : 0);
     setPreparing(speaker.mode !== 'captions');
     const speakNow = () => speaker.speak(text, {
       rate,
@@ -248,14 +250,17 @@ export default function App() {
   const target = step.kind === 'input' && !lesson.finished ? `${step.row}-${step.col}` : null;
 
   return (
-    <div className="app" onKeyDownCapture={(e) => { if (speaking || preparing) { const t = e.target as HTMLElement; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') { aiMuted.current = true; aiQueue.current = []; aiSpeaking.current = false; cancelSpeech(); setPreparing(false); } } }}>
+    <div className="app" onPointerDownCapture={(e) => { const t = e.target as HTMLElement; if ((speaking || preparing) && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) { aiMuted.current = true; aiQueue.current = []; aiSpeaking.current = false; cancelSpeech(); setPreparing(false); } }} onKeyDownCapture={(e) => { if (speaking || preparing) { const t = e.target as HTMLElement; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') { aiMuted.current = true; aiQueue.current = []; aiSpeaking.current = false; cancelSpeech(); setPreparing(false); } } }}>
       <header className="top">
         <div className="brand"><span className="logo" aria-hidden>●</span> Sabi <small>everyday skills</small></div>
         <div className="status" role="status">
           <span className="pill demo" title="Lesson steps, checks and hints come from a fixed script.">Lesson steps: scripted</span>
           <span className={`pill ${useAi && aiAvailable ? 'ai' : ''}`} title="Answers to your own questions">{useAi && aiAvailable ? `Your questions: live AI (${server!.ai![0].name}${server!.ai![1] ? `, backup ${server!.ai![1].name}` : ''})` : 'Your questions: scripted answers (AI off)'}</span>
           <button className="listen" onClick={hearVoice} title={server?.azure ? 'Plays a live sentence from the Azure en-NG voice' : 'Plays a recorded Azure en-NG sample'}>🔊 Hear Sabi's Nigerian voice</button>
-          <span className={`pill ${speaker.mode}`}>{speaker.label}</span>
+          {server?.primary && <span className="gender-toggle" role="group" aria-label="Voice gender">
+            {(['female', 'male'] as const).map((g) => <button key={g} aria-pressed={mode === `primary-${g}`} className={mode === `primary-${g}` ? 'on' : ''} onClick={() => { cancelSpeech(); setTtsInfo(null); setMode(`primary-${g}`); }}>{g === 'female' ? '♀ Female' : '♂ Male'}</button>)}
+          </span>}
+          <span className={`pill ${speaker.mode}`}>{speaker.mode.startsWith('primary-') && ttsInfo?.provider === 'azure' ? `Azure ${ttsInfo.voice} (fallback)` : speaker.label}</span>
           {preparing && !speaking && <span className="pill preparing" aria-live="polite">🔊 Voice coming soon… you can keep going</span>}
           {latency != null && <span className="pill muted" title="Time from request to first audio, measured in this browser">first audio {latency} ms</span>}
         </div>
@@ -277,7 +282,7 @@ export default function App() {
           {!started ? (
             <div className="start">
               <p className="caption">Teach me how to record my sales.</p>
-              <button className="big primary" onClick={() => { setStarted(true); setReplay((n) => n + 1); }}>▶ Start lesson</button>
+              <button className="big primary" onClick={() => { fetch('/api/warm?tts=1').catch(() => {}); setStarted(true); setReplay((n) => n + 1); }}>▶ Start lesson</button>
             </div>
           ) : (<>
             <p className={`caption ${showingHint ? 'wrong' : ''} ${fb?.ok ? 'right' : ''}`} aria-live="polite" data-testid="tutor-says">{lastTutor.text}</p>
@@ -366,7 +371,7 @@ export default function App() {
                 {(langs ?? []).length === 0 && <option value="en-NG">English (Nigerian accent)</option>}
                 {(langs ?? []).map((l) => {
                   const usable = l.text !== 'not-written' && (l.genders.female.available || l.genders.male.available || l.genders.unstated.available);
-                  return <option key={l.code} value={l.code} disabled={!usable}>{l.label}{l.code !== 'en-NG' ? ` (${l.native})` : ''}{!usable ? ' (unavailable)' : l.text === 'machine' ? ' (experimental translation)' : ''}</option>;
+                  return <option key={l.code} value={l.code} disabled={!usable}>{l.label}{l.code !== 'en-NG' ? ` (${l.native})` : ''}{!usable ? ' (coming soon)' : l.text === 'machine' ? ' (experimental translation)' : ''}</option>;
                 })}
               </select>
             </label>
@@ -375,6 +380,7 @@ export default function App() {
                 {(() => {
                   const row = langs?.find((l) => l.code === lang);
                   const out: React.ReactElement[] = [];
+                  if (server?.primary && lang === 'en-NG') for (const g of ['female', 'male'] as const) out.push(<option key={`p${g}`} value={`primary-${g}`}>ElevenLabs {server.primary[g].name}, {g}, {server.primary[g].accent} (fast, main voice)</option>);
                   if (row && cands) {
                     const all = [...row.genders.female.voices, ...row.genders.male.voices, ...row.genders.unstated.voices].filter((v) => v.provider === 'yarngpt');
                     for (const [g, id] of [['female', cands.female], ['male', cands.male]] as const) {
@@ -397,7 +403,7 @@ export default function App() {
               </select>
             </label>
             {(() => { const row = langs?.find((l) => l.code === lang); return row?.textNote ? <p className="muted-note warn-note" role="note">{row.textNote}</p> : null; })()}
-            <p className="muted-note">YarnGPT is the main voice for Nigerian English, Pidgin, Yoruba, Igbo and Hausa. Azure speaks Nigerian-accented English only and is the fallback for English. If a voice fails in another language, Sabi shows captions instead of reading in English. Speech recognition stays English-only until it has been tested in other languages.</p>
+            <p className="muted-note">Main voice: ElevenLabs English (fast). If it fails or is slow, Sabi uses the Azure Nigerian English voice for that line. Pidgin, Yoruba, Igbo and Hausa are coming soon: they need tested voices and reviewed lesson text. Speech recognition is English only.</p>
             <label>Speed: <input type="range" min={0.6} max={1.2} step={0.05} value={rate} onChange={(e) => setRate(Number(e.target.value))} /> {rate.toFixed(2)}×</label>
             <label><input type="checkbox" checked={useAi} disabled={!aiAvailable} onChange={(e) => setUseAi(e.target.checked)} /> Answer my questions with AI {aiAvailable ? `(${server!.ai!.map((a) => a.name).join(' → ')})` : '(no AI key on server)'}</label>
             <p className="muted-note">AI only answers your questions. It cannot change your book, mark answers, or control your computer. Numbers are always checked by Sabi's own arithmetic, and AI replies that give away an answer are blocked.</p>

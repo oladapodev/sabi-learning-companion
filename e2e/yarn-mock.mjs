@@ -25,7 +25,7 @@ const mock = http.createServer(async (req, res) => {
 await new Promise((r) => mock.listen(0, '127.0.0.1', r));
 const cache = fs.mkdtempSync(path.join(os.tmpdir(), 'sabi-tts-'));
 const PORT = 8793;
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), YARNGPT_API_KEY: 'mock-key', YARNGPT_BASE_URL: `http://127.0.0.1:${mock.address().port}`, SABI_TTS_CACHE: cache, ...(process.env.WITH_AZURE ? {} : { AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '' }), GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '' } });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), YARNGPT_API_KEY: 'mock-key', SABI_YARNGPT: '1', YARNGPT_BASE_URL: `http://127.0.0.1:${mock.address().port}`, SABI_TTS_CACHE: cache, ...(process.env.WITH_AZURE ? {} : { AZURE_SPEECH_KEY: '', AZURE_SPEECH_REGION: '' }), GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '' } });
 const out = []; srv.stdout.on('data', (d) => out.push(String(d))); srv.stderr.on('data', (d) => out.push(String(d)));
 await new Promise((r) => srv.stdout.once('data', r));
 const base = `http://127.0.0.1:${PORT}`;

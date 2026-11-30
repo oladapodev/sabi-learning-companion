@@ -2,7 +2,7 @@
  * Voice output providers. Every provider reports progress (0..1) so illustrations
  * can follow the narration, and every speak() can be cancelled.
  */
-export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions' | `azure:${string}` | `yarn:${string}` | `eleven-${string}`;
+export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions' | `azure:${string}` | `yarn:${string}` | `eleven-${string}` | 'primary-female' | 'primary-male';
 
 export interface SpeakHandle {
   /** Resolves when speech ends naturally (true) or was cancelled/failed (false). */
@@ -113,7 +113,7 @@ export function azureSpeaker(voiceName: string, opts?: { mode?: VoiceMode; label
       audio.onended = () => { onProgress?.(1); settle(true); };
       audio.onerror = () => { if (!ctrl.signal.aborted) onError?.('Azure voice failed (server or network). Showing captions instead.'); settle(false); };
       audio.play().catch((e) => { if (!ctrl.signal.aborted) onError?.(e instanceof Error && e.name === 'NotAllowedError' ? 'The browser blocked audio. Press Repeat to play.' : e instanceof Error && e.name === 'NotSupportedError' ? 'That voice could not load (voice service or account problem).' : String(e)); settle(false); });
-      return { done, cancel() { ctrl.abort(); audio.pause(); audio.removeAttribute('src'); settle(false); } };
+      return { done, cancel() { ctrl.abort(); audio.pause(); audio.removeAttribute('src'); audio.load(); /* load() drops the network stream so the server stops paying for audio */ settle(false); } };
     },
   };
 }
@@ -174,4 +174,19 @@ export function yarnSpeaker(id: string, name: string, lang: string, langLabel: s
 /** Realtime Nigerian ElevenLabs voice configured by the operator (paid plan). English only for now. */
 export function elevenNgSpeaker(key: string, name: string): Speaker {
   return azureSpeaker(name, { mode: `eleven-${key}`, label: `ElevenLabs ${name} (realtime, Nigerian English)`, endpoint: `/api/tts-eleven?voice=${encodeURIComponent(key)}&lang=en-NG&` });
+}
+
+export interface TtsInfo { provider: 'elevenlabs' | 'azure' | 'none'; voice?: string; firstByteMs?: number; fallbackReason?: string }
+/** PRIMARY voice: ElevenLabs English via /api/tts, streamed (playback starts on the first MP3 chunk).
+ *  The server falls back to Azure en-NG inside the same response; onInfo reports which provider actually spoke. */
+export function primarySpeaker(gender: 'female' | 'male', label: string, onInfo?: (i: TtsInfo) => void): Speaker {
+  return {
+    mode: gender === 'female' ? 'primary-female' : 'primary-male', label,
+    speak(text, opts) {
+      const rid = Math.random().toString(36).slice(2, 12);
+      const base = azureSpeaker(label, { mode: this.mode, label, endpoint: `/api/tts?voice=${gender}&rid=${rid}&` });
+      const info = () => fetch(`/api/tts-info?rid=${rid}`).then((r) => r.json()).then((i) => i && onInfo?.(i)).catch(() => {});
+      return base.speak(text, { ...opts, onStart: (ms) => { opts.onStart?.(ms); info(); }, onError: (m) => { fetch(`/api/tts-info?rid=${rid}`).then((r) => r.json()).then((i) => opts.onError?.(i?.fallbackReason ? `${i.fallbackReason}, and the Azure fallback failed.` : m)).catch(() => opts.onError?.(m)); } });
+    },
+  };
 }

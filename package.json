@@ -11,7 +11,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "start": "npm run build && node server/index.mjs --serve-dist",
-    "e2e": "npm run build && node e2e/walkthrough.mjs && node e2e/yarn-mock.mjs",
+    "e2e": "npm run build && node e2e/walkthrough.mjs && node e2e/yarn-mock.mjs && node e2e/tts-mock.mjs",
     "demo": "npm run build && DEMO=1 node e2e/walkthrough.mjs",
     "check": "npm run typecheck && npm test && npm run e2e",
     "desktop": "cd overlay && npm install --no-audit --no-fund && env -u ELECTRON_RUN_AS_NODE npm start",

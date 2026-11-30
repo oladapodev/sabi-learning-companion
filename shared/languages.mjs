@@ -3,7 +3,7 @@
 // and that gender. Nothing is silently substituted with English.
 
 export const LANGS = [
-  { code: 'en-NG', label: 'English (Nigerian accent)', native: 'English', yarn: 'en' },
+  { code: 'en-NG', label: 'English', native: 'English', yarn: 'en' },
   { code: 'pcm', label: 'Nigerian Pidgin', native: 'Naijá', yarn: 'pcm' },
   { code: 'yo', label: 'Yoruba', native: 'Yorùbá', yarn: 'yo' },
   { code: 'ig', label: 'Igbo', native: 'Ìgbò', yarn: 'ig' },
