@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
 const PORT = 8790;
-const env = { ...process.env, PORT: String(PORT) };
+const env = { ...process.env, PORT: String(PORT), YARNGPT_API_KEY: '' }; // never spend YarnGPT credits here
 if (process.env.BAD_ELEVEN) env.ELEVENLABS_API_KEY = 'invalid-for-fallback-test';
 const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env });
 const out = []; srv.stdout.on('data', (d) => out.push(String(d)));

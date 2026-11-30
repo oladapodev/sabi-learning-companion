@@ -1,5 +1,6 @@
 // Sabi local API server. Holds provider keys server-side; the browser never sees them.
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,13 +62,19 @@ const SHOW_AUDITIONS = process.env.SABI_SHOW_AUDITIONS === '1';
 
 // YarnGPT (yarngpt.ai, api.yarngpt.ai). Key stays on the server. Voice catalogue is read live, never hardcoded.
 const YARN_KEY = process.env.YARNGPT_API_KEY || '';
-const YARN_BASE = /^https:\/\/[a-z0-9.-]+$/.test(process.env.YARNGPT_BASE_URL || '') ? process.env.YARNGPT_BASE_URL : 'https://api.yarngpt.ai';
+const YARN_BASE = /^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/.test(process.env.YARNGPT_BASE_URL || '') ? process.env.YARNGPT_BASE_URL : 'https://api.yarngpt.ai';
 // Candidate voices chosen by listening (provider metadata has NO gender). Override with env.
 const YARN_FEMALE = process.env.YARNGPT_FEMALE_VOICE || 'mary';
 const YARN_MALE = process.env.YARNGPT_MALE_VOICE || 'jude';
 const YARN_TARGET = { pcm: 'pcm', yo: 'yo', ig: 'ig', ha: 'ha' };
 // The account limits concurrent conversation streams (429), so every YarnGPT call goes through one serial queue.
 let yarnChain = Promise.resolve();
+// Last YarnGPT problem, shown to the learner (e.g. out of credits). Cleared on the next success.
+let yarnProblem = null;
+// Audio cache: provider+voice+language+text hash → MP3 under ./cache/tts (git-ignored). Cached lines play instantly.
+const CACHE_DIR = path.resolve(process.env.SABI_TTS_CACHE || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cache', 'tts'));
+const cacheKey = (provider, voice, lang, text) => createHash('sha256').update([provider, voice, lang, text].join('\u0000')).digest('hex');
+const cachePath = (k) => path.join(CACHE_DIR, `${k}.mp3`);
 function yarnSerial(fn) { const p = yarnChain.then(fn, fn); yarnChain = p.catch(() => {}); return p; }
 async function yarnFetch(body, signal) {
   for (let attempt = 0; ; attempt++) {
@@ -191,6 +198,10 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
       return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', candidates: { female: YARN_FEMALE, male: YARN_MALE }, languages: await languageMatrix() }));
     }
+    if (url.pathname === '/api/yarn-health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ configured: Boolean(YARN_KEY), problem: yarnProblem }));
+    }
     if (url.pathname === '/api/tts-yarn' && req.method === 'GET') {
       if (!YARN_KEY) { res.writeHead(503); return res.end('YarnGPT is not configured (no YARNGPT_API_KEY).'); }
       const lang = url.searchParams.get('lang') || 'en-NG';
@@ -205,26 +216,41 @@ const server = http.createServer(async (req, res) => {
       // which the UI labels as experimental and unreviewed. English is never substituted silently.
       const target = row.text === 'reviewed' ? null : YARN_TARGET[lang];
       if (row.text !== 'reviewed' && !target) { res.writeHead(409); return res.end(row.textNote); }
+      const key = cacheKey('yarngpt', voice, lang, text);
+      if (fs.existsSync(cachePath(key))) {
+        const buf = fs.readFileSync(cachePath(key));
+        res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-cache': 'hit', 'x-sabi-translation': target ? 'machine-unreviewed' : 'none' });
+        console.log(`[tts-yarn] ${voice} ${lang} cache hit ${buf.length} bytes`);
+        return res.end(buf);
+      }
+      // Remember uncached lines so `npm run tts:pregen -- --yes` can generate them once credits are available.
+      try { fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.appendFileSync(path.join(CACHE_DIR, 'misses.jsonl'), JSON.stringify({ voice, lang, text }) + '\n'); } catch { /* best effort */ }
+      if (url.searchParams.get('cacheOnly') === '1') { res.writeHead(404); return res.end('not cached'); }
       const ac = new AbortController();
       res.on('close', () => ac.abort());
       const t0 = Date.now();
-      let first = 0, bytes = 0, started = false;
+      let first = 0, bytes = 0, started = false, complete = true;
+      const parts = [];
       const warns = new Set();
       // Sentence chunks are synthesised one at a time and their MP3 frames are concatenated. Playback starts after chunk 1.
       for (const chunk of splitSentences(text)) {
         if (ac.signal.aborted) break;
         let r;
         try { r = await yarnSerial(() => yarnFetch({ text: chunk, voice, output_format: 'mp3', ...(target ? { target_language: target } : {}) }, ac.signal)); }
-        catch (e) { if (ac.signal.aborted) break; throw e; }
+        catch (e) { complete = false; if (ac.signal.aborted) break; throw e; }
         if (!r.ok) {
-          console.log(`[tts-yarn] ${voice} ${lang} HTTP ${r.status} ${(await r.text().catch(() => '')).replace(/sk_[A-Za-z0-9._-]+/g, '[key]').slice(0, 300)}`);
-          if (!started) { res.writeHead(r.status === 429 ? 429 : 502); return res.end(`YarnGPT failed with HTTP ${r.status}`); }
+          const body = (await r.text().catch(() => '')).replace(/sk_[A-Za-z0-9._-]+/g, '[key]');
+          console.log(`[tts-yarn] ${voice} ${lang} HTTP ${r.status} ${body.slice(0, 300)}`);
+          complete = false;
+          yarnProblem = r.status === 402 ? { code: 'QUOTA_EXCEEDED', message: 'YarnGPT is out of credits.' } : r.status === 429 ? { code: 'RATE_LIMITED', message: 'YarnGPT is busy (rate limited).' } : { code: `HTTP_${r.status}`, message: `YarnGPT failed (HTTP ${r.status}).` };
+          if (!started) { res.writeHead(r.status === 402 ? 402 : r.status === 429 ? 429 : 502); return res.end(yarnProblem.message); }
           break;
         }
         const w = r.headers.get('x-synthesis-warning'); if (w) warns.add(w);
         if (!started) { res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-translation': target ? 'machine-unreviewed' : 'none' }); started = true; }
-        try { for await (const c of r.body) { if (!first) first = Date.now() - t0; bytes += c.length; res.write(c); } } catch { break; }
+        try { for await (const c of r.body) { if (!first) first = Date.now() - t0; bytes += c.length; parts.push(Buffer.from(c)); res.write(c); } } catch { complete = false; break; }
       }
+      if (complete && !ac.signal.aborted && bytes > 0) { yarnProblem = null; fs.mkdirSync(CACHE_DIR, { recursive: true }); fs.writeFileSync(cachePath(key), Buffer.concat(parts)); }
       console.log(`[tts-yarn] ${voice} ${lang}${target ? ' (MT)' : ''} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms${ac.signal.aborted ? ' CANCELLED' : ''}${warns.size ? ' warn=' + [...warns] : ''}`);
       return res.end();
     }

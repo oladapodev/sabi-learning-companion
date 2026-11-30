@@ -160,3 +160,7 @@ button.listen { min-height: 30px; padding: 2px 12px; font-size: .8rem; border-ra
 .msg.ai { border-left: 4px solid #1d4ed8; background: #eef3ff; }
 .thinking { margin: 0; color: #1d4ed8; font-weight: 600; }
 .muted-note { font-size: .82rem; color: var(--ink-soft); }
+
+.pill.preparing { background: #fff4d6; color: #6b4a00; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pill.preparing { animation: none; } }

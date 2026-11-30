@@ -46,6 +46,7 @@ export default function App() {
   const aiSpeaking = useRef(false);
   const [mode, setMode] = useState<VoiceMode>('browser');
   type LangRow = { code: string; label: string; native: string; text: string; textNote: string | null; genders: Record<'female' | 'male' | 'unstated', { available: boolean; reason: string | null; voices: Array<{ provider: string; id: string; name: string; description?: string }> }> };
+  const [preparing, setPreparing] = useState(false);
   const [langs, setLangs] = useState<LangRow[] | null>(null);
   const [cands, setCands] = useState<{ female: string; male: string } | null>(null);
   const [lang, setLang] = useState('en-NG');
@@ -110,12 +111,13 @@ export default function App() {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Short delay so changing language and voice together starts one paid request, not two.
     let h: SpeakHandle = { cancel: () => clearTimeout(timer), done: Promise.resolve(false) } as SpeakHandle;
-    const timer = setTimeout(() => { h = speakNow(); handle.current = h; h.done.then(() => { if (handle.current === h) { setSpeaking(false); setProgress(1); } }); }, speaker.mode.startsWith('yarn:') ? 350 : 0);
+    const timer = setTimeout(() => { h = speakNow(); handle.current = h; h.done.then(() => { setPreparing(false); if (handle.current === h) { setSpeaking(false); setProgress(1); } }); }, speaker.mode.startsWith('yarn:') ? 350 : 0);
+    setPreparing(speaker.mode !== 'captions');
     const speakNow = () => speaker.speak(text, {
       rate,
-      onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
+      onStart: (ms) => { setPreparing(false); setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
       onProgress: (p) => setProgress(reduce ? 1 : p),
-      onError: (m) => { setProgress(1); const next = fallbackFor(speaker.mode); keepNotice.current = true; setNotice(`${m} Switched to ${next === 'azure' ? 'the Azure voice (Nigerian English)' : 'captions, so nothing is read out in a different language'}.`); if (speaker.mode !== 'captions') setMode(next); },
+      onError: (m) => { setPreparing(false); setProgress(1); const next = fallbackFor(speaker.mode); keepNotice.current = true; setNotice(`${m} Switched to ${next === 'azure' ? 'the Azure voice (Nigerian English)' : lang === 'en-NG' ? 'captions' : 'captions, so nothing is read out in a different language'}.`); if (speaker.mode !== 'captions') setMode(next); },
     });
     handle.current = h;
     return () => { clearTimeout(timer); h.cancel(); };
@@ -147,7 +149,7 @@ export default function App() {
     animRaf.current = requestAnimationFrame(tick);
   };
   const stopAi = () => { aiAbort.current?.abort(); aiAbort.current = null; aiQueue.current = []; aiSpeaking.current = false; if (aiBusy) { dispatch({ type: 'AI_END', via: 'AI (stopped)' }); setAiBusy(false); } };
-  const stop = () => { stopAi(); cancelSpeech(); setHalted(true); };
+  const stop = () => { stopAi(); cancelSpeech(); setPreparing(false); setHalted(true); };
 
   // Speak AI sentences one after another as they stream in.
   const pumpVoice = () => {
@@ -155,10 +157,15 @@ export default function App() {
     const next = aiQueue.current.shift();
     if (!next) return;
     aiSpeaking.current = true;
-    const h = speaker.speak(next, {
+    // Live replies: YarnGPT is too slow for English dialogue, so Azure en-NG streams it (matching gender).
+    const live = speaker.mode.startsWith('yarn:') && lang === 'en-NG' && server?.azure
+      ? azureSpeaker(speaker.mode === `yarn:${cands?.male}` ? 'en-NG-AbeoNeural' : 'en-NG-EzinneNeural', { mode: 'azure', endpoint: `/api/tts-stream?voice=${speaker.mode === `yarn:${cands?.male}` ? 'en-NG-AbeoNeural' : 'en-NG-EzinneNeural'}&` })
+      : speaker;
+    if (live.mode !== 'captions') setPreparing(true);
+    const h = live.speak(next, {
       rate,
-      onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
-      onError: (m) => { const next = fallbackFor(speaker.mode); if (next === 'azure') { keepNotice.current = true; setNotice(`${m} Switched to the Azure voice (Nigerian English).`); setMode('azure'); } else setNotice(m); },
+      onStart: (ms) => { setPreparing(false); setSpeaking(true); if (live.mode !== 'captions') setLatency(Math.round(ms)); },
+      onError: (m) => { setPreparing(false); const next = fallbackFor(speaker.mode); if (next === 'azure') { keepNotice.current = true; setNotice(`${m} Switched to the Azure voice (Nigerian English).`); setMode('azure'); } else setNotice(m); },
     });
     handle.current = h;
     h.done.then(() => { aiSpeaking.current = false; if (handle.current === h) setSpeaking(false); pumpVoice(); });
@@ -243,6 +250,7 @@ export default function App() {
           <span className={`pill ${useAi && aiAvailable ? 'ai' : ''}`} title="Answers to your own questions">{useAi && aiAvailable ? `Your questions: live AI (${server!.ai![0].name}${server!.ai![1] ? `, backup ${server!.ai![1].name}` : ''})` : 'Your questions: scripted answers (AI off)'}</span>
           <button className="listen" onClick={hearVoice} title={server?.azure ? 'Plays a live sentence from the Azure en-NG voice' : 'Plays a recorded Azure en-NG sample'}>🔊 Hear Sabi's Nigerian voice</button>
           <span className={`pill ${speaker.mode}`}>{speaker.label}</span>
+          {preparing && !speaking && <span className="pill preparing" aria-live="polite">🔊 Voice coming soon… you can keep going</span>}
           {latency != null && <span className="pill muted" title="Time from request to first audio, measured in this browser">first audio {latency} ms</span>}
         </div>
       </header>

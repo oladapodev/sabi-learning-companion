@@ -1,5 +1,17 @@
 # Verification log (2026-11-30)
 
+## Update 8: credit-safe YarnGPT (cache, quota handling, mock tests)
+
+| Check | Result |
+|---|---|
+| Credit leak in `npm run check` | the walkthrough did **not** blank `YARNGPT_API_KEY` before, so check runs could spend credits. It now blanks the YarnGPT and ElevenLabs keys. `voices-live` blanks YarnGPT |
+| `e2e/yarn-mock.mjs` (inside `npm run check`, local mock, 0 credits) | first call synthesises. A repeat is a **cache hit with no upstream call**. `cacheOnly` never calls upstream. 429 is retried. Short sentences are merged. Yoruba sends `target_language=yo`. Parallel calls are queued. 402 surfaces as QUOTA_EXCEEDED |
+| UI on 402 (mock) | notice "YarnGPT is out of credits. Switched to captions." (no Azure). With `WITH_AZURE=1`: "…Switched to the Azure voice (Nigerian English)." Lesson text is still shown and input is not blocked |
+| Cache | key is sha256(provider, voice, language, text). MP3 goes to `cache/tts/` (git-ignored). Uncached lines are logged to `misses.jsonl` |
+| Pre-generation | `npm run tts:pregen` is a **dry run** by default and lists lines and characters. Adding `--yes` generates them and stops on 402. Not run (no credits) |
+| Live English AI replies | when a YarnGPT voice is selected and the language is English, replies stream through Azure en-NG (Jude → Abeo, Mary → Ezinne). Other languages show text immediately and play YarnGPT audio when ready, with a "Voice coming soon… you can keep going" pill |
+| **Not verified live** | cache hits on real YarnGPT audio, the debounce, and pre-generation (no credits) |
+
 ## Update 7: YarnGPT as the main voice (2026-11-30, `node e2e/yarn-live.mjs`)
 
 | Check | Result |

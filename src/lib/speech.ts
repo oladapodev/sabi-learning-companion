@@ -156,7 +156,17 @@ export function elevenSpeaker(voice: 'female' | 'male', name: string, accent: st
   return azureSpeaker(name, { mode: voice === 'female' ? 'eleven-female' : 'eleven-male', label: `ElevenLabs ${name} (live, ${accent}, not Nigerian)`, endpoint: `/api/tts-eleven?voice=${voice}&` });
 }
 
-/** YarnGPT voice via the server (key stays server-side). Only for text actually written in `lang`. */
+/** YarnGPT voice via the server (key stays server-side). Cached lines play instantly; quota/rate errors are explained. */
 export function yarnSpeaker(id: string, name: string, lang: string, langLabel: string): Speaker {
-  return azureSpeaker(name, { mode: `yarn:${id}`, label: `YarnGPT ${name} (live, ${langLabel})`, endpoint: `/api/tts-yarn?voice=${encodeURIComponent(id)}&lang=${encodeURIComponent(lang)}&` });
+  const base = azureSpeaker(name, { mode: `yarn:${id}`, label: `YarnGPT ${name} (${langLabel})`, endpoint: `/api/tts-yarn?voice=${encodeURIComponent(id)}&lang=${encodeURIComponent(lang)}&` });
+  return {
+    ...base,
+    speak(text, opts) {
+      return base.speak(text, {
+        ...opts,
+        // <audio> cannot read error bodies, so ask the server what went wrong (e.g. out of credits).
+        onError: (m) => { fetch('/api/yarn-health').then((r) => r.json()).then((h) => opts.onError?.(h?.problem?.message ?? m)).catch(() => opts.onError?.(m)); },
+      });
+    },
+  };
 }
