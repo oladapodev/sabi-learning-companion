@@ -112,3 +112,4 @@ button.listening { background: var(--red-l); border-color: var(--red); }
   .teach { border-right: 0; border-bottom: 1px solid #e4d6bd; }
   .scene { max-height: 34vh; }
 }
+.ledger tfoot .muted-cell { font-weight: 500; color: var(--ink-soft); font-size: .9rem; }

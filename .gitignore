@@ -6,3 +6,8 @@ dist/
 coverage/
 *.log
 .secrets/
+demo/raw/
+demo/*.webm
+demo/*.mp4
+demo/failure.png
+demo/exported-sales.csv

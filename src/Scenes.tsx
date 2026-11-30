@@ -111,7 +111,7 @@ function PriceTag({ p }: P) {
 
 function Equation({ p, parts, y = 230 }: { p: number; parts: Array<[number, string, string?]>; y?: number }) {
   let x = 30;
-  return (<>{parts.map(([t, s, c], i) => { const el = <Write key={i} p={p} t={t} x={x} y={y} size={26} color={c}>{s}</Write>; x += s.length * 14 + 10; return el; })}</>);
+  return (<>{parts.map(([t, s, c], i) => { const el = <Write key={i} p={p} t={t} x={x} y={y} size={26} color={c}>{s}</Write>; x += s.length * 15 + 16; return el; })}</>);
 }
 
 function RevenueMultiply({ p }: P) {
@@ -200,11 +200,11 @@ function HintTotalInPrice({ p }: P) {
   return (<>
     <B p={p} t={0}><Cell x={30} y={50} label="Unit selling price" value="₦10,000" /></B>
     <B p={p} t={0.15}><path className="draw cross" pathLength={1} d="M34 82 L146 54" /></B>
-    <B p={p} t={0.25}><Yam x={70} y={150} s={0.8} /><Write p={p} t={0.3} x={110} y={158} size={18}>1 yam = ₦2,000</Write></B>
+    <B p={p} t={0.25}><Yam x={70} y={150} s={0.8} /><Write p={p} t={0.3} x={100} y={157} size={15}>1 yam = ₦2,000</Write></B>
     <B p={p} t={0.35}><Cell x={30} y={200} label="Unit selling price" value="₦2,000" good /></B>
-    <B p={p} t={0.5}>{[0, 1, 2, 3, 4].map((i) => <Yam key={i} x={250 + (i % 3) * 40} y={70 + Math.floor(i / 3) * 30} s={0.5} />)}</B>
-    <Write p={p} t={0.55} x={230} y={150} size={16}>5 yams = ₦10,000</Write>
-    <B p={p} t={0.65}><Arrow d="M290 160 L290 192" /><Cell x={230} y={200} w={140} label="Revenue" value="₦10,000" good /></B>
+    <B p={p} t={0.5}>{[0, 1, 2, 3, 4].map((i) => <Yam key={i} x={262 + (i % 3) * 38} y={60 + Math.floor(i / 3) * 28} s={0.5} />)}</B>
+    <Write p={p} t={0.55} x={300} y={128} anchor="middle" size={15}>5 yams = ₦10,000</Write>
+    <B p={p} t={0.65}><Arrow d="M300 140 L300 180" /><Cell x={230} y={200} w={140} label="Revenue" value="₦10,000" good /></B>
   </>);
 }
 

@@ -226,7 +226,9 @@ export default function App() {
                   );
                 })}
               </tbody>
-              <tfoot><tr><th scope="row">Totals</th><td /><td /><td /><td className="money">{formatNaira(tot.revenue)}</td><td className="money">{formatNaira(tot.totalCost)}</td><td className="money">{formatNaira(tot.profit)}</td><td /></tr></tfoot>
+              <tfoot>{lesson.finished
+                ? <tr><th scope="row">Totals</th><td /><td /><td /><td className="money">{formatNaira(tot.revenue)}</td><td className="money">{formatNaira(tot.totalCost)}</td><td className="money">{formatNaira(tot.profit)}</td><td /></tr>
+                : <tr><th scope="row">Totals</th><td colSpan={7} className="muted-cell">Shown after the lesson, so they don't give away the answers.</td></tr>}</tfoot>
             </table>
           </div>
           <p className="footnote">Totals are worked out by the app from Quantity, Unit cost and Unit selling price. Gross profit does not include transport, rent or other expenses.</p>
