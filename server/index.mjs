@@ -52,6 +52,13 @@ async function streamProvider(p, messages, signal, onText) {
 
 // Optional ElevenLabs voices. Both are AMERICAN-accented (Nigerian library voices need a paid plan); labelled as such.
 const ELEVEN_KEY = process.env.ELEVENLABS_API_KEY || '';
+// Realtime path: Nigerian ElevenLabs voices, only when the operator configures their IDs (paid plan needed).
+// Gender is declared by whoever configures the ID. Languages: English only until translated lesson text exists.
+const ELEVEN_NG = Object.fromEntries([['ng-female', process.env.ELEVENLABS_NG_FEMALE_VOICE_ID], ['ng-male', process.env.ELEVENLABS_NG_MALE_VOICE_ID]]
+  .filter(([, id]) => ELEVEN_KEY && /^[A-Za-z0-9]{10,40}$/.test(id || ''))
+  .map(([k, id]) => [k, { id, name: process.env[`ELEVENLABS_NG_${k === 'ng-female' ? 'FEMALE' : 'MALE'}_VOICE_NAME`] || (k === 'ng-female' ? 'Nigerian female' : 'Nigerian male'), accent: 'Nigerian English', gender: k === 'ng-female' ? 'female' : 'male' }]));
+const ELEVEN_EN_MODEL = process.env.ELEVENLABS_EN_MODEL || 'eleven_flash_v2_5';
+const ELEVEN_MULTI_MODEL = process.env.ELEVENLABS_MULTI_MODEL || 'eleven_v3_conversational';
 const ELEVEN_VOICES = {
   female: { id: 'cgSgspJ2msm6clMCkdW9', name: 'Jessica', accent: 'American English' },
   male: { id: 'TX3LPaxmHKxFdv7VOQHJ', name: 'Liam', accent: 'American English' },
@@ -112,7 +119,7 @@ const yarnCatalogOnce = () => (yarnInflight ??= yarnCatalog().finally(() => { ya
 if (YARN_KEY) yarnCatalogOnce();
 async function languageMatrix() {
   const y = await yarnCatalogOnce();
-  return buildVoiceMatrix({ azure: Boolean(KEY && REGION), yarn: y.voices, yarnError: y.error });
+  return buildVoiceMatrix({ azure: Boolean(KEY && REGION), yarn: y.voices, yarnError: y.error, eleven: Object.entries(ELEVEN_NG).map(([k, v]) => ({ provider: 'elevenlabs', id: k, name: v.name, gender: v.gender, languages: ['en-NG'] })) });
 }
 const azureVoiceParam = (v) => (AZURE_VOICES.some((a) => a.id === v) ? v : VOICE);
 
@@ -196,7 +203,7 @@ const server = http.createServer(async (req, res) => {
     // ElevenLabs streaming TTS (optional, upbeat American voices).
     if (url.pathname === '/api/languages') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-      return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', candidates: { female: YARN_FEMALE, male: YARN_MALE }, languages: await languageMatrix() }));
+      return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', candidates: { female: YARN_FEMALE, male: YARN_MALE }, realtime: Object.keys(ELEVEN_NG), languages: await languageMatrix() }));
     }
     if (url.pathname === '/api/yarn-health') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -254,9 +261,21 @@ const server = http.createServer(async (req, res) => {
       console.log(`[tts-yarn] ${voice} ${lang}${target ? ' (MT)' : ''} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms${ac.signal.aborted ? ' CANCELLED' : ''}${warns.size ? ' warn=' + [...warns] : ''}`);
       return res.end();
     }
+    if (url.pathname === '/api/warm') {
+      // Pre-open TLS connections so the first real request skips the handshake. Spends no credits.
+      const hosts = [ELEVEN_KEY && 'https://api.elevenlabs.io/', YARN_KEY && `${YARN_BASE}/`, KEY && REGION && `https://${REGION}.tts.speech.microsoft.com/`].filter(Boolean);
+      const t0 = Date.now();
+      await Promise.allSettled(hosts.map((h) => fetch(h, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.arrayBuffer())));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ warmed: hosts.length, ms: Date.now() - t0 }));
+    }
     if (url.pathname === '/api/tts-eleven' && req.method === 'GET') {
-      if (!SHOW_AUDITIONS) { res.writeHead(404); return res.end('ElevenLabs auditions are disabled.'); }
-      const v = ELEVEN_VOICES[url.searchParams.get('voice')];
+      const key = url.searchParams.get('voice');
+      const ng = ELEVEN_NG[key];
+      if (!ng && !SHOW_AUDITIONS) { res.writeHead(404); return res.end('ElevenLabs auditions are disabled.'); }
+      const v = ng ?? ELEVEN_VOICES[key];
+      const elLang = url.searchParams.get('lang') || 'en-NG';
+      if (ng && elLang !== 'en-NG') { res.writeHead(409); return res.end('No translated lesson text for this language yet.'); }
       if (!ELEVEN_KEY || !v) { res.writeHead(503); return res.end('ElevenLabs is not configured.'); }
       const text = url.searchParams.get('text') || '';
       if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
@@ -267,9 +286,9 @@ const server = http.createServer(async (req, res) => {
       const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${v.id}/stream?output_format=mp3_44100_128`, {
         method: 'POST', signal: ac.signal,
         headers: { 'xi-api-key': ELEVEN_KEY, 'content-type': 'application/json', accept: 'audio/mpeg' },
-        body: JSON.stringify({ text, model_id: 'eleven_multilingual_v2', voice_settings: { stability: 0.38, similarity_boost: 0.75, style: 0.4, speed } }),
+        body: JSON.stringify({ text, model_id: ng ? (elLang === 'en-NG' ? ELEVEN_EN_MODEL : ELEVEN_MULTI_MODEL) : 'eleven_multilingual_v2', voice_settings: { stability: 0.38, similarity_boost: 0.75, style: 0.4, speed } }),
       });
-      if (!r.ok) { res.writeHead(502); return res.end(`ElevenLabs failed with HTTP ${r.status}`); }
+      if (!r.ok) { const b = (await r.text().catch(() => '')).slice(0, 200); console.log(`[tts-eleven] HTTP ${r.status} ${b}`); res.writeHead(r.status === 402 || r.status === 401 ? r.status : 502); return res.end(r.status === 402 ? 'ElevenLabs needs a paid plan or more credits for this voice.' : `ElevenLabs failed with HTTP ${r.status}`); }
       res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
       let first = 0, bytes = 0;
       for await (const chunk of r.body) { if (!first) first = Date.now() - t0; bytes += chunk.length; res.write(chunk); }

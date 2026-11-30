@@ -1,5 +1,19 @@
 # Verification log (2026-11-30)
 
+## Update 9: realtime provider adapter, warm-up, barge-in
+
+Speaking order: **ElevenLabs Nigerian voice** (only if `ELEVENLABS_NG_*_VOICE_ID` is set, which needs a paid plan; `eleven_flash_v2_5` for English) → **YarnGPT** (cached lines and other languages) → **Azure en-NG** (English-only fallback). Live English AI replies go to ElevenLabs NG if configured, otherwise Azure. Groq text appears first and the voice starts at the first guarded sentence.
+
+| Check | Result |
+|---|---|
+| Matrix order and English-only scope for configured ElevenLabs NG voices | unit test passes |
+| `/api/warm` pre-opens TLS to the configured providers (HEAD requests, no credits) | mock e2e: ok. Called on page load |
+| Barge-in | typing in any input or pressing push-to-talk stops audio at once. The AI text keeps streaming, and the voice stays quiet until the next question |
+| ElevenLabs NG voices, live | **not run.** No Nigerian voice ID available on the free plan. The parent measured 396–691 ms warm with Jessica (American); these numbers are not Sabi's |
+| American Jessica speaking yo/ig/ha | **deliberately not wired** (user rejected American voices) |
+| VAD | none of our own. The browser's SpeechRecognition ends on silence. No claim about VAD quality |
+| STT for yo/ig/ha/pcm (ElevenLabs Scribe, Spitch, YarnGPT ASR) and Spitch diacritic restoration | **not implemented or tested.** Recognition stays English (en-NG) |
+
 ## Update 8: credit-safe YarnGPT (cache, quota handling, mock tests)
 
 | Check | Result |

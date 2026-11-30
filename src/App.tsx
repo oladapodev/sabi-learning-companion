@@ -4,7 +4,7 @@ import { LESSON, LessonState, initialLesson, lessonReducer, TOMATO, Mark } from 
 import { formatNaira, parseAmount, sameAmount } from './lib/money';
 import { toCSV } from './lib/csv';
 import type { Stroke } from './lib/board';
-import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, yarnSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
+import { Speaker, SpeakHandle, VoiceMode, azureSpeaker, elevenSpeaker, elevenNgSpeaker, yarnSpeaker, browserSpeaker, captionsSpeaker, interpretTranscript, recognitionAvailable, startRecognition } from './lib/speech';
 import { Scene } from './Scenes';
 import { Board } from './Board';
 import { askTutor, AiAction } from './lib/ai';
@@ -47,6 +47,7 @@ export default function App() {
   const [mode, setMode] = useState<VoiceMode>('browser');
   type LangRow = { code: string; label: string; native: string; text: string; textNote: string | null; genders: Record<'female' | 'male' | 'unstated', { available: boolean; reason: string | null; voices: Array<{ provider: string; id: string; name: string; description?: string }> }> };
   const [preparing, setPreparing] = useState(false);
+  const aiMuted = useRef(false); // barge-in: text keeps streaming, voice stays quiet until the next question
   const [langs, setLangs] = useState<LangRow[] | null>(null);
   const [cands, setCands] = useState<{ female: string; male: string } | null>(null);
   const [lang, setLang] = useState('en-NG');
@@ -79,7 +80,8 @@ export default function App() {
   useEffect(() => {
     fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); if (s.azure) setMode('azure'); })
       .catch(() => setServer({ azure: false, voice: '' }));
-    fetch('/api/languages').then((r) => r.json()).then((j) => { setLangs(j.languages); if (j.yarn === 'configured' && j.candidates) { setCands(j.candidates); setMode(`yarn:${j.candidates.female}`); } }).catch(() => setLangs(null));
+    fetch('/api/warm').catch(() => {});
+    fetch('/api/languages').then((r) => r.json()).then((j) => { setLangs(j.languages); if (j.yarn === 'configured' && j.candidates) setCands(j.candidates); if (j.realtime?.length) setMode(`eleven-${j.realtime[0]}`); else if (j.yarn === 'configured' && j.candidates) setMode(`yarn:${j.candidates.female}`); }).catch(() => setLangs(null));
     if (typeof speechSynthesis === 'undefined') setMode('captions');
   }, []);
   useEffect(() => { logEnd.current?.scrollIntoView?.({ block: 'nearest' }); }, [lesson.log.length]);
@@ -88,6 +90,7 @@ export default function App() {
     if (mode === 'azure' && server?.azure) return azureSpeaker(server.voice);
     if (mode.startsWith('azure:') && server?.azure) { const id = mode.slice(6); return azureSpeaker(id, { mode, endpoint: `/api/tts-stream?voice=${encodeURIComponent(id)}&` }); }
     if (mode.startsWith('yarn:')) { const id = mode.slice(5); const row = langs?.find((l) => l.code === lang); const v = row && [...row.genders.female.voices, ...row.genders.male.voices, ...row.genders.unstated.voices].find((x) => x.id === id); if (row && v) return yarnSpeaker(id, v.name, lang, row.label); }
+    if (mode.startsWith('eleven-ng-')) { const v = langs?.find((l) => l.code === 'en-NG') && [...(langs!.find((l) => l.code === 'en-NG')!.genders.female.voices), ...(langs!.find((l) => l.code === 'en-NG')!.genders.male.voices)].find((x) => x.provider === 'elevenlabs' && `eleven-${x.id}` === mode); if (v && lang === 'en-NG') return elevenNgSpeaker(v.id, v.name); }
     const ev = server?.eleven?.find((v) => mode === `eleven-${v.key}`);
     if (ev) return elevenSpeaker(ev.key, ev.name, ev.accent);
     if (mode === 'browser') return browserSpeaker() ?? captionsSpeaker();
@@ -158,7 +161,10 @@ export default function App() {
     if (!next) return;
     aiSpeaking.current = true;
     // Live replies: YarnGPT is too slow for English dialogue, so Azure en-NG streams it (matching gender).
-    const live = speaker.mode.startsWith('yarn:') && lang === 'en-NG' && server?.azure
+    const male = speaker.mode === `yarn:${cands?.male}`;
+    const rt = langs?.find((l) => l.code === 'en-NG')?.genders[male ? 'male' : 'female'].voices.find((x) => x.provider === 'elevenlabs');
+    const live = speaker.mode.startsWith('yarn:') && lang === 'en-NG' && rt ? elevenNgSpeaker(rt.id, rt.name)
+      : speaker.mode.startsWith('yarn:') && lang === 'en-NG' && server?.azure
       ? azureSpeaker(speaker.mode === `yarn:${cands?.male}` ? 'en-NG-AbeoNeural' : 'en-NG-EzinneNeural', { mode: 'azure', endpoint: `/api/tts-stream?voice=${speaker.mode === `yarn:${cands?.male}` ? 'en-NG-AbeoNeural' : 'en-NG-EzinneNeural'}&` })
       : speaker;
     if (live.mode !== 'captions') setPreparing(true);
@@ -184,7 +190,7 @@ export default function App() {
     askTutor({ question: text, stepId: step.id, stepSay: step.say, log: lesson.log.slice(-6).map((m) => ({ from: m.from, text: m.text })) }, {
       onProvider: (n, m) => { provider = `${n} ${m}`; setAiInfo(`AI: ${n} · ${m}`); },
       onFirst: (ms) => setAiInfo((i) => `${i ?? 'AI'} · first text ${ms} ms`),
-      onSentence: (t) => { if (ctrl.signal.aborted) return; dispatch({ type: 'AI_SENTENCE', text: t }); aiQueue.current.push(t); pumpVoice(); },
+      onSentence: (t) => { if (ctrl.signal.aborted) return; dispatch({ type: 'AI_SENTENCE', text: t }); if (!aiMuted.current) { aiQueue.current.push(t); pumpVoice(); } },
       onFallback: (from, reason) => setNotice(`${from} failed (${reason}). Trying the backup AI.`),
       onDone: (d) => { if (ctrl.signal.aborted) return; dispatch({ type: 'AI_END', via: `AI · ${d.provider}` }); setAiBusy(false); pendingAction = d.action; runAiAction(pendingAction); void provider; },
       onError: (m) => { if (ctrl.signal.aborted) return; setNotice(`${m} Showing a scripted answer instead.`); dispatch({ type: 'AI_FAIL', text, reason: m }); setAiBusy(false); },
@@ -194,7 +200,7 @@ export default function App() {
   const slower = () => { setRate(0.75); repeat(); };
   const showMe = () => repeat();
   const submit = () => { if (step.kind === 'input') dispatch({ type: 'SUBMIT', raw: rows[step.row][step.col] }); };
-  const ask = (text: string) => { if (!text.trim()) return; setQuestion(''); if (useAi && aiAvailable) askAi(text); else dispatch({ type: 'ASK', text }); };
+  const ask = (text: string) => { if (!text.trim()) return; aiMuted.current = false; setQuestion(''); if (useAi && aiAvailable) askAi(text); else dispatch({ type: 'ASK', text }); };
 
   const runCommand = (text: string) => {
     const c = interpretTranscript(text);
@@ -210,7 +216,7 @@ export default function App() {
 
   const pushToTalk = () => {
     if (listening) { stopRec.current?.(); return; }
-    cancelSpeech(); setHeard(''); setListening(true); setNotice(null);
+    aiMuted.current = true; aiQueue.current = []; aiSpeaking.current = false; cancelSpeech(); setPreparing(false); setHeard(''); setListening(true); setNotice(null);
     stopRec.current = startRecognition((t, final) => { setHeard(t); if (final) runCommand(t); }, (m) => setNotice(m), () => setListening(false));
   };
 
@@ -242,7 +248,7 @@ export default function App() {
   const target = step.kind === 'input' && !lesson.finished ? `${step.row}-${step.col}` : null;
 
   return (
-    <div className="app">
+    <div className="app" onKeyDownCapture={(e) => { if (speaking || preparing) { const t = e.target as HTMLElement; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') { aiMuted.current = true; aiQueue.current = []; aiSpeaking.current = false; cancelSpeech(); setPreparing(false); } } }}>
       <header className="top">
         <div className="brand"><span className="logo" aria-hidden>●</span> Sabi <small>everyday skills</small></div>
         <div className="status" role="status">
@@ -378,6 +384,7 @@ export default function App() {
                     }
                     for (const v of all.filter((x) => x.id !== cands.female && x.id !== cands.male)) out.push(<option key={v.id} value={`yarn:${v.id}`}>YarnGPT {v.name}, gender not stated{v.description ? `, ${v.description}` : ''}</option>);
                   }
+                  if (lang === 'en-NG' && row) for (const g of ['female', 'male'] as const) for (const v of row.genders[g].voices.filter((x) => x.provider === 'elevenlabs')) out.unshift(<option key={v.id} value={`eleven-${v.id}`}>ElevenLabs {v.name}, {g}, Nigerian English (realtime)</option>);
                   if (lang === 'en-NG') {
                     out.push(<option key="az" value="azure" disabled={!server?.azure}>Azure Ezinne, female, Nigerian English only {server?.azure ? '' : '(needs server key)'}</option>);
                     if (server?.azure) out.push(<option key="azm" value="azure:en-NG-AbeoNeural">Azure Abeo, male, Nigerian English only</option>);

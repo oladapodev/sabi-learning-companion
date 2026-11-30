@@ -54,8 +54,9 @@ export function parseYarnVoices(payload) {
 }
 
 /** Build the language × gender matrix shown in the UI. */
-export function buildVoiceMatrix({ azure = false, yarn = null, yarnError = null }) {
-  const catalog = [...(azure ? AZURE_VOICES : []), ...(yarn ?? [])];
+export function buildVoiceMatrix({ azure = false, yarn = null, yarnError = null, eleven = [] }) {
+  // Provider preference for speaking: elevenlabs (realtime, Nigerian voice configured) > yarngpt > azure (English only).
+  const catalog = [...eleven, ...(yarn ?? []), ...(azure ? AZURE_VOICES : [])];
   return LANGS.map((L) => {
     const genders = {};
     for (const g of ['female', 'male', 'unstated']) {

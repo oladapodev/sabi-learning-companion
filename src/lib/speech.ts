@@ -2,7 +2,7 @@
  * Voice output providers. Every provider reports progress (0..1) so illustrations
  * can follow the narration, and every speak() can be cancelled.
  */
-export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions' | `azure:${string}` | `yarn:${string}`;
+export type VoiceMode = 'azure' | 'eleven-female' | 'eleven-male' | 'browser' | 'captions' | `azure:${string}` | `yarn:${string}` | `eleven-${string}`;
 
 export interface SpeakHandle {
   /** Resolves when speech ends naturally (true) or was cancelled/failed (false). */
@@ -169,4 +169,9 @@ export function yarnSpeaker(id: string, name: string, lang: string, langLabel: s
       });
     },
   };
+}
+
+/** Realtime Nigerian ElevenLabs voice configured by the operator (paid plan). English only for now. */
+export function elevenNgSpeaker(key: string, name: string): Speaker {
+  return azureSpeaker(name, { mode: `eleven-${key}`, label: `ElevenLabs ${name} (realtime, Nigerian English)`, endpoint: `/api/tts-eleven?voice=${encodeURIComponent(key)}&lang=en-NG&` });
 }

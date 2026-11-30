@@ -57,6 +57,8 @@ try {
   assert.match(notice, process.env.WITH_AZURE ? /YarnGPT is out of credits\. Switched to the Azure voice \(Nigerian English\)/ : /YarnGPT is out of credits\. Switched to captions\./);
   ok('UI notice:', notice.trim());
   assert.ok(await p.locator('.msg.tutor').count() > 0); ok('lesson text still shown, learner not blocked');
+  const w = await (await fetch(`${base}/api/warm`)).json(); assert.equal(typeof w.warmed, 'number'); ok('warm-up endpoint', JSON.stringify(w));
+  assert.equal(state.calls >= 1, true);
   console.log('YARN MOCK CHECKS PASSED');
 } catch (e) { console.error('YARN MOCK FAILED', e.message, '\n' + out.join('')); process.exitCode = 1; }
 finally { await browser?.close(); srv.kill(); mock.close(); fs.rmSync(cache, { recursive: true, force: true }); }

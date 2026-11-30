@@ -33,6 +33,11 @@ describe('language/voice matrix', () => {
     expect(get('pcm').genders.female.reason).toMatch(/No voice is marked female for Nigerian Pidgin/);
     expect(get('en-NG').genders.female.voices[0].id).toBe('idera');
   });
+  it('configured Nigerian ElevenLabs voices are English-only and listed first', () => {
+    const m = buildVoiceMatrix({ azure: true, eleven: [{ provider: 'elevenlabs', id: 'ng-female', name: 'Ifeoma', gender: 'female', languages: ['en-NG'] }] });
+    expect(m.find((x: any) => x.code === 'en-NG').genders.female.voices.map((v: any) => v.provider)).toEqual(['elevenlabs', 'azure']);
+    expect(m.find((x: any) => x.code === 'yo').genders.female.available).toBe(false);
+  });
   it('normalises language names', () => {
     expect(normLang('Yorùbá')).toBe('yo');
     expect(normLang('Pidgin')).toBe('pcm');
