@@ -37,6 +37,28 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE }));
     }
+    // Streaming variant: the browser starts playing MP3 while Azure is still synthesising.
+    if (url.pathname === '/api/tts-stream' && req.method === 'GET') {
+      if (!KEY || !REGION) { res.writeHead(503); return res.end('Azure Speech is not configured on the server (.env).'); }
+      const text = url.searchParams.get('text') || '';
+      if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
+      const pct = Math.round((Math.min(1.5, Math.max(0.5, Number(url.searchParams.get('rate')) || 1)) - 1) * 100);
+      const ssml = `<speak version="1.0" xml:lang="en-NG"><voice name="${VOICE}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${esc(text)}</prosody></voice></speak>`;
+      const t0 = Date.now();
+      const ac = new AbortController();
+      req.on('close', () => ac.abort());
+      const r = await fetch(`https://${encodeURIComponent(REGION)}.tts.speech.microsoft.com/cognitiveservices/v1`, {
+        method: 'POST', signal: ac.signal,
+        headers: { 'Ocp-Apim-Subscription-Key': KEY, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'sabi-prototype' },
+        body: ssml,
+      });
+      if (!r.ok) { res.writeHead(502); return res.end(`Azure TTS failed with HTTP ${r.status}`); }
+      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store' });
+      let first = 0, bytes = 0;
+      for await (const chunk of r.body) { if (!first) first = Date.now() - t0; bytes += chunk.length; res.write(chunk); }
+      console.log(`[tts-stream] ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms`);
+      return res.end();
+    }
     if (url.pathname === '/api/tts' && req.method === 'POST') {
       if (!KEY || !REGION) { res.writeHead(503); return res.end('Azure Speech is not configured on the server (.env).'); }
       const { text, rate } = await readJson(req);

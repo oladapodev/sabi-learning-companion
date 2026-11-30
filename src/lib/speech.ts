@@ -105,23 +105,14 @@ export function azureSpeaker(voiceName: string): Speaker {
       const done = new Promise<boolean>((r) => (resolve = r));
       const settle = (b: boolean) => { if (!settled) { settled = true; resolve(b); if (url) URL.revokeObjectURL(url); } };
       const t0 = performance.now();
-      (async () => {
-        try {
-          const res = await fetch('/api/tts', { method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, rate }) });
-          if (!res.ok) throw new Error(`TTS server error ${res.status}: ${(await res.text()).slice(0, 160)}`);
-          url = URL.createObjectURL(await res.blob());
-          if (ctrl.signal.aborted) return settle(false);
-          audio.src = url;
-          audio.ontimeupdate = () => audio.duration && onProgress?.(audio.currentTime / audio.duration);
-          audio.onplaying = () => onStart?.(performance.now() - t0);
-          audio.onended = () => { onProgress?.(1); settle(true); };
-          audio.onerror = () => { onError?.('Audio playback failed.'); settle(false); };
-          await audio.play();
-        } catch (e) {
-          if (!ctrl.signal.aborted) onError?.(e instanceof Error ? e.message : String(e));
-          settle(false);
-        }
-      })();
+      // Stream: the <audio> element plays while the server is still receiving audio from Azure.
+      audio.preload = 'auto';
+      audio.src = `/api/tts-stream?rate=${encodeURIComponent(rate)}&text=${encodeURIComponent(text)}`;
+      audio.ontimeupdate = () => audio.duration && Number.isFinite(audio.duration) ? onProgress?.(audio.currentTime / audio.duration) : onProgress?.(Math.min(0.95, audio.currentTime / Math.max(1.5, text.split(/\s+/).length / 2.6 / rate)));
+      audio.onplaying = () => onStart?.(performance.now() - t0);
+      audio.onended = () => { onProgress?.(1); settle(true); };
+      audio.onerror = () => { if (!ctrl.signal.aborted) onError?.('Azure voice failed (server or network). Showing captions instead.'); settle(false); };
+      audio.play().catch((e) => { if (!ctrl.signal.aborted) onError?.(e instanceof Error && e.name === 'NotAllowedError' ? 'The browser blocked audio. Press Repeat to play.' : String(e)); settle(false); });
       return { done, cancel() { ctrl.abort(); audio.pause(); audio.removeAttribute('src'); settle(false); } };
     },
   };

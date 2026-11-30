@@ -1,5 +1,18 @@
 # Verification log (2026-11-30)
 
+## Update 3: live Azure en-NG voice in the UI
+
+`.env` was configured by the user (not read or printed here). Headless Chromium on this laptop, app server on a separate port:
+
+| Check | Result |
+|---|---|
+| Status pill | `Azure neural voice: en-NG-EzinneNeural (live, Nigerian English)` |
+| Buffered `/api/tts` (old path), measured in UI | first audio 5441 ms cold, 1375 ms warm |
+| Streaming `/api/tts-stream` (new default), measured in UI (request → `playing` event) | 1716 ms and 1653 ms cold, 1261 ms warm; server first byte from Azure 521–969 ms |
+| Stop during Azure playback | Stop button present while speaking; after click the scene is halted; no error notices |
+
+Not verified: **audible** output (headless browser, no listener). No sub-second claim: measured first audio is about 1.3–1.7 s on this connection to South Africa North, F0 tier.
+
 ## Update 2: learner-led companion, shared board, desktop overlay
 
 | Check | How | Result |
