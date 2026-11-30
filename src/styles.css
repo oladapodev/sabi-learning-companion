@@ -24,7 +24,7 @@ button, input, select { font: inherit; color: inherit; }
 .pill.muted { color: var(--ink-soft); }
 
 .panes { flex: 1; display: grid; grid-template-columns: minmax(340px, 35fr) 65fr; gap: 0; min-height: 0; }
-.teach { padding: 18px 20px; border-right: 1px solid #e4d6bd; display: flex; flex-direction: column; gap: 12px; background: var(--card); }
+.teach { max-height: calc(100vh - 58px); overflow-y: auto; position: sticky; top: 0; padding: 18px 20px; border-right: 1px solid #e4d6bd; display: flex; flex-direction: column; gap: 12px; background: var(--card); }
 .work { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .lesson-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 h1, h2 { font-family: Georgia, "DejaVu Serif", serif; margin: 0; }
@@ -34,12 +34,12 @@ h1 { font-size: 1.45rem; } h2 { font-size: 1.3rem; }
 .stage { position: relative; background: var(--paper); border: 1px solid #e8dcc6; border-radius: 14px; padding: 6px; transition: background .3s; }
 .stage.hint { background: #fff3ec; border-color: var(--orange); }
 .hint-badge { position: absolute; top: 8px; left: 10px; background: var(--orange); font-weight: 700; font-size: .8rem; padding: 3px 10px; border-radius: 99px; }
-.scene { width: 100%; height: auto; display: block; max-height: 42vh; }
+.scene { width: 100%; height: auto; display: block; max-height: 38vh; }
 
 .caption { font-size: 1.2rem; line-height: 1.5; margin: 0; padding: 10px 14px; background: var(--paper); border-left: 5px solid var(--green); border-radius: 6px; min-height: 3.2em; }
 .caption.wrong { border-left-color: var(--orange); background: #fff3ec; }
 .controls, .nav, .work-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.nav { justify-content: space-between; margin-top: auto; }
+.nav { justify-content: space-between; margin-top: auto; position: sticky; bottom: 0; background: var(--card); padding: 8px 0 2px; }
 button { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1.5px solid #cdb995; background: #fff; cursor: pointer; font-weight: 600; }
 button:hover:not(:disabled) { background: var(--paper-2); }
 button:disabled { opacity: .45; cursor: default; }
@@ -109,7 +109,7 @@ button.listening { background: var(--red-l); border-color: var(--red); }
 }
 @media (max-width: 900px) {
   .panes { grid-template-columns: 1fr; }
-  .teach { border-right: 0; border-bottom: 1px solid #e4d6bd; }
+  .teach { max-height: none; position: static; border-right: 0; border-bottom: 1px solid #e4d6bd; }
   .scene { max-height: 34vh; }
 }
 .ledger tfoot .muted-cell { font-weight: 500; color: var(--ink-soft); font-size: .9rem; }

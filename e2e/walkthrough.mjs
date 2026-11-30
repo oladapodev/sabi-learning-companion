@@ -82,6 +82,7 @@ try {
   log('revenue-as-profit mistake diagnosed');
   await answer('0-profit', '4000', 4000);
   await next(1, 9000); // transport explanation
+  await next(1, 5000); // not full net profit
   await next(1, 3000); // practice intro
   const prac = await caption.textContent();
   assert.ok(!/40,?000|28,?000|12,?000/.test(prac), 'practice does not reveal answer');
