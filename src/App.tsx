@@ -47,6 +47,7 @@ export default function App() {
   const [mode, setMode] = useState<VoiceMode>('browser');
   type LangRow = { code: string; label: string; native: string; text: string; textNote: string | null; genders: Record<'female' | 'male' | 'unstated', { available: boolean; reason: string | null; voices: Array<{ provider: string; id: string; name: string; description?: string }> }> };
   const [langs, setLangs] = useState<LangRow[] | null>(null);
+  const [cands, setCands] = useState<{ female: string; male: string } | null>(null);
   const [lang, setLang] = useState('en-NG');
   const [rate, setRate] = useState(1);
   const [progress, setProgress] = useState(0);
@@ -77,7 +78,7 @@ export default function App() {
   useEffect(() => {
     fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); if (s.azure) setMode('azure'); })
       .catch(() => setServer({ azure: false, voice: '' }));
-    fetch('/api/languages').then((r) => r.json()).then((j) => setLangs(j.languages)).catch(() => setLangs(null));
+    fetch('/api/languages').then((r) => r.json()).then((j) => { setLangs(j.languages); if (j.yarn === 'configured' && j.candidates) { setCands(j.candidates); setMode(`yarn:${j.candidates.female}`); } }).catch(() => setLangs(null));
     if (typeof speechSynthesis === 'undefined') setMode('captions');
   }, []);
   useEffect(() => { logEnd.current?.scrollIntoView?.({ block: 'nearest' }); }, [lesson.log.length]);
@@ -92,6 +93,8 @@ export default function App() {
     return captionsSpeaker();
   }, [mode, server, langs, lang]);
 
+  // Azure speaks Nigerian English only, so it is a fallback only when the chosen language is English.
+  const fallbackFor = (m: string): VoiceMode => ((m.startsWith('eleven') || m.startsWith('yarn:')) && server?.azure && lang === 'en-NG' ? 'azure' : 'captions');
   const cancelSpeech = useCallback(() => { handle.current?.cancel(); handle.current = null; setSpeaking(false); }, []);
 
   // Speak whatever the tutor said since the last narration. The lesson never advances on its own:
@@ -105,15 +108,17 @@ export default function App() {
     setHalted(false); setProgress(0);
     if (keepNotice.current) keepNotice.current = false; else setNotice(null);
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const h = speaker.speak(text, {
+    // Short delay so changing language and voice together starts one paid request, not two.
+    let h: SpeakHandle = { cancel: () => clearTimeout(timer), done: Promise.resolve(false) } as SpeakHandle;
+    const timer = setTimeout(() => { h = speakNow(); handle.current = h; h.done.then(() => { if (handle.current === h) { setSpeaking(false); setProgress(1); } }); }, speaker.mode.startsWith('yarn:') ? 350 : 0);
+    const speakNow = () => speaker.speak(text, {
       rate,
       onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
       onProgress: (p) => setProgress(reduce ? 1 : p),
-      onError: (m) => { setProgress(1); const next = speaker.mode.startsWith('eleven') && server?.azure ? 'azure' : 'captions'; keepNotice.current = true; setNotice(`${m} Switched to ${next === 'azure' ? 'the Azure Nigerian voice' : 'captions'}.`); if (speaker.mode !== 'captions') setMode(next); },
+      onError: (m) => { setProgress(1); const next = fallbackFor(speaker.mode); keepNotice.current = true; setNotice(`${m} Switched to ${next === 'azure' ? 'the Azure voice (Nigerian English)' : 'captions, so nothing is read out in a different language'}.`); if (speaker.mode !== 'captions') setMode(next); },
     });
     handle.current = h;
-    h.done.then(() => { if (handle.current === h) { setSpeaking(false); setProgress(1); } });
-    return () => h.cancel();
+    return () => { clearTimeout(timer); h.cancel(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.turn, replay, started, speaker]);
 
@@ -153,7 +158,7 @@ export default function App() {
     const h = speaker.speak(next, {
       rate,
       onStart: (ms) => { setSpeaking(true); if (speaker.mode !== 'captions') setLatency(Math.round(ms)); },
-      onError: (m) => { if (speaker.mode.startsWith('eleven') && server?.azure) { keepNotice.current = true; setNotice(`${m} Switched to the Azure Nigerian voice.`); setMode('azure'); } else setNotice(m); },
+      onError: (m) => { const next = fallbackFor(speaker.mode); if (next === 'azure') { keepNotice.current = true; setNotice(`${m} Switched to the Azure voice (Nigerian English).`); setMode('azure'); } else setNotice(m); },
     });
     handle.current = h;
     h.done.then(() => { aiSpeaking.current = false; if (handle.current === h) setSpeaking(false); pumpVoice(); });
@@ -343,28 +348,41 @@ export default function App() {
           <details className="settings">
             <summary>Voice settings</summary>
             <label>Language:{' '}
-              <select value={lang} onChange={(e) => { cancelSpeech(); setLang(e.target.value); }} aria-label="Lesson language">
-                {(langs ?? [{ code: 'en-NG', label: 'English (Nigerian accent)', native: 'English', text: 'reviewed', textNote: null, genders: { female: { available: false, reason: null, voices: [] }, male: { available: false, reason: null, voices: [] }, unstated: { available: false, reason: null, voices: [] } } } as LangRow]).map((l) => {
-                  const usable = l.text === 'reviewed' && (l.genders.female.available || l.genders.male.available || l.genders.unstated.available);
-                  return <option key={l.code} value={l.code} disabled={!usable}>{l.label}{l.code !== 'en-NG' ? ` (${l.native})` : ''}{usable ? '' : ' (unavailable)'}</option>;
+              <select value={lang} onChange={(e) => { cancelSpeech(); const l = e.target.value; setLang(l); if (l !== 'en-NG' && !mode.startsWith('yarn:')) setMode(cands ? `yarn:${cands.female}` : 'captions'); }} aria-label="Lesson language">
+                {(langs ?? []).length === 0 && <option value="en-NG">English (Nigerian accent)</option>}
+                {(langs ?? []).map((l) => {
+                  const usable = l.text !== 'not-written' && (l.genders.female.available || l.genders.male.available || l.genders.unstated.available);
+                  return <option key={l.code} value={l.code} disabled={!usable}>{l.label}{l.code !== 'en-NG' ? ` (${l.native})` : ''}{!usable ? ' (unavailable)' : l.text === 'machine' ? ' (experimental translation)' : ''}</option>;
                 })}
               </select>
             </label>
             <label>Voice:{' '}
-              <select value={mode} onChange={(e) => { cancelSpeech(); setMode(e.target.value as VoiceMode); }}>
-                {(() => { const row = langs?.find((l) => l.code === lang); if (!row) return <option value="azure" disabled={!server?.azure}>Azure Ezinne, female, Nigerian English {server?.azure ? '(live)' : '(needs server key)'}</option>;
-                  return (['female', 'male', 'unstated'] as const).flatMap((g) => row.genders[g].available
-                    ? row.genders[g].voices.map((v) => <option key={v.provider + v.id} value={v.provider === 'azure' ? (v.id === server?.voice ? 'azure' : `azure:${v.id}`) : `yarn:${v.id}`}>{v.provider === 'azure' ? 'Azure' : 'YarnGPT'} {v.name}, {g === 'unstated' ? 'gender not stated' : g}{v.description ? `, "${v.description}"` : ''}, {row.label}</option>)
-                    : g === 'unstated' ? [] : [<option key={g} disabled value={`none-${g}`}>{g === 'female' ? 'Female' : 'Male'} {row.label} voice: unavailable (not labelled by provider)</option>]); })()}
-                {(server?.eleven ?? []).map((v) => <option key={v.key} value={`eleven-${v.key}`}>Audition only: ElevenLabs {v.name} ({v.accent}, not Nigerian)</option>)}
-                <option value="browser">Browser voice (generic, not Nigerian)</option>
-                <option value="captions">Captions only</option>
+              <select value={mode} onChange={(e) => { cancelSpeech(); setMode(e.target.value as VoiceMode); }} aria-label="Voice">
+                {(() => {
+                  const row = langs?.find((l) => l.code === lang);
+                  const out: React.ReactElement[] = [];
+                  if (row && cands) {
+                    const all = [...row.genders.female.voices, ...row.genders.male.voices, ...row.genders.unstated.voices].filter((v) => v.provider === 'yarngpt');
+                    for (const [g, id] of [['female', cands.female], ['male', cands.male]] as const) {
+                      const v = all.find((x) => x.id === id);
+                      out.push(v ? <option key={g} value={`yarn:${v.id}`}>YarnGPT {v.name}, {g} (picked by listening; provider gives no gender){v.description ? `, ${v.description}` : ''}</option>
+                        : <option key={g} disabled value={`none-${g}`}>{g} voice: unavailable</option>);
+                    }
+                    for (const v of all.filter((x) => x.id !== cands.female && x.id !== cands.male)) out.push(<option key={v.id} value={`yarn:${v.id}`}>YarnGPT {v.name}, gender not stated{v.description ? `, ${v.description}` : ''}</option>);
+                  }
+                  if (lang === 'en-NG') {
+                    out.push(<option key="az" value="azure" disabled={!server?.azure}>Azure Ezinne, female, Nigerian English only {server?.azure ? '' : '(needs server key)'}</option>);
+                    if (server?.azure) out.push(<option key="azm" value="azure:en-NG-AbeoNeural">Azure Abeo, male, Nigerian English only</option>);
+                    for (const v of server?.eleven ?? []) out.push(<option key={v.key} value={`eleven-${v.key}`}>Audition only: ElevenLabs {v.name} ({v.accent}, not Nigerian)</option>);
+                    out.push(<option key="br" value="browser">Browser voice (generic, not Nigerian)</option>);
+                  }
+                  out.push(<option key="cap" value="captions">Captions only</option>);
+                  return out;
+                })()}
               </select>
             </label>
-            {langs && <ul className="muted-note lang-status" aria-label="Language availability">
-              {langs.filter((l) => l.code !== 'en-NG').map((l) => <li key={l.code}><b>{l.label}:</b> unavailable. {l.genders.unstated.available ? `YarnGPT lists ${l.genders.unstated.voices.length} voices for it, unverified by listening or native review.` : (l.genders.female.reason ?? '')} {l.textNote}</li>)}
-            </ul>}
-            <p className="muted-note">The Azure voices speak Nigerian-accented English only. A Nigerian accent is not the same as speaking Yoruba, Pidgin, Igbo or Hausa. Those stay unavailable until a provider voice that lists the language is verified and the lesson text is reviewed by a native speaker. Sabi never quietly swaps in English.</p>
+            {(() => { const row = langs?.find((l) => l.code === lang); return row?.textNote ? <p className="muted-note warn-note" role="note">{row.textNote}</p> : null; })()}
+            <p className="muted-note">YarnGPT is the main voice for Nigerian English, Pidgin, Yoruba, Igbo and Hausa. Azure speaks Nigerian-accented English only and is the fallback for English. If a voice fails in another language, Sabi shows captions instead of reading in English. Speech recognition stays English-only until it has been tested in other languages.</p>
             <label>Speed: <input type="range" min={0.6} max={1.2} step={0.05} value={rate} onChange={(e) => setRate(Number(e.target.value))} /> {rate.toFixed(2)}×</label>
             <label><input type="checkbox" checked={useAi} disabled={!aiAvailable} onChange={(e) => setUseAi(e.target.checked)} /> Answer my questions with AI {aiAvailable ? `(${server!.ai!.map((a) => a.name).join(' → ')})` : '(no AI key on server)'}</label>
             <p className="muted-note">AI only answers your questions. It cannot change your book, mark answers, or control your computer. Numbers are always checked by Sabi's own arithmetic, and AI replies that give away an answer are blocked.</p>

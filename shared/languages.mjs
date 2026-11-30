@@ -71,8 +71,8 @@ export function buildVoiceMatrix({ azure = false, yarn = null, yarnError = null 
     return {
       ...L,
       genders,
-      text: REVIEWED_TEXT[L.code] ? 'reviewed' : 'not-written',
-      textNote: REVIEWED_TEXT[L.code] ? null : `Lesson text is not written in ${L.label} yet. Speech in this language needs either a native-speaker-reviewed translation (none yet) or experimental machine translation (unreviewed).`,
+      text: REVIEWED_TEXT[L.code] ? 'reviewed' : yarn ? 'machine' : 'not-written',
+      textNote: REVIEWED_TEXT[L.code] ? null : yarn ? `Experimental: lesson text is machine-translated into ${L.label} by YarnGPT and has not been reviewed by a native speaker.` : `Lesson text is not written in ${L.label} yet. Speech in this language needs either a native-speaker-reviewed translation (none yet) or experimental machine translation (unreviewed).`,
     };
   });
 }

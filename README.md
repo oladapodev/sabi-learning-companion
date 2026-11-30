@@ -40,11 +40,11 @@ Under **Voice settings** you pick a **Language** and then a **Voice**. Language 
 | Provider | What it really does | Status |
 |---|---|---|
 | Azure `en-NG-EzinneNeural` (female), `en-NG-AbeoNeural` (male) | Nigerian-**accented English only** | default. Both voices return audio live |
-| YarnGPT (`api.yarngpt.ai`, `YARNGPT_API_KEY`) | 16 voices. Each one lists english, pidgin, hausa, yoruba and igbo. **The catalogue has no gender field** | key works. All 5 languages synthesise (HTTP 200) for `mary` and `tayo`. Nobody has listened yet and no native speaker has reviewed them. See `demo/yarn-samples/` |
+| **YarnGPT (preferred)** (`YARNGPT_BASE_URL`, `YARNGPT_API_KEY`, optional `YARNGPT_FEMALE_VOICE`=mary / `YARNGPT_MALE_VOICE`=jude) | 16 voices. Each one lists english, pidgin, hausa, yoruba and igbo. **The catalogue has no gender field** | key works. All 5 languages synthesise (HTTP 200) for `mary` and `tayo`. Nobody has listened yet and no native speaker has reviewed them. See `demo/yarn-samples/` |
 | ElevenLabs Jessica/Liam | American English | **rejected by the user.** Hidden unless `SABI_SHOW_AUDITIONS=1` |
 | Browser voice / captions | generic / none | no keys |
 
-The lesson exists only in English today, so Yoruba, Pidgin, Igbo and Hausa appear as **unavailable** with the reason. Turning them on needs lesson text in that language that a native speaker has reviewed. YarnGPT voices go under "gender not stated" because the provider does not say whether a voice is male or female, and Sabi does not guess from names.
+The lesson is written in English. When YarnGPT is configured, Pidgin, Yoruba, Igbo and Hausa use YarnGPT's machine translation (`target_language`) and carry the label **experimental, not reviewed by a native speaker**. Without YarnGPT they show as unavailable. Server calls are queued one at a time with a 429 retry, and text is sent in sentence chunks of at least 40 characters. Translated narration currently takes 5–17 s before the first audio arrives. Turning them on needs lesson text in that language that a native speaker has reviewed. YarnGPT voices go under "gender not stated" because the provider does not say whether a voice is male or female, and Sabi does not guess from names.
 
 Speech recognition and translation for these languages are **not verified**. YarnGPT documents ASR and `target_language` translation, but neither has been tested or reviewed.
 

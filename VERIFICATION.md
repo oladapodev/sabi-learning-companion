@@ -1,5 +1,21 @@
 # Verification log (2026-11-30)
 
+## Update 7: YarnGPT as the main voice (2026-11-30, `node e2e/yarn-live.mjs`)
+
+| Check | Result |
+|---|---|
+| Default voice when YarnGPT is configured | YarnGPT Mary (female candidate). Jude is the male candidate. Gender comes from the parent's audition, **not from provider metadata** |
+| Language selector | English plus Pidgin, Yoruba, Igbo and Hausa, the last four marked "(experimental translation)", with a note that YarnGPT machine-translated them and no native speaker has reviewed them |
+| English lesson narration, Mary and Jude | first byte 682–1290 ms (server). UI first audio about 2 s |
+| Yoruba narration (machine translation) | first byte 13.5–17.4 s. **Not realtime** |
+| Hausa narration (machine translation) | first byte 5.0–10.1 s. **Not realtime** |
+| 2 parallel requests | both 200. The server queues YarnGPT calls one at a time (avoids the 429 concurrent-stream limit) and retries 429 up to 3 times |
+| Stop/cancel | the client closing the request aborts the upstream call (`CANCELLED` logged), and the next request works |
+| Minimum length | YarnGPT returns 422 INPUT_TOO_SHORT under 20 characters, so sentences are merged into chunks of at least 40 characters |
+| Credits | **exhausted during testing** (402 QUOTA_EXCEEDED, 168 credits left, 213 needed). The UI falls back: English goes to Azure, other languages go to captions |
+| Wasted requests | changing language and voice together re-narrated twice. Fixed with a 350 ms debounce. **Not re-measured live** (no credits left) |
+| **Not verified** | listening and native-speaker review, translation accuracy, ASR in any language other than English |
+
 ## Update 6: language architecture + YarnGPT (2026-11-30)
 
 | Check | Result |

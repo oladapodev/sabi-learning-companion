@@ -61,21 +61,50 @@ const SHOW_AUDITIONS = process.env.SABI_SHOW_AUDITIONS === '1';
 
 // YarnGPT (yarngpt.ai, api.yarngpt.ai). Key stays on the server. Voice catalogue is read live, never hardcoded.
 const YARN_KEY = process.env.YARNGPT_API_KEY || '';
-const YARN_BASE = 'https://api.yarngpt.ai';
+const YARN_BASE = /^https:\/\/[a-z0-9.-]+$/.test(process.env.YARNGPT_BASE_URL || '') ? process.env.YARNGPT_BASE_URL : 'https://api.yarngpt.ai';
+// Candidate voices chosen by listening (provider metadata has NO gender). Override with env.
+const YARN_FEMALE = process.env.YARNGPT_FEMALE_VOICE || 'mary';
+const YARN_MALE = process.env.YARNGPT_MALE_VOICE || 'jude';
+const YARN_TARGET = { pcm: 'pcm', yo: 'yo', ig: 'ig', ha: 'ha' };
+// The account limits concurrent conversation streams (429), so every YarnGPT call goes through one serial queue.
+let yarnChain = Promise.resolve();
+function yarnSerial(fn) { const p = yarnChain.then(fn, fn); yarnChain = p.catch(() => {}); return p; }
+async function yarnFetch(body, signal) {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw new Error('cancelled');
+    const r = await fetch(`${YARN_BASE}/api/v1/streaming/conversation`, { method: 'POST', signal, headers: { authorization: `Bearer ${YARN_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status !== 429 || attempt >= 3) return r;
+    await r.arrayBuffer().catch(() => {});
+    const wait = Math.min(4000, (Number(r.headers.get('retry-after')) || 0) * 1000 || 600 * (attempt + 1));
+    console.log(`[tts-yarn] 429 rate limited, retry in ${wait} ms`);
+    await new Promise((ok) => setTimeout(ok, wait));
+  }
+}
+// YarnGPT rejects chunks under 20 chargeable characters (422 INPUT_TOO_SHORT), so short sentences are merged.
+export const splitSentences = (t, min = 40) => {
+  const parts = (t.match(/[^.!?]+[.!?]*\s*/g) || [t]).map((x) => x.trim()).filter(Boolean);
+  const out = [];
+  for (const p of parts) { if (out.length && out[out.length - 1].length < min) out[out.length - 1] += ' ' + p; else out.push(p); }
+  if (out.length > 1 && out[out.length - 1].length < min) out[out.length - 2] += ' ' + out.pop();
+  return out;
+};
 let yarnCache = { at: 0, voices: null, error: null };
 async function yarnCatalog() {
   if (!YARN_KEY) return { voices: null, error: null };
   if (Date.now() - yarnCache.at < 10 * 60_000) return yarnCache;
   try {
-    const r = await fetch(`${YARN_BASE}/api/v1/voices`, { headers: { authorization: `Bearer ${YARN_KEY}` }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch(`${YARN_BASE}/api/v1/voices`, { headers: { authorization: `Bearer ${YARN_KEY}` }, signal: AbortSignal.timeout(25000) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const raw = await r.json();
     yarnCache = { at: Date.now(), voices: parseYarnVoices(raw), error: null, raw };
-  } catch (e) { yarnCache = { at: Date.now() - 9 * 60_000, voices: null, error: String(e.message || e) }; }
+  } catch (e) { console.log(`[yarn] voice catalogue failed: ${e.message || e}`); yarnCache = { at: Date.now() - 9 * 60_000, voices: yarnCache.voices, error: yarnCache.voices ? null : String(e.message || e) }; }
   return yarnCache;
 }
+let yarnInflight = null;
+const yarnCatalogOnce = () => (yarnInflight ??= yarnCatalog().finally(() => { yarnInflight = null; }));
+if (YARN_KEY) yarnCatalogOnce();
 async function languageMatrix() {
-  const y = await yarnCatalog();
+  const y = await yarnCatalogOnce();
   return buildVoiceMatrix({ azure: Boolean(KEY && REGION), yarn: y.voices, yarnError: y.error });
 }
 const azureVoiceParam = (v) => (AZURE_VOICES.some((a) => a.id === v) ? v : VOICE);
@@ -160,7 +189,7 @@ const server = http.createServer(async (req, res) => {
     // ElevenLabs streaming TTS (optional, upbeat American voices).
     if (url.pathname === '/api/languages') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-      return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', languages: await languageMatrix() }));
+      return res.end(JSON.stringify({ yarn: YARN_KEY ? (yarnCache.error ? 'error' : 'configured') : 'no-key', candidates: { female: YARN_FEMALE, male: YARN_MALE }, languages: await languageMatrix() }));
     }
     if (url.pathname === '/api/tts-yarn' && req.method === 'GET') {
       if (!YARN_KEY) { res.writeHead(503); return res.end('YarnGPT is not configured (no YARNGPT_API_KEY).'); }
@@ -168,25 +197,35 @@ const server = http.createServer(async (req, res) => {
       const voice = url.searchParams.get('voice') || '';
       const text = url.searchParams.get('text') || '';
       if (!text.trim() || text.length > 1200) { res.writeHead(400); return res.end('bad text'); }
+      if (text.replace(/\s/g, '').length < 20) { res.writeHead(422); return res.end('Too short for YarnGPT (minimum 20 characters).'); }
       const row = (await languageMatrix()).find((l) => l.code === lang);
       const ok = row && ['female', 'male', 'unstated'].some((g) => row.genders[g].voices.some((v) => v.provider === 'yarngpt' && v.id === voice));
       if (!ok) { res.writeHead(409); return res.end(`Voice ${voice} does not list ${lang}.`); }
-      // Only lesson text that is actually written in this language is sent. No silent machine translation.
-      if (row.text !== 'reviewed') { res.writeHead(409); return res.end(row.textNote); }
-      const t0 = Date.now();
+      // English lesson text is spoken as written. Other languages use YarnGPT's machine translation (target_language),
+      // which the UI labels as experimental and unreviewed. English is never substituted silently.
+      const target = row.text === 'reviewed' ? null : YARN_TARGET[lang];
+      if (row.text !== 'reviewed' && !target) { res.writeHead(409); return res.end(row.textNote); }
       const ac = new AbortController();
-      req.on('close', () => ac.abort());
-      const r = await fetch(`${YARN_BASE}/api/v1/streaming/conversation`, {
-        method: 'POST', signal: ac.signal,
-        headers: { authorization: `Bearer ${YARN_KEY}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ text, voice, output_format: 'mp3' }),
-      });
-      if (!r.ok) { res.writeHead(502); return res.end(`YarnGPT failed with HTTP ${r.status}`); }
-      const warn = r.headers.get('x-synthesis-warning');
-      res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', ...(warn ? { 'x-synthesis-warning': warn } : {}) });
-      let first = 0, bytes = 0;
-      for await (const chunk of r.body) { if (!first) first = Date.now() - t0; bytes += chunk.length; res.write(chunk); }
-      console.log(`[tts-yarn] ${voice} ${lang} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms${warn ? ' warn=' + warn : ''}`);
+      res.on('close', () => ac.abort());
+      const t0 = Date.now();
+      let first = 0, bytes = 0, started = false;
+      const warns = new Set();
+      // Sentence chunks are synthesised one at a time and their MP3 frames are concatenated. Playback starts after chunk 1.
+      for (const chunk of splitSentences(text)) {
+        if (ac.signal.aborted) break;
+        let r;
+        try { r = await yarnSerial(() => yarnFetch({ text: chunk, voice, output_format: 'mp3', ...(target ? { target_language: target } : {}) }, ac.signal)); }
+        catch (e) { if (ac.signal.aborted) break; throw e; }
+        if (!r.ok) {
+          console.log(`[tts-yarn] ${voice} ${lang} HTTP ${r.status} ${(await r.text().catch(() => '')).replace(/sk_[A-Za-z0-9._-]+/g, '[key]').slice(0, 300)}`);
+          if (!started) { res.writeHead(r.status === 429 ? 429 : 502); return res.end(`YarnGPT failed with HTTP ${r.status}`); }
+          break;
+        }
+        const w = r.headers.get('x-synthesis-warning'); if (w) warns.add(w);
+        if (!started) { res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-translation': target ? 'machine-unreviewed' : 'none' }); started = true; }
+        try { for await (const c of r.body) { if (!first) first = Date.now() - t0; bytes += c.length; res.write(c); } } catch { break; }
+      }
+      console.log(`[tts-yarn] ${voice} ${lang}${target ? ' (MT)' : ''} ${text.length} chars, first byte ${first} ms, ${bytes} bytes in ${Date.now() - t0} ms${ac.signal.aborted ? ' CANCELLED' : ''}${warns.size ? ' warn=' + [...warns] : ''}`);
       return res.end();
     }
     if (url.pathname === '/api/tts-eleven' && req.method === 'GET') {
