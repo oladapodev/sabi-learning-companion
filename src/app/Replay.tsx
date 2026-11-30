@@ -43,7 +43,7 @@ export function ReplayView({ id, onBack }: { id: string; onBack: () => void }) {
     for (const [rid, el] of sounds.current) if (!wanted.has(rid)) { el.pause(); el.removeAttribute('src'); el.load(); sounds.current.delete(rid); }
     if (playing) for (const clip of state.audio) {
       let el = sounds.current.get(clip.rid);
-      if (!el) { el = new Audio(`/api/audio/${encodeURIComponent(clip.rid)}`); sounds.current.set(clip.rid, el); el.currentTime = clip.offset / 1000; el.play().catch(() => setError('A saved voice clip could not play. Captions are still available.')); }
+      if (!el) { el = new Audio(`/api/audio/${encodeURIComponent(clip.rid)}`); sounds.current.set(clip.rid, el); el.currentTime = clip.offset / 1000; el.play().catch((e: Error) => { if (e.name !== 'AbortError' && sounds.current.get(clip.rid) === el) setError('A saved voice clip could not play. Captions are still available.'); }); }
       el.playbackRate = rate;
       if (Math.abs(el.currentTime - clip.offset / 1000) > 0.35) el.currentTime = clip.offset / 1000;
     }

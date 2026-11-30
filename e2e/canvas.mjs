@@ -56,6 +56,9 @@ try {
   await circle(40 + 135 * 1.25, 140 + 110 * 1.25, 40 * 1.25, 30 * 1.25); await page.waitForFunction(() => JSON.parse(localStorage.getItem('sabi.session.v3')).lesson.index === 3);
   await choose('Okay, I understand'); await answer('0-item', 'Yam'); await answer('0-quantity', '5'); await answer('0-unitCost', '1200'); await answer('0-unitPrice', '10000');
   await waitTurn(); assert.equal(await index(), 7, 'wrong price stays on same step'); assert.ok(await page.locator('[data-id] path').count() > 0); await shot('wrong-answer');
+  const beforeResume = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('sabi.session.v3')); return { id: s.sessionId, events: s.events.length }; });
+  await page.getByRole('button', { name: 'Lessons', exact: true }).click(); await page.locator('.continue-card').click(); await waitTurn();
+  const resumed = await page.evaluate(() => JSON.parse(localStorage.getItem('sabi.session.v3'))); assert.equal(resumed.sessionId, beforeResume.id); assert.ok(resumed.events.length >= beforeResume.events); assert.equal(resumed.lesson.index, 7); console.log('resume preserved lesson and replay history');
   await answer('0-unitPrice', '2000'); await choose('Let me try'); await waitTurn(); await shot('quiz');
   await page.getByRole('button', { name: 'Answer: 5 × ₦2,000', exact: true }).click();
   await answer('0-revenue', '10000'); await answer('0-totalCost', '6000'); await answer('0-profit', '4000'); await choose('Okay, I understand'); await choose("Yes, I'm ready");
@@ -72,7 +75,7 @@ try {
     const all = await new Promise(resolve => { const r = db.transaction('sessions').objectStore('sessions').getAll(); r.onsuccess = () => resolve(r.result); });
     const original = all[0], ratio = 3000 / Math.max(1, original.duration);
     if (!original.events.some(e => e.kind === 'obj.add' && e.payload.id === 'book')) throw new Error('Initial table was not recorded');
-    const fixture = { ...original, id: 'acceptance-replay', duration: 3000, events: original.events.map(e => ({ ...e, t: Math.round(e.t * ratio) })) };
+    const fixture = { ...original, id: 'acceptance-replay', duration: 3000, events: original.events.map(e => ({ ...e, t: Math.round(e.t * ratio), payload: e.kind === 'obj.add' ? { ...e.payload, drawMs: Math.round((e.payload.drawMs ?? 0) * ratio) } : e.payload })) };
     await new Promise((resolve, reject) => { const tx = db.transaction('sessions', 'readwrite'); tx.objectStore('sessions').put(fixture); tx.oncomplete = resolve; tx.onerror = reject; }); return fixture.id;
   });
   await page.goto(`http://127.0.0.1:${port}/#/replay/${fixtureId}`); await page.waitForFunction(() => document.querySelector('[data-testid="replay-time"]')?.textContent.includes('/ 0:03')); await page.getByRole('button', { name: 'Play replay', exact: true }).click(); await page.waitForTimeout(3400); await page.getByRole('button', { name: 'Play replay', exact: true }).waitFor(); assert.match(await page.getByTestId('replay-time').textContent(), /0:03 \/ 0:03/); console.log('replay reached end');
@@ -80,6 +83,9 @@ try {
   const video = await download; await video.saveAs('design/screens/acceptance-export.webm');
   // ffprobe validates the produced container and tracks outside the recording browser.
   const probe = spawn('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', 'design/screens/acceptance-export.webm']); let out = ''; for await (const c of probe.stdout) out += c; const code = await new Promise(resolve => probe.on('close', resolve)); assert.equal(code, 0); const info = JSON.parse(out); assert.ok(info.streams.some(s => s.codec_type === 'audio')); assert.ok(info.streams.some(s => s.codec_type === 'video')); assert.ok(Number(info.format.duration) > 0); console.log('WebM:', info.format.duration, 'seconds, audio + video tracks');
+  await page.getByRole('button', { name: 'Download video', exact: true }).click(); await page.getByRole('button', { name: 'Cancel export', exact: true }).click(); await page.getByRole('button', { name: 'Download video', exact: true }).waitFor(); assert.equal(await page.locator('.export-error').count(), 0); console.log('export cancellation recovered');
+  await page.route('**/api/audio/*', route => route.fulfill({ status: 404 })); await page.getByRole('button', { name: 'Download video', exact: true }).click(); await page.locator('.export-error', { hasText: 'saved voice clip is missing' }).waitFor(); console.log('missing clip produces actionable export error');
+  await page.getByRole('button', { name: 'Replays', exact: true }).last().click(); await page.getByRole('button', { name: 'Watch replay', exact: true }).first().waitFor(); assert.ok(await page.getByRole('button', { name: 'Download video', exact: true }).count() >= 2);
   assert.deepEqual(errors, []); console.log('CANVAS ACCEPTANCE PASSED');
 } catch (e) { await page.screenshot({ path: 'design/screens/failure.png' }); console.error(e); process.exitCode = 1; }
 finally { await browser.close(); srv.kill(); }

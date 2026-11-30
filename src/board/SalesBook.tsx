@@ -27,7 +27,7 @@ export function SalesBookLive({ o, rows, target, finished, onChange, onSubmit, o
     <>
       {outline.map((r, i) => <path key={i} d={r.d} stroke={r.stroke} strokeWidth={r.width} fill={r.fill ?? 'none'} className="book-outline" />)}
       <foreignObject x={o.x} y={o.y} width={o.w} height={o.h + 60}>
-        <div className="book" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="book" onPointerDown={(e) => { e.stopPropagation(); onTyping(); }}>
           <div className="book-title" style={{ height: BOOK.titleH }}>
             <span className="book-name">My sales book</span>
             <span className="book-actions">
@@ -49,7 +49,7 @@ export function SalesBookLive({ o, rows, target, finished, onChange, onSubmit, o
                         <input data-cell={`${ri}-${c.key}`} aria-label={`${SHORT[c.key]}, row ${ri + 1}`}
                           inputMode={c.kind === 'text' ? 'text' : 'decimal'} value={r[c.key]} autoComplete="off"
                           placeholder={isT ? 'Type here' : ''}
-                          onChange={(e) => onChange(ri, c.key, e.target.value)}
+                          onChange={(e) => { onTyping(); onChange(ri, c.key, e.target.value); }}
                           onKeyDown={(e) => { onTyping(); if (e.key === 'Enter') onSubmit(ri, c.key, (e.target as HTMLInputElement).value); }} />
                       </td>
                     );

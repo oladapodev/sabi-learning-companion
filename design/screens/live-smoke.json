@@ -1,0 +1,15 @@
+{
+  "date": "2026-11-30T20:12:00.813Z",
+  "ai": {
+    "http": 200,
+    "firstBeatMs": 11183,
+    "provider": "Groq",
+    "error": null
+  },
+  "voice": {
+    "firstAudioMs": 8461,
+    "provider": "azure",
+    "firstByteMs": 7641,
+    "fallbackReason": "ElevenLabs gave no audio within 2.5 s"
+  }
+}

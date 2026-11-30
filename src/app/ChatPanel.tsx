@@ -88,7 +88,7 @@ export function ChatPanel({ s, prefs, setPrefs, mic, heard, onClose, onSettings,
       <div className="composer">
         <div className="composer-input">
           <textarea rows={2} value={text} placeholder="Type or speak to interrupt…" aria-label="Message Sabi"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { if (speaking || s.aiBusy) s.bargeIn('typing'); setText(e.target.value); }}
             onKeyDown={(e) => { if (speaking) s.bargeIn('typing'); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
           <button className={`mic-btn ${mic.listening ? 'on' : ''}`} aria-label={mic.listening ? 'Stop dictation' : 'Dictate into the box'} data-tip={mic.available ? 'Dictate' : 'Needs Chrome or Edge'}
             onClick={() => mic.start('dictate', (t) => setText(t))}>

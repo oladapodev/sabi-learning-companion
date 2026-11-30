@@ -33,7 +33,7 @@ export function LessonView({ server, online, prefs, setPrefs, resume, onSettings
   const target = step.kind === 'input' && !lesson.finished ? { row: step.row, col: step.col } : null;
 
   // Start talking as soon as the lesson opens (the learner pressed Start or Continue to get here).
-  useEffect(() => { fetch('/api/warm?tts=1').catch(() => {}); s.start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { fetch('/api/warm').catch(() => {}); s.start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Practice row: Sabi fills in the given facts (never the answers).
   useEffect(() => {
@@ -113,7 +113,7 @@ export function LessonView({ server, online, prefs, setPrefs, resume, onSettings
 
   const renderTable = useCallback((o: BoardObject) => (
     <SalesBookLive o={o} rows={rows} target={target} finished={lesson.finished} marks={marks}
-      onChange={setCell} onSubmit={(r, c, v) => s.submitCell(r, c, v)} onTyping={() => { if (s.status === 'speaking') s.bargeIn('typing'); }}
+      onChange={setCell} onSubmit={(r, c, v) => s.submitCell(r, c, v)} onTyping={() => { if (s.status === 'speaking' || s.status === 'thinking') s.bargeIn('typing'); }}
       onExport={exportCSV} onAddRow={() => setRows((rs) => [...rs, emptyRow(`r${Date.now()}`)])} />
   ), [rows, target?.row, target?.col, lesson.finished, marks, s.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const renderStatic = useCallback((o: BoardObject) => <SalesBookStatic o={o} />, []);
@@ -137,7 +137,7 @@ export function LessonView({ server, online, prefs, setPrefs, resume, onSettings
           onLearnerUpdate={(id, patch) => s.patchObject(id, patch)}
           onStrokeProgress={s.onStrokeProgress} onQuizPick={s.pickQuiz}
           onAskAbout={(o) => { setSelected(null); setPanelOpen(true); s.ask('Can you explain this part of the board?', o); }}
-          onInteract={() => { if (s.status === 'speaking') s.bargeIn('board'); }}
+          onInteract={() => { if (s.status === 'speaking' || s.status === 'thinking') s.bargeIn('board'); }}
           onView={(v, cam) => s.setView(v, cam)} renderTable={renderTable} renderTableStatic={renderStatic}
           targetRect={s.status === 'yourTurn' && step.kind !== 'input' ? s.targetRect : null}>
           <div className="toasts no-board" role="status" aria-live="polite">

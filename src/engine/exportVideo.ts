@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { BoardScene } from '../board/BoardScene';
 import { SalesBookStatic } from '../board/SalesBook';
 import { stateAt, type Session } from './recorder';
+import { withWebmDuration } from './webm';
 import interFont from '@fontsource/inter/files/inter-latin-400-normal.woff2?url';
 import kalamFont from '@fontsource/kalam/files/kalam-latin-400-normal.woff2?url';
 
@@ -74,7 +75,9 @@ export async function exportVideo(session: Session, signal: AbortSignal, onProgr
       if (t >= duration) break;
       await new Promise(r => setTimeout(r, 50));
     } while (true);
-    recorder.stop(); const blob = await finished; stream.getTracks().forEach(t => t.stop()); return blob;
+    recorder.stop(); const blob = await finished;
+    const final = withWebmDuration(new Uint8Array(await blob.arrayBuffer()), performance.now() - start);
+    return new Blob([final as Uint8Array<ArrayBuffer>], { type: mimeType });
   } finally {
     if (recorder?.state === 'recording') recorder.stop();
     stream?.getTracks().forEach(track => track.stop());

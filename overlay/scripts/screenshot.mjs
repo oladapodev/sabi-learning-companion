@@ -46,6 +46,13 @@ try {
   await panel.screenshot({ path: out('desktop-panel.png'), omitBackground: true });
   const box = await panel.boundingBox();
   console.log('panel', box.width, 'x', box.height, 'events', await page.evaluate(() => window.__sabiEvents.length));
+  for (const [width, height] of [[1280, 720], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => { document.body.style.background = '#F5F3EE'; document.getElementById('panel').style.margin = '32px'; });
+    await page.screenshot({ path: out(`desktop-helper-${width}x${height}.png`), scale: 'css' });
+  }
+  await page.evaluate(() => { document.getElementById('panel').style.margin = ''; });
+  await page.setViewportSize({ width: 360, height: 900 });
 
   // Screen tools expanded: same overflow check, plus its own screenshot.
   await page.click('#toolsBox summary');

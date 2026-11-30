@@ -172,6 +172,7 @@ export function layoutOps(ops: Op[], ctx: LayoutCtx): LayoutResult {
         const qLines = wrapText(op.question, 300, 22);
         const w = 360, h = 28 + Math.ceil(qLines.length * 22 * LINE_H) + 16 + op.options.length * 52;
         const r = placeNear(w, h, resolveTarget(op.near, ctx), taken(), ctx);
+        focus = r;
         add.push(mk('quiz', r, { text: op.question, lines: qLines, options: op.options, correct: op.correct, tone: 'blue', locked: true, transient: false, id: op.id ? `quiz-${op.id}` : undefined } as Partial<BoardObject>));
         // keep the generated id when op.id is missing
         if (!op.id) { const last = add[add.length - 1]; last.id = `${ctx.idPrefix ?? 's'}-quiz-${SEQ}`; }

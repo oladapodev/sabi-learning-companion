@@ -63,7 +63,7 @@ export function useSession(opts: SessionOpts) {
   const rec = useRef<Recorder | null>(null);
   if (!rec.current) { rec.current = new Recorder(performance.now() - (saved?.events?.at(-1)?.t ?? 0)); rec.current.events = saved?.events ?? []; }
 
-  useEffect(() => () => { token.current++; queue.current = []; aiAbort.current?.abort(); voice.current.stop(); voice.current.flush(); }, []);
+  useEffect(() => () => { token.current++; running.current = false; queue.current = []; aiAbort.current?.abort(); voice.current.stop(); voice.current.flush(); }, []);
 
   useEffect(() => { setMetricsStore(metrics); }, [metrics]);
   const step: Step = LESSON[lesson.index];
@@ -135,6 +135,11 @@ export function useSession(opts: SessionOpts) {
 
   const runBeat = useCallback(async (b: Beat, my: number) => {
     const alive = () => token.current === my;
+    // Clear the previous explanation before new scenery starts, not after it has drawn underneath it.
+    for (const op of b.ops.filter(op => op.op === 'clear')) {
+      const res = layoutOps([op], { objects: objRef.current });
+      if (res.remove.length) removeObjects(res.remove);
+    }
     if (b.say) {
       setCaption(b.say);
       record.push('caption', { text: b.say });
@@ -144,7 +149,7 @@ export function useSession(opts: SessionOpts) {
     if (next?.say) voice.current.prefetch(next.say);
     const clip = b.say ? voice.current.speak(b.say, {
       onStart: (ms) => { if (clip?.rid) record.push('audio', { rid: clip.rid, text: b.say }); setMetrics((m) => ({ ...m, firstAudioMs: Math.round(ms) })); (window as any).__sabiFirstAudioMs = Math.round(ms); },
-      onInfo: (i) => { setMetrics((m) => ({ ...m, provider: i.provider, voice: i.voice, fallback: i.fallbackReason })); if (i.fallbackReason) toast(`${i.fallbackReason.replace(/\s*\(\d+\)$/, '')}. Using the backup Nigerian English voice.`); },
+      onInfo: (i) => { setMetrics((m) => ({ ...m, provider: i.provider, voice: i.voice, fallback: i.fallbackReason })); if (i.fallbackReason) toast(`${i.fallbackReason.replace(/ElevenLabs/g, 'The main voice').replace(/\s*\(\d+\)$/, '')}. Using the backup Nigerian English voice.`); },
       onError: (m) => toast(m, 'error'),
     }) : null;
     if (clip?.rid) clip.done.then(() => record.push('audio.end', { rid: clip.rid }));
@@ -170,6 +175,7 @@ export function useSession(opts: SessionOpts) {
       if (r) { setFocus({ rect: r, nonce: Date.now() }); record.push('focus', { rect: r }); }
     }
     for (const op of b.ops) {
+      if (op.op === 'clear') continue;
       if (!alive()) return;
       const res = layoutOps([op], { objects: objRef.current, current: targetRect(LESSON[lessonRef.current.index], objRef.current), view: viewRef.current, transient: b.transient && !['badge', 'quiz', 'check'].includes(op.op), now: now() });
       if (res.remove.length) removeObjects(res.remove);

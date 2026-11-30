@@ -361,11 +361,7 @@ const server = http.createServer(async (req, res) => {
       const hosts = [ELEVEN_KEY && `${ELEVEN_BASE}/`, YARN_KEY && `${YARN_BASE}/`, KEY && REGION && `https://${REGION}.tts.speech.microsoft.com/`].filter(Boolean);
       const t0 = Date.now();
       await Promise.allSettled(hosts.map((h) => fetch(h, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.arrayBuffer())));
-      // ?tts=1 (lesson start): one tiny real synthesis ("Okay.", ~5 characters) so the first lesson line is not a cold call.
-      if (url.searchParams.get('tts') === '1' && ELEVEN_KEY) {
-        const v = elVoice('female');
-        await fetch(`${ELEVEN_BASE}/v1/text-to-speech/${v.id}/stream?output_format=mp3_22050_32`, { method: 'POST', signal: AbortSignal.timeout(4000), headers: { 'xi-api-key': ELEVEN_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ text: 'Okay.', model_id: ELEVEN_PRIMARY_MODEL }) }).then((r) => r.arrayBuffer()).catch(() => {});
-      }
+      // Connection warm-up is deliberately synthesis-free. Opening a lesson must not make a hidden paid call.
       res.writeHead(200, { 'content-type': 'application/json' });
       return res.end(JSON.stringify({ warmed: hosts.length, ms: Date.now() - t0 }));
     }

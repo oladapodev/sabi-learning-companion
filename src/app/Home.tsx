@@ -93,7 +93,7 @@ export function Home({ server, prefs, setPrefs, onStart, onOpenReplay }: { serve
               ))}
             </div>
             <p className="voice-name">{v ? `${v.name} · ${v.accent}` : server?.azure ? 'Nigerian English voice' : 'Captions only (voice is off)'}</p>
-            <button className="btn wide" onClick={sample} disabled={!server}>{playing ? <><Square size={15} aria-hidden /> Stop sample</> : <><Play size={15} aria-hidden /> Play a sample</>}</button>
+            <button className="btn wide" onClick={sample} disabled={!server?.primary && !server?.azure}>{playing ? <><Square size={15} aria-hidden /> Stop sample</> : <><Play size={15} aria-hidden /> Play a sample</>}</button>
             <p className="fine">If the main voice is busy, Sabi switches to a Nigerian English voice by itself.</p>
           </section>
 
