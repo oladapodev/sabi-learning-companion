@@ -1,5 +1,26 @@
 # Verification log (2026-11-30)
 
+## Update 10: ElevenLabs English is the primary voice (user decision, 2026-11-30)
+
+**Real smoke test** (`node e2e/tts-smoke.mjs`: warm-up "Okay." + 2 lesson lines, 134 characters each, `eleven_flash_v2_5`):
+
+| Voice | First audio in the browser | Server first byte | Full line |
+|---|---|---|---|
+| Jessica (female, American English) | **727 ms** | 537 ms | 837 ms |
+| Liam (male, American English) | **415 ms** | 269 ms | 552 ms |
+
+For comparison: Azure en-NG first audio was about 1.26–1.7 s, and YarnGPT 4–17 s.
+
+**Offline mocks** (`e2e/tts-mock.mjs`, inside `npm run check`, 0 credits):
+- Female → Jessica `cgSgspJ2msm6clMCkdW9`, male → Liam `TX3LPaxmHKxFdv7VOQHJ`, model `eleven_flash_v2_5`. `GET` and `POST /api/tts` both stream.
+- 402 / 429 / no first byte within 2.5 s → **Azure en-NG in the same response**. The notice reads "ElevenLabs needs a paid plan or more credits (402). Using the Azure Nigerian English voice for this line." The pill shows "Azure … (fallback)".
+- Setting `ELEVENLABS_VOICE_FEMALE=yvZYgGQRqLg9Q8UIL7VX` / `ELEVENLABS_VOICE_MALE=FwuHn0Eo7p0DRprtUd4I` switches to Ifeoma and Chinedu (labelled "Nigerian English") with **no code change**. They are 402 on the free plan, so on that plan they will fall back to Azure.
+- `/api/status` never contains the key.
+- Gender toggle works. Other languages show "coming soon". YarnGPT stays off unless `SABI_YARNGPT=1`.
+- **Barge-in:** clicking a ledger input closes the upstream ElevenLabs stream. The mock test also uncovered and fixed two bugs: stopping did not drop the network stream (fixed with `audio.load()`), and a stale handle cleared the "preparing" state, which skipped barge-in.
+
+**Not verified:** audible quality on real speakers, behaviour on a slow Nigerian mobile network, and live AI replies through ElevenLabs (the pipeline is the same per-sentence queue).
+
 ## Update 9: realtime provider adapter, warm-up, barge-in
 
 Speaking order: **ElevenLabs Nigerian voice** (only if `ELEVENLABS_NG_*_VOICE_ID` is set, which needs a paid plan; `eleven_flash_v2_5` for English) → **YarnGPT** (cached lines and other languages) → **Azure en-NG** (English-only fallback). Live English AI replies go to ElevenLabs NG if configured, otherwise Azure. Groq text appears first and the voice starts at the first guarded sentence.

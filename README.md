@@ -33,7 +33,20 @@ npm run e2e          # real Chromium walkthrough of the whole lesson (needs Play
 npm run demo         # same walkthrough paced for viewing, records demo/sabi-walkthrough.webm
 ```
 
-## Voices and languages
+## Primary voice (current decision)
+
+ElevenLabs **English** (`eleven_flash_v2_5`) through the server proxy `GET|POST /api/tts`, streamed to the browser.
+
+| Env | Default | Notes |
+|---|---|---|
+| `ELEVENLABS_VOICE_FEMALE` | `cgSgspJ2msm6clMCkdW9` Jessica (American English) | swap-in: `yvZYgGQRqLg9Q8UIL7VX` Ifeoma (Nigerian, paid plan) |
+| `ELEVENLABS_VOICE_MALE` | `TX3LPaxmHKxFdv7VOQHJ` Liam (American English) | swap-in: `FwuHn0Eo7p0DRprtUd4I` Chinedu (Nigerian, paid plan) |
+| `ELEVENLABS_MODEL` | `eleven_flash_v2_5` | |
+| `SABI_TTS_FIRST_BYTE_MS` | 2500 | after this, the server switches to Azure en-NG |
+
+Fallback order: ElevenLabs, then Azure `en-NG-EzinneNeural` / `AbeoNeural` (same response), then captions. Measured first audio: Jessica 727 ms, Liam 415 ms.
+
+## Voices and languages (background)
 
 Under **Voice settings** you pick a **Language** and then a **Voice**. Language support comes from `shared/languages.mjs`, a capability matrix built from what each provider actually lists, and the server exposes it at `/api/languages`. A language or gender is only offered when a provider voice explicitly lists it **and** the lesson text exists in that language. Sabi never quietly swaps in English.
 
