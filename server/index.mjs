@@ -34,7 +34,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
   try {
     if (url.pathname === '/api/status') {
-      res.writeHead(200, { 'content-type': 'application/json' });
+      res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
       return res.end(JSON.stringify({ azure: Boolean(KEY && REGION), voice: VOICE }));
     }
     // Streaming variant: the browser starts playing MP3 while Azure is still synthesising.
