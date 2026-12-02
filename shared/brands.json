@@ -1,0 +1,434 @@
+[
+  {
+    "id": "github",
+    "title": "GitHub",
+    "src": "/assets/brands/github.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "git",
+    "title": "Git",
+    "src": "/assets/brands/git.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "python",
+    "title": "Python",
+    "src": "/assets/brands/python.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "react",
+    "title": "React",
+    "src": "/assets/brands/react.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "javascript",
+    "title": "JavaScript",
+    "src": "/assets/brands/javascript.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "typescript",
+    "title": "TypeScript",
+    "src": "/assets/brands/typescript.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "huggingface",
+    "title": "Hugging Face",
+    "src": "/assets/brands/huggingface.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "docker",
+    "title": "Docker",
+    "src": "/assets/brands/docker.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "vercel",
+    "title": "Vercel",
+    "src": "/assets/brands/vercel.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "google",
+    "title": "Google",
+    "src": "/assets/brands/google.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "apple",
+    "title": "Apple",
+    "src": "/assets/brands/apple.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "anthropic",
+    "title": "Anthropic",
+    "src": "/assets/brands/anthropic.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "claude",
+    "title": "Claude",
+    "src": "/assets/brands/claude.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "deepseek",
+    "title": "DeepSeek",
+    "src": "/assets/brands/deepseek.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "nvidia",
+    "title": "NVIDIA",
+    "src": "/assets/brands/nvidia.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "cloudflare",
+    "title": "Cloudflare",
+    "src": "/assets/brands/cloudflare.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "postgresql",
+    "title": "PostgreSQL",
+    "src": "/assets/brands/postgresql.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "mysql",
+    "title": "MySQL",
+    "src": "/assets/brands/mysql.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "mongodb",
+    "title": "MongoDB",
+    "src": "/assets/brands/mongodb.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "redis",
+    "title": "Redis",
+    "src": "/assets/brands/redis.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "supabase",
+    "title": "Supabase",
+    "src": "/assets/brands/supabase.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "firebase",
+    "title": "Firebase",
+    "src": "/assets/brands/firebase.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "kubernetes",
+    "title": "Kubernetes",
+    "src": "/assets/brands/kubernetes.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "nginx",
+    "title": "NGINX",
+    "src": "/assets/brands/nginx.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "linux",
+    "title": "Linux",
+    "src": "/assets/brands/linux.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "ubuntu",
+    "title": "Ubuntu",
+    "src": "/assets/brands/ubuntu.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "html5",
+    "title": "HTML5",
+    "src": "/assets/brands/html5.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "css",
+    "title": "CSS",
+    "src": "/assets/brands/css.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "go",
+    "title": "Go",
+    "src": "/assets/brands/go.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "rust",
+    "title": "Rust",
+    "src": "/assets/brands/rust.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "cplusplus",
+    "title": "C++",
+    "src": "/assets/brands/cplusplus.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "tailwindcss",
+    "title": "Tailwind CSS",
+    "src": "/assets/brands/tailwindcss.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "vite",
+    "title": "Vite",
+    "src": "/assets/brands/vite.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "npm",
+    "title": "npm",
+    "src": "/assets/brands/npm.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "bun",
+    "title": "Bun",
+    "src": "/assets/brands/bun.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "deno",
+    "title": "Deno",
+    "src": "/assets/brands/deno.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "figma",
+    "title": "Figma",
+    "src": "/assets/brands/figma.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "stripe",
+    "title": "Stripe",
+    "src": "/assets/brands/stripe.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "discord",
+    "title": "Discord",
+    "src": "/assets/brands/discord.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "netlify",
+    "title": "Netlify",
+    "src": "/assets/brands/netlify.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "digitalocean",
+    "title": "DigitalOcean",
+    "src": "/assets/brands/digitalocean.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "railway",
+    "title": "Railway",
+    "src": "/assets/brands/railway.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "render",
+    "title": "Render",
+    "src": "/assets/brands/render.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "prisma",
+    "title": "Prisma",
+    "src": "/assets/brands/prisma.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "graphql",
+    "title": "GraphQL",
+    "src": "/assets/brands/graphql.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "fastapi",
+    "title": "FastAPI",
+    "src": "/assets/brands/fastapi.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "django",
+    "title": "Django",
+    "src": "/assets/brands/django.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "flask",
+    "title": "Flask",
+    "src": "/assets/brands/flask.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "express",
+    "title": "Express",
+    "src": "/assets/brands/express.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "svelte",
+    "title": "Svelte",
+    "src": "/assets/brands/svelte.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "angular",
+    "title": "Angular",
+    "src": "/assets/brands/angular.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "tensorflow",
+    "title": "TensorFlow",
+    "src": "/assets/brands/tensorflow.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "pytorch",
+    "title": "PyTorch",
+    "src": "/assets/brands/pytorch.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "amazonwebservices",
+    "title": "Amazon Web Services",
+    "src": "/assets/brands/amazonwebservices.svg",
+    "source": "https://svgl.app/library/aws_light.svg",
+    "license": "See brand guidelines",
+    "brandUrl": "https://aws.amazon.com/"
+  },
+  {
+    "id": "microsoft",
+    "title": "Microsoft",
+    "src": "/assets/brands/microsoft.svg",
+    "source": "https://svgl.app/library/microsoft.svg",
+    "license": "See brand guidelines",
+    "brandUrl": "https://www.microsoft.com/"
+  },
+  {
+    "id": "openai",
+    "title": "OpenAI",
+    "src": "/assets/brands/openai.svg",
+    "source": "https://svgl.app/library/openai.svg",
+    "license": "See brand guidelines",
+    "brandUrl": "https://openai.com/brand/"
+  },
+  {
+    "id": "java",
+    "title": "Java",
+    "src": "/assets/brands/java.svg",
+    "source": "https://svgl.app/library/java.svg",
+    "license": "See brand guidelines",
+    "brandUrl": "https://www.java.com/"
+  },
+  {
+    "id": "slack",
+    "title": "Slack",
+    "src": "/assets/brands/slack.svg",
+    "source": "https://svgl.app/library/slack.svg",
+    "license": "See brand guidelines",
+    "brandUrl": "https://www.slack.com"
+  },
+  {
+    "id": "nodejs",
+    "title": "Node.js",
+    "src": "/assets/brands/nodejs.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "nextjs",
+    "title": "Next.js",
+    "src": "/assets/brands/nextjs.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  },
+  {
+    "id": "vuejs",
+    "title": "Vue.js",
+    "src": "/assets/brands/vuejs.svg",
+    "source": "https://simpleicons.org",
+    "license": "CC0-1.0 (collection), brand rights remain"
+  }
+]

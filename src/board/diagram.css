@@ -10,6 +10,10 @@
 .diagram-detail { font-family: 'Inter', sans-serif; font-weight: 400; }
 .diagram-link-label { paint-order: stroke fill; stroke: var(--paper, #faf9f6); stroke-width: 7px; stroke-linejoin: round; }
 .lesson-paused .board-wrap svg * { animation-play-state: paused !important; }
+.visual-draw { animation: diagram-writing 1200ms ease-out both; }
+.lesson-motion-poster { display: none; }
+.lesson-paused .lesson-motion { visibility: hidden; }
+.lesson-paused .lesson-motion-poster { display: block; }
 @media (prefers-reduced-motion: reduce) {
-  .diagram-ink { animation: none; clip-path: none; }
+  .diagram-ink, .visual-draw { animation: none; clip-path: none; }
 }

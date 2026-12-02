@@ -20,7 +20,7 @@ try {
     calls++;
     if(fail)return r.fulfill({status:503,body:'Unavailable'});
     const req=r.request().postDataJSON();assert.ok(req.topic);
-    const lines=[{type:'provider',name:'Mock',model:'test'},...['Edit title.txt from Hello to Hello Sabi in your working folder.','git add selects the current file content for your next snapshot.','git commit records that staged snapshot in local history.'].map((say,i)=>({type:'beat',say,ops:[],chapter:'A file becomes a saved snapshot',diagram:{title:'Git: select, then save',subtitle:'A real file change, not a list of commands',nodes:[{id:'working',label:'Working folder',detail:i?'title.txt: Hello Sabi':'title.txt: Hello',column:0,row:0,shape:'file',tone:'blue'},...(i>=1?[{id:'staged',label:'Staging area',detail:'Selected: Hello Sabi',column:1,row:0,shape:'card',tone:'amber'}]:[]),...(i>=2?[{id:'saved',label:'Commit C1',detail:'Saved locally',column:2,row:0,shape:'commit',tone:'primary'}]:[])],edges:[...(i>=1?[{from:'working',to:'staged',label:'git add title.txt'}]:[]),...(i>=2?[{from:'staged',to:'saved',label:'git commit'}]:[])],focus:i>=2?'saved':i>=1?'staged':'working',takeaway:'Edit your file. Select what to save. Record a snapshot.'}})),{type:'done',provider:'Mock',model:'test',ms:1,blocked:0}];
+    const lines=[{type:'provider',name:'Mock',model:'test'},...['Edit title.txt from Hello to Hello Sabi in your working folder.','git add selects the current file content for your next snapshot.','git commit records that staged snapshot in local history.'].map((say,i)=>({type:'beat',say,ops:[],chapter:'A file becomes a saved snapshot',diagram:{title:'Git: select, then save',subtitle:'A real file change, not a list of commands',nodes:[{id:'working',label:'Working folder',detail:i?'title.txt: Hello Sabi':'title.txt: Hello',column:0,row:0,shape:'file',visual:'file',brand:'git',tone:'blue'},...(i>=1?[{id:'staged',label:'Staging area',detail:'Selected: Hello Sabi',column:1,row:0,shape:'card',code:'$ git add title.txt\n$ git diff --staged\n+ Hello Sabi',tone:'amber'}]:[]),...(i>=2?[{id:'saved',label:'Commit C1',detail:'Saved locally',column:2,row:0,shape:'commit',brand:'git',tone:'primary'}]:[])],edges:[...(i>=1?[{from:'working',to:'staged',label:'git add title.txt'}]:[]),...(i>=2?[{from:'staged',to:'saved',label:'git commit'}]:[])],focus:i>=2?'saved':i>=1?'staged':'working',takeaway:'Edit your file. Select what to save. Record a snapshot.'}})),{type:'done',provider:'Mock',model:'test',ms:1,blocked:0}];
     return r.fulfill({contentType:'application/x-ndjson',body:lines.map(JSON.stringify).join('\n')+'\n'});
   });
   await page.goto('http://127.0.0.1:8819/');
@@ -73,6 +73,19 @@ try {
   const stoppedInk = await page.locator('[data-id]').count();
   await page.waitForTimeout(2200);
   assert.equal(await page.locator('[data-id]').count(),stoppedInk,'stop cancels pending pen strokes');
+  await page.route('**/api/explore',r=>r.fulfill({contentType:'application/x-ndjson',body:[{type:'beat',say:'The sun provides light energy. The leaf absorbs some of this energy to help make sugar from water and carbon dioxide.',diagram:{title:'Light powers the leaf',nodes:[{id:'sun',label:'Sunlight',visual:'sun',column:0,row:0},{id:'leaf',label:'Leaf',visual:'plant',column:1,row:0},{id:'energy',label:'Watch the energy',motion:'sunlight-energy',column:2,row:0}],edges:[{from:'sun',to:'leaf',label:'light energy'}]}},{type:'done'}].map(JSON.stringify).join('\n')+'\n'}));
+  await page.getByRole('button',{name:'New topic',exact:true}).click();
+  await page.getByRole('textbox',{name:'What would you like to learn?'}).fill('How does sunlight help a leaf?');
+  await page.getByRole('button',{name:'Teach me',exact:true}).click();
+  await page.locator('.lesson-motion').waitFor({timeout:20000});
+  assert.equal(await page.locator('.lesson-motion').getAttribute('href'),'/assets/motion/sunlight-energy.gif');
+  await page.getByRole('button',{name:'Pause',exact:true}).click();
+  assert.equal(await page.locator('.lesson-motion').isVisible(),false,'pause replaces looping GIF with a still');
+  await page.screenshot({path:'design/screens/illustrated-nature.png'});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('button',{name:'Resume',exact:true}).click();
+  await page.locator('.explore-status').filter({hasText:'Explanation complete'}).waitFor({timeout:20000});
+  assert.equal(await page.locator('.lesson-motion').getAttribute('href'),'/assets/motion/sunlight-energy.png');
   assert.deepEqual(errors,[]);
   console.log('EXPLORE UI PASSED: custom topic, continuous 3-beat explanation, pause/resume, follow-up, retry, responsive screenshots');
 } finally {await browser?.close();srv.kill();}

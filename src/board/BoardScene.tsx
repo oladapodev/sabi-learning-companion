@@ -1,9 +1,11 @@
 /** Pure SVG rendering of board objects. Used live (CSS draw-in animation) and for replay/export
  *  (static mode: progress computed from the replay clock, no CSS animation, no foreignObject). */
-import { memo, type ReactNode } from 'react';
+import { memo, useSyncExternalStore, type ReactNode } from 'react';
 import { getStroke } from 'perfect-freehand';
 import type { BoardObject } from './types';
 import { DiagramIcon } from './DiagramIcon';
+import { TeachingVisual } from './TeachingVisual';
+import { MOTION_ASSETS } from '../../shared/assets.mjs';
 import { roughPaths, TONE } from './rough';
 import './diagram.css';
 
@@ -34,6 +36,9 @@ export interface SceneProps {
 }
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const reducedMotion = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
+const subscribeMotion = (notify: () => void) => { reducedMotion?.addEventListener('change',notify); return () => reducedMotion?.removeEventListener('change',notify); };
+const motionSnapshot = () => reducedMotion?.matches ?? false;
 
 function progressOf(o: BoardObject, mode: 'live' | 'static', t?: number): number {
   if (!o.drawMs) return 1;
@@ -48,6 +53,7 @@ const TextLines = ({ o, x, y, size, color, anchor = 'start', weight = 400 }: { o
 );
 
 function ObjectView({ o, mode, t, selected, onQuizPick, renderTable, renderTableStatic }: { o: BoardObject } & Omit<SceneProps, 'objects'>) {
+  const reduced = useSyncExternalStore(subscribeMotion,motionSnapshot,() => true);
   const p = progressOf(o, mode, t);
   if (p <= 0) return null;
   const animating = mode === 'live' && !!o.drawMs;
@@ -68,6 +74,34 @@ function ObjectView({ o, mode, t, selected, onQuizPick, renderTable, renderTable
   const sel = selected === o.id ? <rect className="sel-ring" x={o.x - 6} y={o.y - 6} width={o.w + 12} height={o.h + 12} rx={8} /> : null;
 
   if(o.boundary)return <g data-id={o.id}><rect x={o.x} y={o.y} width={o.w} height={o.h} rx={18} fill="none" stroke="var(--muted)" strokeDasharray="7 6" strokeWidth={1.5}/><text className="hand" x={o.x+16} y={o.y+28} fontSize={20} fill="var(--muted)">{o.text}</text></g>;
+  if (o.detailLines && (o.visual || o.brand || o.code || o.motion)) {
+    const motion = o.motion ? MOTION_ASSETS[o.motion] : null;
+    const headingY = o.code ? o.y + 30 : o.y + 175;
+    return <g data-id={o.id} data-author={o.author} className="diagram-entity illustrated-entity" color={color}>
+      {sel}
+      {o.code ? <>
+        <rect x={o.x} y={o.y} width={o.w} height={o.h} rx={10} fill="var(--surface)" stroke="var(--line)"/>
+        <path d={`M${o.x} ${o.y+46}h${o.w}`} stroke="var(--line)"/>
+        <text className="hand" x={o.x+18} y={headingY} fontSize={22} fill="var(--ink)">{o.text}</text>
+        <g className={animating?'diagram-ink':''} style={{...textAnim,...reveal}}>
+          {o.code.split('\n').map((line,i)=><text key={i} x={o.x+16} y={o.y+74+i*23} fontSize={Math.min(16,(o.w-32)/Math.max(1,line.length)/0.61)} fontFamily="ui-monospace, monospace" fill={line.startsWith('+')?'var(--primary)':line.startsWith('-')?'var(--red)':'var(--ink)'} xmlSpace="preserve">{line}</text>)}
+        </g>
+        <text x={o.x+16} y={o.y+o.h-14} fontSize={13} fill="var(--muted)">Example only · not executed</text>
+      </> : motion ? <>
+        <image className="lesson-motion" href={mode==='static'||reduced?motion.poster:motion.src} x={o.x} y={o.y} width={o.w} height={163} role="img" aria-label={motion.label}/>
+        {mode==='live'&&<image className="lesson-motion-poster" href={motion.poster} x={o.x} y={o.y} width={o.w} height={163}/>}
+        <text className="hand" x={o.x+o.w/2} y={o.y+192} fontSize={23} textAnchor="middle" fill="var(--ink)">{o.text}</text>
+        <text x={o.x+o.w/2} y={o.y+219} fontSize={16} textAnchor="middle" fill="var(--muted)">{o.detailLines[0]}</text>
+        <text x={o.x+o.w/2} y={o.y+247} fontSize={10} textAnchor="middle" fill="var(--muted)">{motion.credit}</text>
+      </> : <>
+        {o.visual ? <TeachingVisual name={o.visual} x={o.x+45} y={o.y} w={o.w-90} h={142} brand={o.brand} animate={animating} duration={o.drawMs}/>:<DiagramIcon brand={o.brand} x={o.x+o.w/2-43} y={o.y+25} size={86}/>}
+        <g className={animating?'diagram-ink':''} style={{...textAnim,...reveal}}>
+          <TextLines o={o} x={o.x+o.w/2} y={headingY} size={25} color="var(--ink)" weight={700} anchor="middle"/>
+          <text className="diagram-detail" x={o.x+o.w/2} y={headingY+(o.lines?.length??1)*32} fontSize={17} textAnchor="middle" fill="var(--muted)">{o.detailLines.map((line,i)=><tspan key={i} x={o.x+o.w/2} dy={i?23:0}>{line}</tspan>)}</text>
+        </g>
+      </>}
+    </g>;
+  }
   if (o.detailLines) {
     const headingSize = 23;
     const headingLines = o.lines?.length ?? 1;

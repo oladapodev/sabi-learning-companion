@@ -75,8 +75,10 @@ export function Board(p: Props) {
 
   const fit = useCallback((r: Rect, maxZoom = 1.15) => {
     const pad = 72;
-    const z = Math.max(MINZ, Math.min(maxZoom, Math.min((size.w - pad * 2) / r.w, (size.h - pad * 2 - 90) / r.h)));
-    return { zoom: z, x: r.x + r.w / 2 - size.w / z / 2, y: r.y + r.h / 2 - (size.h - 90) / z / 2 };
+    // Reserve lower canvas chrome for captions/tools, not explanatory ink.
+    const footer = 150;
+    const z = Math.max(MINZ, Math.min(maxZoom, Math.min((size.w - pad * 2) / r.w, (size.h - pad * 2 - footer) / r.h)));
+    return { zoom: z, x: r.x + r.w / 2 - size.w / z / 2, y: r.y + r.h / 2 - (size.h - footer) / z / 2 };
   }, [size]);
 
   // Camera follows focus requests (only if the target is not already comfortably in view).

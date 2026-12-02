@@ -16,11 +16,14 @@ export function diagramObjects(scene: Diagram, previous: BoardObject[], now: num
     return value;
   };
   const maxColumn=Math.max(...scene.nodes.map(n=>n.column));
-  const objects:BoardObject[]=[make('diagram-title',{kind:'title',x:60,y:28,w:Math.max(600,maxColumn*390+250),h:100,text:scene.title,lines:[scene.subtitle],drawMs:800})];
+  const width = 300, stride = 440, rowStride = 390;
+  const sceneWidth = Math.max(600,maxColumn*stride+width);
+  const objects:BoardObject[]=[make('diagram-title',{kind:'title',x:60,y:28,w:sceneWidth,h:100,text:scene.title,lines:[scene.subtitle],drawMs:800})];
   for(const n of scene.nodes){
-    const label=wrapText(n.label,210,25),detail=wrapText(n.detail,210,19);
-    const height = Math.max(150, 92 + label.length * 29 + Math.max(0, detail.length - 1) * 23);
-    objects.push(make(`diagram-${n.id}`,{kind:n.shape==='circle'||n.shape==='commit'?'ellipse':'note',x:60+n.column*390,y:185+n.row*270,w:250,h:height,tone:n.tone,text:n.label,lines:label,fontSize:25,detailLines:detail,shape:n.shape,icon:n.icon??undefined,brand:n.brand??undefined,stepNumber:n.step??undefined}));
+    const visual = n.visual || ({server:'server',database:'database',browser:'browser',cloud:'cloud',sun:'sun',leaf:'plant',user:'person',folder:'folder',file:'file'} as Record<string,string>)[n.icon ?? ''];
+    const label=wrapText(n.label,width-40,25),detail=wrapText(n.detail,width-40,19);
+    const height = n.code ? 110 + n.code.split('\n').length * 23 : n.motion ? 265 : visual || n.brand ? 195 + label.length*29 + Math.max(0,detail.length-1)*23 : Math.max(150, 92 + label.length * 29 + Math.max(0, detail.length - 1) * 23);
+    objects.push(make(`diagram-${n.id}`,{kind:n.shape==='circle'||n.shape==='commit'?'ellipse':'note',x:60+n.column*stride,y:185+n.row*rowStride,w:width,h:height,tone:n.tone,text:n.label,lines:label,fontSize:25,detailLines:detail,shape:n.shape,icon:n.icon??undefined,brand:n.brand??undefined,visual,code:n.code||undefined,motion:n.motion||undefined,stepNumber:n.step??undefined}));
   }
   for(const g of scene.groups??[]){
     const members=objects.filter(o=>g.members.some(id=>o.id===`diagram-${id}`));
@@ -31,8 +34,8 @@ export function diagramObjects(scene: Diagram, previous: BoardObject[], now: num
     const points=edgePoints(a,b);const r=union(points.map(([x,y])=>({x,y,w:1,h:1})));
     objects.push(make(`diagram-edge-${e.from}-${e.to}-${i}`,{kind:'arrow',...r,points,from:a.id,to:b.id,text:e.label,tone:e.tone,drawMs:900}));
   }
-  if(scene.focus){const target=objects.find(o=>o.id===`diagram-${scene.focus}`);if(target)objects.push(make('diagram-focus',{kind:'box',x:target.x-8,y:target.y-8,w:target.w+16,h:target.h+16,tone:'primary',drawMs:800}));}
+  if(scene.focus){const target=objects.find(o=>o.id===`diagram-${scene.focus}`);if(target)objects.push(make('diagram-focus',target.visual||target.brand?{kind:'underline',x:target.x+45,y:target.y+target.h-3,w:target.w-90,h:8,tone:'primary',drawMs:800}:{kind:'box',x:target.x-8,y:target.y-8,w:target.w+16,h:target.h+16,tone:'primary',drawMs:800}));}
   const rows=Math.max(...scene.nodes.map(n=>n.row));
-  if(scene.takeaway)objects.push(make('diagram-takeaway',{kind:'text',x:60,y:440+rows*270,w:Math.max(600,maxColumn*390+250),h:90,text:scene.takeaway,lines:wrapText(scene.takeaway,Math.max(600,maxColumn*390+250)-20,26),fontSize:26,tone:'primary',drawMs:1100}));
+  if(scene.takeaway)objects.push(make('diagram-takeaway',{kind:'text',x:60,y:220+rows*rowStride+Math.max(...objects.filter(o=>o.detailLines).map(o=>o.h)),w:sceneWidth,h:90,text:scene.takeaway,lines:wrapText(scene.takeaway,sceneWidth-20,26),fontSize:26,tone:'primary',drawMs:1100}));
   return objects;
 }

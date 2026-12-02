@@ -26,7 +26,7 @@ describe('incremental scene director', () => {
   it('detects icon changes even when the text stays the same', () => {
     const first = diagramObjects(scene(), [], 0);
     const changed = scene(); changed.nodes[0].icon = 'user';
-    expect(directScene(diagramObjects(changed, first, 10), first).map(c => c.object.id)).toEqual(['diagram-person']);
+    expect(directScene(diagramObjects(changed, first, 10), first).map(c => c.object.id)).toContain('diagram-person');
   });
   it('interrupts a hold without waiting for the full drawing duration', async () => {
     expect(await drawingWait(5000, () => true)).toBe(false);

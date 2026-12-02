@@ -21,6 +21,9 @@ export interface BoardObject {
   detailLines?: string[];
   icon?: string;
   brand?: string;
+  visual?: string;
+  motion?: string;
+  code?: string;
   stepNumber?: number;
   boundary?: boolean;
   shape?: 'card' | 'circle' | 'file' | 'commit';

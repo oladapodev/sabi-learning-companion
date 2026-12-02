@@ -30,6 +30,12 @@ const PROVIDERS = [
   process.env.GROQ_API_KEY && { name: 'Groq', model: 'openai/gpt-oss-120b', url: /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.GROQ_BASE_URL || '') ? `${process.env.GROQ_BASE_URL}/openai/v1/chat/completions` : 'https://api.groq.com/openai/v1/chat/completions', key: process.env.GROQ_API_KEY, extra: { reasoning_effort: 'low', max_tokens: 600 } },
   process.env.DEEPSEEK_API_KEY && { name: 'DeepSeek', model: 'deepseek-flash', url: 'https://api.deepseek.com/chat/completions', key: process.env.DEEPSEEK_API_KEY, extra: { thinking: { type: 'disabled' }, max_tokens: 400 } },
 ].filter(Boolean);
+// Teaching quality comparison: Flash preserved the worked example and material inputs
+// better than the faster Groq output. Keep fast chat routing unchanged.
+const EXPLORE_PROVIDERS = [...PROVIDERS].sort((a,b) =>
+  Number(b.name === (process.env.SABI_TEACHER_PROVIDER || 'DeepSeek')) - Number(a.name === (process.env.SABI_TEACHER_PROVIDER || 'DeepSeek'))
+).map(p => p.name === 'DeepSeek' && ['deepseek-flash','deepseek-v4-pro'].includes(process.env.SABI_TEACHER_MODEL)
+  ? { ...p, model: process.env.SABI_TEACHER_MODEL } : p);
 
 /** Stream one provider; calls onText for each content delta. Throws on HTTP/network failure. */
 async function streamProvider(p, messages, signal, onText) {
@@ -245,12 +251,12 @@ export async function requestHandler(req, res) {
       const ac = new AbortController();
       res.on('close', () => ac.abort());
       const started = Date.now(); let emitted = 0;
-      for (const provider of PROVIDERS) {
+      for (const provider of EXPLORE_PROVIDERS) {
         if (ac.signal.aborted) break;
         let buffer = '';
         const pc = new AbortController();
         const abort = () => pc.abort(); ac.signal.addEventListener('abort', abort, { once: true });
-        const timer = setTimeout(() => pc.abort(), 22000);
+        const timer = setTimeout(() => pc.abort(), 40000);
         const emit = (line) => {
           if (emitted >= 8) return;
           const beat = beatLine(line);

@@ -4,6 +4,8 @@ import { BoardScene } from '../board/BoardScene';
 import { SalesBookStatic } from '../board/SalesBook';
 import { stateAt, type Session } from './recorder';
 import { withWebmDuration } from './webm';
+import brands from '../../shared/brands.json';
+import { MOTION_ASSETS } from '../../shared/assets.mjs';
 import interFont from '@fontsource/inter/files/inter-latin-400-normal.woff2?url';
 import kalamFont from '@fontsource/kalam/files/kalam-latin-400-normal.woff2?url';
 
@@ -37,6 +39,20 @@ export async function exportVideo(session: Session, signal: AbortSignal, onProgr
       clips.set(e.payload.rid, await audio.decodeAudioData(await r.arrayBuffer()));
     }
     const fonts = await embeddedFonts();
+    const imageUrls = new Set<string>();
+    for (const e of session.events) {
+      const object = e.kind === 'obj.add' ? e.payload : e.kind === 'obj.patch' ? e.payload.patch : null;
+      if (object?.brand) { const brand = brands.find(b => b.id === object.brand); if (brand) imageUrls.add(brand.src); }
+      if (object?.motion && MOTION_ASSETS[object.motion]) imageUrls.add(MOTION_ASSETS[object.motion].poster);
+    }
+    const embeddedImages = new Map<string,string>();
+    await Promise.all([...imageUrls].map(async url => {
+      const response = await fetch(url, {signal});
+      if (!response.ok) throw new Error('A lesson illustration is missing. Reload Sabi and retry the export.');
+      const blob = await response.blob();
+      const data = await new Promise<string>((resolve,reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(blob); });
+      embeddedImages.set(url,data);
+    }));
     stream = canvas.captureStream(20);
     destination.stream.getAudioTracks().forEach(track => stream!.addTrack(track));
     const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
@@ -61,7 +77,8 @@ export async function exportVideo(session: Session, signal: AbortSignal, onProgr
       if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
       const t = Math.min(duration, performance.now() - start), st = stateAt(session.events, t);
       const cam = st.camera ?? { x: 0, y: 0, zoom: 0.75 };
-      const scene = renderToStaticMarkup(createElement(BoardScene, { objects: st.objects, mode: 'static', t, renderTableStatic: o => createElement(SalesBookStatic, { o }) }));
+      let scene = renderToStaticMarkup(createElement(BoardScene, { objects: st.objects, mode: 'static', t, renderTableStatic: o => createElement(SalesBookStatic, { o }) }));
+      for (const [url,data] of embeddedImages) scene = scene.replaceAll(`href="${url}"`, `href="${data}"`);
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><style>${fonts}:root{--ink:#1E2125;--muted:#6B6F76;--line:#E8E4DC;--primary:#0F7B4F;--on-primary:white;--paper:#FBFAF7}.hand{font-family:Kalam,cursive}.quiz-opt rect{fill:#fff;stroke:#E8E4DC}.quiz-dot{fill:#E3F2EA}</style><defs><pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#E4DFD5"/></pattern></defs><rect width="1280" height="720" fill="#FBFAF7"/><rect width="1280" height="720" fill="url(#dots)"/><g transform="scale(${cam.zoom}) translate(${-cam.x} ${-cam.y})">${scene}${st.cursor?.visible ? `<path transform="translate(${st.cursor.x} ${st.cursor.y})" d="M0 0v24l7-7 6 10 4-2-6-10h10z" fill="#0F7B4F"/>` : ''}</g></svg>`;
       const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
       try { const img = new Image(); img.src = url; await img.decode(); ctx.drawImage(img, 0, 0); } finally { URL.revokeObjectURL(url); }

@@ -20,7 +20,7 @@ export function directScene(next: BoardObject[], previous: BoardObject[]): Drawi
   links.forEach(append);
   next.filter(o => o.id === 'diagram-focus').forEach(append);
   next.forEach(append);
-  return result.map(object => ({ object, holdMs: object.kind === 'title' ? 1100 : object.detailLines ? 1900 : object.kind === 'arrow' ? 1200 : object.id === 'diagram-takeaway' ? 1800 : 700 }));
+  return result.map(object => ({ object, holdMs: object.kind === 'title' ? 1100 : object.code ? Math.max(2200, object.code.split('\n').length*650) : object.motion ? 2800 : object.detailLines ? 1900 : object.kind === 'arrow' ? 1200 : object.id === 'diagram-takeaway' ? 1800 : 700 }));
 }
 
 /** An interruptible wait, so pause, follow-ups and unmount never leak future ink. */
