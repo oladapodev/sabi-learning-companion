@@ -2,7 +2,7 @@
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
-const expected = Array.from({ length: 10 }, (_, i) => ({ say: `A spreadsheet organises information in rows and columns. Idea ${i + 1}.`, ops: [{ op: 'note', text: `Cell ${i + 1}`, tone: 'blue' }] }));
+const expected = Array.from({ length: 10 }, (_, i) => ({ say: `A spreadsheet organises information in rows and columns. Idea ${i + 1}.`, diagram: { title:'Cells', nodes:[{id:'cell',label:`Cell ${i + 1}`,column:0,row:0}], edges:[] } }));
 const mock = http.createServer(async (req, res) => {
   let raw = ''; for await (const c of req) raw += c;
   const body = JSON.parse(raw);
@@ -26,7 +26,7 @@ try {
   assert.equal(events.filter(e => e.type === 'beat').length, 8, 'beat budget enforced');
   assert.equal(events.filter(e => e.type === 'wait').length, 0, 'canvas explanation never gates on learner action');
   assert.equal(events.at(-1).type, 'done');
-  assert.equal(events.find(e => e.type === 'beat').ops[0].text, 'Cell 1');
+  assert.equal(events.find(e => e.type === 'beat').diagram.nodes[0].label, 'Cell 1');
   const empty = await fetch('http://127.0.0.1:8817/api/explore', { method: 'POST', body: '{}' });
   assert.equal(empty.status, 400);
   const malformed = await fetch('http://127.0.0.1:8817/api/explore', { method: 'POST', body: '{' });

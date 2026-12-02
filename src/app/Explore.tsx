@@ -22,6 +22,7 @@ export function TopicComposer({ onSubmit, compact = false }: { onSubmit: (topic:
 }
 
 export function Explore({ initialTopic, prefs, server, onExit, onOpenReplay }: { initialTopic: string; prefs: Prefs; server: ServerStatus | null; onExit: () => void; onOpenReplay: (id: string) => void }) {
+  const [showTranscript, setShowTranscript] = useState(false);
   const [captionsOnly, setCaptionsOnly] = useState(false);
   const config = useMemo(() => ({ provider: (captionsOnly || (!server?.primary && !server?.azure) ? 'captions' : 'primary') as 'primary' | 'captions', gender: prefs.gender, rate: prefs.rate }), [captionsOnly, server, prefs.gender, prefs.rate]);
   const s = useExplore(config);
@@ -33,10 +34,11 @@ export function Explore({ initialTopic, prefs, server, onExit, onOpenReplay }: {
   useEffect(() => { if (initialTopic) void s.request(initialTopic); }, []);
   useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight, behavior: 'smooth' }); }, [s.messages.length]);
   const start = (topic: string) => { setNewTopic(false); setQuestion(''); void s.request(topic); };
-  return <div className="explore">
+  return <div className={`explore ${showTranscript ? '' : 'cinema-mode'}`}>
     <header className="explore-head">
       <button className="btn" onClick={onExit} aria-label="Back to home"><ArrowLeft size={17} /></button>
       <div className="explore-title"><p className="eyebrow">Explore with Sabi · live AI</p><h1>{s.topic || 'Learn anything, one clear idea at a time'}</h1></div>
+      <button className="btn" onClick={() => setShowTranscript(v=>!v)} aria-pressed={showTranscript}>{showTranscript?'Focus on lesson':'Show conversation'}</button>
       <button className="btn" onClick={() => setNewTopic(v => !v)} aria-expanded={newTopic}>New topic</button>
     </header>
     {(!s.topic || newTopic) && <div className="explore-composer"><TopicComposer onSubmit={start} compact /></div>}
@@ -47,6 +49,7 @@ export function Explore({ initialTopic, prefs, server, onExit, onOpenReplay }: {
           onQuizPick={(id, option) => { const quiz = s.objects.find(o => o.id === id); s.update(id, { picked: option }); void s.request(s.topic, `For the question “${quiz?.text ?? ''}”, I chose ${option}. Please explain.`); }}
           onAskAbout={o => { void s.request(s.topic, `Please explain this part: ${o.text || o.kind}`); }}>
           {!s.objects.length && <div className="explore-board-empty no-board"><Sparkles size={32} aria-hidden /><h2>A little curiosity goes a long way.</h2><p>{s.busy ? 'Your live AI tutor is preparing the board…' : 'Choose a topic and watch the explanation take shape here.'}</p></div>}
+          {s.chapter && <div className="scene-chapter no-board"><span>SCENE {s.chapterIndex}</span><strong>{s.chapter}</strong></div>}
           {s.caption && <div className="caption-pill no-board" aria-live="polite" data-testid="explore-caption">{s.caption}</div>}
           <div className="toolbar no-board" role="toolbar" aria-label="Explore board tools">
             {([{ id: 'pan', name: 'Pan', icon: <Hand size={17} /> }, { id: 'select', name: 'Select', icon: <MousePointer2 size={17} /> }, { id: 'pen', name: 'Pen', icon: <PenLine size={17} /> }] as const).map(t => <button key={t.id} className={`tb-btn ${tool === t.id ? 'on' : ''}`} aria-label={t.name} aria-pressed={tool === t.id} onClick={() => setTool(t.id)}>{t.icon}</button>)}

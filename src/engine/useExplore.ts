@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { validateDiagram, type Diagram } from '../../shared/diagram.mjs';
+import { diagramObjects } from '../board/diagram';
 import { validateOps } from '../../shared/ops.mjs';
 import { layoutOps, type Op } from '../board/layout';
 import { union, type BoardObject, type Rect } from '../board/types';
@@ -7,10 +9,12 @@ import { Voice, type VoiceConfig } from './voice';
 import { Recorder, saveSession } from './recorder';
 
 type Message = { from: 'tutor' | 'learner'; text: string };
-type Pending = { say: string; ops: Op[]; drawn?: boolean };
+type Pending = { say: string; ops: Op[]; diagram?: Diagram; chapter?: string; drawn?: boolean };
 export function useExplore(config: VoiceConfig) {
   const [objects, setObjects] = useState<BoardObject[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [chapter, setChapter] = useState('');
+  const [chapterIndex, setChapterIndex] = useState(0);
   const [caption, setCaption] = useState('');
   const [topic, setTopic] = useState('');
   const [status, setStatus] = useState('Choose anything you want to learn');
@@ -53,6 +57,18 @@ export function useExplore(config: VoiceConfig) {
       rec.push('caption', { text: beat.say });
       if (!beat.drawn) {
         beat.drawn = true;
+        if (beat.diagram) {
+          const next = diagramObjects(beat.diagram, s.objects, performance.now());
+          const retained = s.objects.filter(o=>o.author==='learner');
+          const removed = s.objects.filter(o=>o.author==='sabi'&&!next.some(n=>n.id===o.id)).map(o=>o.id);
+          if(removed.length)rec.push('obj.remove',{ids:removed});
+          next.forEach(o=>{const old=s.objects.find(p=>p.id===o.id);if(!old)rec.push('obj.add',o);else if(old!==o)rec.push('obj.patch',{id:o.id,patch:o});});
+          mutate([...retained,...next]);
+          const rect=union(next);
+          setFocus({rect,nonce:performance.now()});rec.push('focus',{rect});
+          setChapter(beat.chapter||beat.diagram.title);setChapterIndex(i=>i+1);
+          rec.push('step',{index:rec.events.filter(e=>e.kind==='step').length,label:beat.chapter||beat.diagram.title});
+        } else {
         const laid = layoutOps(beat.ops, { objects: s.objects, current: s.objects.filter(o => o.author === 'sabi').at(-1), view: view.current, now: performance.now(), idPrefix: 'explore' });
         mutate([...s.objects.filter(o => !laid.remove.includes(o.id)), ...laid.add]);
         if (laid.remove.length) rec.push('obj.remove', { ids: laid.remove });
@@ -60,6 +76,7 @@ export function useExplore(config: VoiceConfig) {
         const teachingObjects = s.objects.filter(o => o.author === 'sabi');
         const rect = laid.focus ?? (teachingObjects.length ? union(teachingObjects) : null);
         if (rect) { setFocus({ rect, nonce: performance.now() }); rec.push('focus', { rect }); }
+        }
       }
       const sentences = beat.say.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [''];
       for (let i = 0; i < sentences.length; i++) {
@@ -97,7 +114,7 @@ export function useExplore(config: VoiceConfig) {
     const fresh = clean !== s.topic || (!question && !retry);
     cancel(); void persist();
     if (fresh) {
-      mutate([]); s.log = []; setMessages([]); setCaption(''); setFocus(null);
+      mutate([]); s.log = []; setMessages([]); setCaption(''); setFocus(null);setChapter('');setChapterIndex(0);
       recording.current = { rec: new Recorder(), id: `explore-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: Date.now() };
       if (camera.current) recording.current.rec.push('camera', camera.current, 0);
     }
@@ -118,7 +135,7 @@ export function useExplore(config: VoiceConfig) {
         if (!say && !ops.length) return;
         count++;
         if (say) { const message: Message = { from: 'tutor', text: say }; s.log.push(message); setMessages([...s.log]); recording.current.rec.push('chat', { ...message, id: `beat-${Date.now()}-${count}` }); }
-        s.queue.push({ say, ops: ops as Op[] }); void pump();
+        s.queue.push({ say, ops: ops as Op[], diagram:validateDiagram(d.diagram)??undefined, chapter:typeof d.chapter==='string'?d.chapter:undefined }); void pump();
       }
       if (d.type === 'error') throw new Error(d.message || 'The AI could not finish this explanation.');
       if (d.type === 'done') done = true;
@@ -155,7 +172,7 @@ export function useExplore(config: VoiceConfig) {
   useEffect(() => () => { cancel(); void persist(); }, []);
   const latest = objects.filter(o => o.author === 'sabi').at(-1);
   const cursor = { x: latest ? latest.x + latest.w : 0, y: latest ? latest.y + latest.h / 2 : 0, visible: !!latest && busy && !paused, drawing: busy && !paused };
-  return { objects, messages, caption, topic, status, provider, error, paused, busy, focus, cursor, request, pause, resume, stop,
+  return { objects, messages, caption, chapter, chapterIndex, topic, status, provider, error, paused, busy, focus, cursor, request, pause, resume, stop,
     retry: () => request(state.current.topic, state.current.lastQuestion, true), persist,
     onView: (rect: Rect, nextCamera: unknown) => { view.current = rect; camera.current = nextCamera; recording.current.rec.push('camera', nextCamera); },
     add: (o: BoardObject) => { mutate([...state.current.objects, o]); recording.current.rec.push('obj.add', o); },

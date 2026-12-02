@@ -18,6 +18,12 @@ export interface BoardObject {
   /** Wrapped lines computed by the layout helper (handwriting font). */
   lines?: string[];
   fontSize?: number;
+  detailLines?: string[];
+  icon?: string;
+  brand?: string;
+  stepNumber?: number;
+  boundary?: boolean;
+  shape?: 'card' | 'circle' | 'file' | 'commit';
   author: Author;
   createdAt: number;
   /** Fixed rough.js seed so the shape never jitters on re-render. */

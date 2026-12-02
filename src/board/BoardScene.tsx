@@ -3,6 +3,7 @@
 import { memo, type ReactNode } from 'react';
 import { getStroke } from 'perfect-freehand';
 import type { BoardObject } from './types';
+import { DiagramIcon } from './DiagramIcon';
 import { roughPaths, TONE } from './rough';
 
 export function freehandPath(points: Array<[number, number]>, size: number, last = true): string {
@@ -65,6 +66,18 @@ function ObjectView({ o, mode, t, selected, onQuizPick, renderTable, renderTable
   const textAnim = animating ? { animationDuration: dur, animationDelay: `${Math.round((o.drawMs ?? 0) * 0.25)}ms` } : undefined;
   const sel = selected === o.id ? <rect className="sel-ring" x={o.x - 6} y={o.y - 6} width={o.w + 12} height={o.h + 12} rx={8} /> : null;
 
+  if(o.boundary)return <g data-id={o.id}><rect x={o.x} y={o.y} width={o.w} height={o.h} rx={18} fill="none" stroke="var(--muted)" strokeDasharray="7 6" strokeWidth={1.5}/><text className="hand" x={o.x+16} y={o.y+28} fontSize={20} fill="var(--muted)">{o.text}</text></g>;
+  if (o.detailLines) {
+    return <g data-id={o.id} data-author={o.author}>{sel}{outline}
+      <g className={animating ? 'write' : ''} style={{ ...textAnim, ...reveal }}>
+        {o.shape === 'file' && <path d={`M${o.x+18},${o.y+16}h17l8,8v20h-25z M${o.x+35},${o.y+16}v8h8`} fill="none" stroke={color} strokeWidth={1.5}/>}
+        {o.shape === 'commit' && <circle cx={o.x+26} cy={o.y+25} r={8} fill="none" stroke={color} strokeWidth={2}/>}
+        <DiagramIcon brand={o.brand} icon={o.icon??(o.shape==='file'?'file':undefined)} x={o.x+18} y={o.y+14}/>
+        {o.stepNumber && <g><circle cx={o.x+o.w-20} cy={o.y+20} r={15} fill="var(--surface)" stroke={color}/><text x={o.x+o.w-20} y={o.y+25} fontSize={15} textAnchor="middle" fill={color}>{o.stepNumber}</text></g>}
+        <TextLines o={o} x={o.x+20} y={o.y+65} size={22} color="var(--ink)" weight={700}/>
+        <text x={o.x+20} y={o.y+105} fontSize={17} fill="var(--muted)">{o.detailLines.map((line,i)=><tspan key={i} x={o.x+20} dy={i?23:0}>{line}</tspan>)}</text>
+      </g></g>;
+  }
   switch (o.kind) {
     case 'freehand': {
       const size = o.tool === 'marker' ? 18 : 4;

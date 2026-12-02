@@ -20,13 +20,14 @@ try {
     calls++;
     if(fail)return r.fulfill({status:503,body:'Unavailable'});
     const req=r.request().postDataJSON();assert.ok(req.topic);
-    const lines=[{type:'provider',name:'Mock',model:'test'},...['Rows go across the sheet.','Columns go down the sheet.','A cell is where a row and column meet.'].map((say,i)=>({type:'beat',say,ops:[{op:'note',text:`${req.topic.slice(0,40)} idea ${i+1}`,tone:'blue'}]})),{type:'done',provider:'Mock',model:'test',ms:1,blocked:0}];
+    const lines=[{type:'provider',name:'Mock',model:'test'},...['Edit title.txt from Hello to Hello Sabi in your working folder.','git add selects the current file content for your next snapshot.','git commit records that staged snapshot in local history.'].map((say,i)=>({type:'beat',say,ops:[],chapter:'A file becomes a saved snapshot',diagram:{title:'Git: select, then save',subtitle:'A real file change, not a list of commands',nodes:[{id:'working',label:'Working folder',detail:i?'title.txt: Hello Sabi':'title.txt: Hello',column:0,row:0,shape:'file',tone:'blue'},...(i>=1?[{id:'staged',label:'Staging area',detail:'Selected: Hello Sabi',column:1,row:0,shape:'card',tone:'amber'}]:[]),...(i>=2?[{id:'saved',label:'Commit C1',detail:'Saved locally',column:2,row:0,shape:'commit',tone:'primary'}]:[])],edges:[...(i>=1?[{from:'working',to:'staged',label:'git add title.txt'}]:[]),...(i>=2?[{from:'staged',to:'saved',label:'git commit'}]:[])],focus:i>=2?'saved':i>=1?'staged':'working',takeaway:'Edit your file. Select what to save. Record a snapshot.'}})),{type:'done',provider:'Mock',model:'test',ms:1,blocked:0}];
     return r.fulfill({contentType:'application/x-ndjson',body:lines.map(JSON.stringify).join('\n')+'\n'});
   });
   await page.goto('http://127.0.0.1:8819/');
-  await page.getByRole('textbox',{name:'What would you like to learn?'}).fill('Excel for my first computer');
+  await page.getByRole('textbox',{name:'What would you like to learn?'}).fill('How does Git work?');
   await page.getByRole('button',{name:'Teach me',exact:true}).click();
   await page.getByTestId('explore-caption').waitFor();
+  await page.getByRole('button',{name:'Show conversation',exact:true}).click();
   await page.getByRole('button',{name:'Pause',exact:true}).click();
   await page.locator('.explore-status').filter({hasText:'Paused'}).waitFor();
   await page.waitForTimeout(1200);
@@ -39,6 +40,9 @@ try {
   await page.locator('.explore-status').filter({hasText:'Explanation complete'}).waitFor({timeout:15000});
   assert.equal(calls,2);
   assert.equal(await page.locator('.explore-message.tutor').count(),6);
+  assert.equal(await page.locator('[data-id^="diagram-edge-"]').count(),2,'visible connections explain actions');
+  assert.equal(await page.locator('[data-id="diagram-working"]').count(),1,'scenes update rather than scatter duplicates');
+  await page.getByRole('button',{name:'Focus on lesson',exact:true}).click();
   for(const [width,height]of [[1280,720],[1440,900]]){
     await page.setViewportSize({width,height});await page.waitForTimeout(200);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

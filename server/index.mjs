@@ -258,9 +258,9 @@ export async function requestHandler(req, res) {
         };
         try {
           send('provider', { name: provider.name, model: provider.model });
-          await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 1600 } }, messages, pc.signal, (delta) => {
+          await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 5500 } }, messages, pc.signal, (delta) => {
             buffer += delta;
-            if (buffer.length > 24000) throw new Error('Explanation exceeded its limit');
+            if (buffer.length > 48000) throw new Error('Explanation exceeded its limit');
             let nl;
             while ((nl = buffer.indexOf('\n')) >= 0) { emit(buffer.slice(0, nl)); buffer = buffer.slice(nl + 1); }
           });
