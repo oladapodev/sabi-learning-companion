@@ -15,3 +15,5 @@ overlay/node_modules/
 cache/
 .vercel
 .env*
+
+submission/*.zip
