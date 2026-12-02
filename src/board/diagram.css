@@ -1,0 +1,15 @@
+/* A pen sweep reveals the writing rather than fading in a finished slide. */
+.diagram-ink {
+  animation: diagram-writing 1100ms linear both;
+  transform-box: fill-box;
+}
+@keyframes diagram-writing {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.diagram-detail { font-family: 'Inter', sans-serif; font-weight: 400; }
+.diagram-link-label { paint-order: stroke fill; stroke: var(--paper, #faf9f6); stroke-width: 7px; stroke-linejoin: round; }
+.lesson-paused .board-wrap svg * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .diagram-ink { animation: none; clip-path: none; }
+}

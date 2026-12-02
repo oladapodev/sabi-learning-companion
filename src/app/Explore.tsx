@@ -34,7 +34,7 @@ export function Explore({ initialTopic, prefs, server, onExit, onOpenReplay }: {
   useEffect(() => { if (initialTopic) void s.request(initialTopic); }, []);
   useEffect(() => { transcript.current?.scrollTo({ top: transcript.current.scrollHeight, behavior: 'smooth' }); }, [s.messages.length]);
   const start = (topic: string) => { setNewTopic(false); setQuestion(''); void s.request(topic); };
-  return <div className={`explore ${showTranscript ? '' : 'cinema-mode'}`}>
+  return <div className={`explore ${showTranscript ? '' : 'cinema-mode'} ${s.paused ? 'lesson-paused' : ''}`}>
     <header className="explore-head">
       <button className="btn" onClick={onExit} aria-label="Back to home"><ArrowLeft size={17} /></button>
       <div className="explore-title"><p className="eyebrow">Explore with Sabi · live AI</p><h1>{s.topic || 'Learn anything, one clear idea at a time'}</h1></div>

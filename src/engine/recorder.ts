@@ -61,7 +61,7 @@ export function stateAt(events: RecEvent[], t: number): ReplayState {
     const p = e.payload;
     switch (e.kind) {
       case 'obj.add': objs.set(p.id, { ...p, createdAt: e.t }); break;
-      case 'obj.patch': { const o = objs.get(p.id); if (o) objs.set(p.id, { ...o, ...p.patch, createdAt: p.patch?.drawMs === 0 ? o.createdAt - (o.drawMs ?? 0) : o.createdAt }); break; }
+      case 'obj.patch': { const o = objs.get(p.id); if (o) objs.set(p.id, { ...o, ...p.patch, createdAt: p.patch?.drawMs === 0 ? o.createdAt - (o.drawMs ?? 0) : p.patch?.createdAt !== undefined ? e.t : o.createdAt }); break; }
       case 'obj.remove': for (const id of [].concat(p.ids ?? p.id)) objs.delete(id); break;
       case 'stroke': objs.set(`draft-${p.id}`, { id: `draft-${p.id}`, kind: 'freehand', x: 0, y: 0, w: 1, h: 1, points: p.points, author: 'learner', createdAt: e.t, seed: 1, tone: 'ink', tool: 'pen' }); break;
       case 'chat': st.chat.push({ ...p, t: e.t }); break;

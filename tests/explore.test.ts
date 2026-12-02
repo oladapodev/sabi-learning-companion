@@ -28,13 +28,13 @@ function stream() {
   return { response: new Response(body), send: (event: unknown) => controller.enqueue(new TextEncoder().encode(line(event))), close: () => controller.close() };
 }
 async function flush() { await act(async () => { await Promise.resolve(); await Promise.resolve(); }); }
-async function finish(index: number) { await act(async () => { audio.clips[index].finish(true); await Promise.resolve(); }); }
+async function finish(index: number) { await act(async () => { audio.clips[index].finish(true); await Promise.resolve(); await vi.advanceTimersByTimeAsync(700); }); }
 
-beforeEach(() => { audio.clips = []; audio.stops = 0; vi.mocked(saveSession).mockClear(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { vi.useFakeTimers(); audio.clips = []; audio.stops = 0; vi.mocked(saveSession).mockClear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('continuous open-topic teaching', () => {
-  it('streams transcript immediately and plays every beat automatically with semantic canvas ops', async () => {
+  it('plays transcript and every beat in order without revealing future teaching', async () => {
     const live = stream(); vi.stubGlobal('fetch', vi.fn(async () => live.response));
     const { result } = renderHook(() => useExplore(config));
     let request!: Promise<void>;
@@ -47,7 +47,7 @@ describe('continuous open-topic teaching', () => {
       live.send({ type: 'done' }); live.close(); await request;
     });
     expect(result.current.provider).toBe('Real AI · test-model');
-    expect(result.current.messages.filter(m => m.from === 'tutor')).toHaveLength(2);
+    expect(result.current.messages.filter(m => m.from === 'tutor')).toHaveLength(1);
     expect(result.current.caption).toBe('A cell holds one value.');
     expect(result.current.objects).toHaveLength(1);
     await finish(0);
@@ -117,6 +117,8 @@ describe('continuous open-topic teaching', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(many + line({ type: 'done' }))).mockResolvedValueOnce(new Response(line({ type: 'done' }))));
     const { result } = renderHook(() => useExplore(config));
     await act(async () => { await result.current.request('Any topic'); });
+    expect(result.current.messages.filter(m => m.from === 'tutor')).toHaveLength(1);
+    for (let i = 0; i < 8; i++) await finish(i);
     expect(result.current.messages.filter(m => m.from === 'tutor')).toHaveLength(8);
     await act(async () => { await result.current.request('Empty topic'); });
     expect(result.current.error).toContain('no explanation');

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { validateDiagram, type Diagram } from '../../shared/diagram.mjs';
+import { directScene, drawingWait, type DrawingCue } from './sceneDirector';
 import { diagramObjects } from '../board/diagram';
 import { validateOps } from '../../shared/ops.mjs';
 import { layoutOps, type Op } from '../board/layout';
@@ -9,8 +10,9 @@ import { Voice, type VoiceConfig } from './voice';
 import { Recorder, saveSession } from './recorder';
 
 type Message = { from: 'tutor' | 'learner'; text: string };
-type Pending = { say: string; ops: Op[]; diagram?: Diagram; chapter?: string; drawn?: boolean };
+type Pending = { say: string; ops: Op[]; diagram?: Diagram; chapter?: string; drawn?: boolean; cues?: DrawingCue[]; cueIndex?: number; sentenceIndex?: number; announced?: boolean };
 export function useExplore(config: VoiceConfig) {
+  const [drawingId, setDrawingId] = useState<string | null>(null);
   const [objects, setObjects] = useState<BoardObject[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [chapter, setChapter] = useState('');
@@ -41,7 +43,7 @@ export function useExplore(config: VoiceConfig) {
   const cancel = () => {
     const s = state.current;
     s.generation++; s.abort?.abort(); s.abort = null; s.queue = []; s.running = false; s.receiving = false; s.paused = false;
-    endAudio(); voice.current.stop(); voice.current.flush(); voice.current.cfg = latestConfig.current; setPaused(false); setBusy(false);
+    endAudio(); voice.current.stop(); voice.current.flush(); voice.current.cfg = latestConfig.current; setPaused(false); setBusy(false); setDrawingId(null);
   };
   const pump = async () => {
     const s = state.current;
@@ -52,18 +54,23 @@ export function useExplore(config: VoiceConfig) {
     const interrupted = () => s.paused || generation !== s.generation || playbackEpoch !== s.playbackEpoch;
     while (s.queue.length && !interrupted()) {
       const beat = s.queue[0];
-      setCaption(beat.say); setStatus(voice.current.cfg.provider === 'captions' ? 'Teaching · captions' : 'Teaching');
+      setStatus(voice.current.cfg.provider === 'captions' ? 'Teaching · captions' : 'Teaching');
       const rec = recording.current.rec;
-      rec.push('caption', { text: beat.say });
+      if (!beat.announced) {
+        beat.announced = true;
+        const message: Message = { from: 'tutor', text: beat.say };
+        s.log.push(message); setMessages([...s.log]);
+        rec.push('chat', { ...message, id: `spoken-${Date.now()}` });
+      }
       if (!beat.drawn) {
         beat.drawn = true;
         if (beat.diagram) {
           const next = diagramObjects(beat.diagram, s.objects, performance.now());
-          const retained = s.objects.filter(o=>o.author==='learner');
           const removed = s.objects.filter(o=>o.author==='sabi'&&!next.some(n=>n.id===o.id)).map(o=>o.id);
           if(removed.length)rec.push('obj.remove',{ids:removed});
-          next.forEach(o=>{const old=s.objects.find(p=>p.id===o.id);if(!old)rec.push('obj.add',o);else if(old!==o)rec.push('obj.patch',{id:o.id,patch:o});});
-          mutate([...retained,...next]);
+          mutate(s.objects.filter(o => o.author === 'learner' || next.some(n => n.id === o.id)));
+          beat.cues = directScene(next, s.objects); beat.cueIndex = 0;
+          // Frame the intended composition once, not a zoom jump for every new pen stroke.
           const rect=union(next);
           setFocus({rect,nonce:performance.now()});rec.push('focus',{rect});
           setChapter(beat.chapter||beat.diagram.title);setChapterIndex(i=>i+1);
@@ -79,16 +86,39 @@ export function useExplore(config: VoiceConfig) {
         }
       }
       const sentences = beat.say.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [''];
-      for (let i = 0; i < sentences.length; i++) {
+      for (let i = beat.sentenceIndex ?? 0; i < sentences.length; i++) {
         if (interrupted()) break;
+        setCaption(sentences[i].trim()); rec.push('caption', { text: sentences[i].trim() });
+        const endCue = Math.ceil(((i + 1) / sentences.length) * (beat.cues?.length ?? 0));
+        const draw = async () => {
+          while (!interrupted() && (beat.cueIndex ?? 0) < endCue) {
+            const cue = beat.cues![beat.cueIndex ?? 0];
+            const object = { ...cue.object, createdAt: performance.now() };
+            const exists = s.objects.some(o => o.id === object.id);
+            mutate([...s.objects.filter(o => o.id !== object.id), object]);
+            rec.push(exists ? 'obj.patch' : 'obj.add', exists ? { id: object.id, patch: object } : object);
+            setDrawingId(object.id);
+            rec.push('cursor', { x: object.x + object.w / 2, y: object.y + object.h / 2, visible: true });
+            beat.cueIndex = (beat.cueIndex ?? 0) + 1;
+            if (!await drawingWait(cue.holdMs, interrupted)) return;
+          }
+          setDrawingId(null);
+        };
         if (sentences[i + 1]) voice.current.prefetch(sentences[i + 1]);
         let audioStarted = false;
+        let beginDrawing!: () => void;
+        const narrationReady = new Promise<void>(resolve => { beginDrawing = resolve; });
+        if (voice.current.cfg.provider === 'captions') beginDrawing();
         const clip = voice.current.speak(sentences[i], {
-          onStart: () => { if (interrupted()) return; audioStarted = true; activeAudio.current = { rec, rid: clip.rid }; rec.push('audio', { rid: clip.rid, text: sentences[i] }); },
+          onStart: () => { beginDrawing(); if (interrupted()) return; audioStarted = true; activeAudio.current = { rec, rid: clip.rid }; rec.push('audio', { rid: clip.rid, text: sentences[i] }); },
           onError: message => { if (generation === s.generation) setError(`${message} You can continue with captions only.`); },
         });
-        const completed = await clip.done;
-        if (audioStarted && activeAudio.current?.rid === clip.rid) endAudio();
+        const audioDone = clip.done.then(completed => {
+          beginDrawing();
+          if (audioStarted && activeAudio.current?.rid === clip.rid) endAudio();
+          return completed;
+        });
+        const [completed] = await Promise.all([audioDone, narrationReady.then(draw)]);
         if (!completed && !interrupted()) {
           // Keep teaching honestly when sound fails, with enough time to read.
           const previous = voice.current.cfg;
@@ -96,8 +126,10 @@ export function useExplore(config: VoiceConfig) {
           await voice.current.speak(sentences[i]).done;
           if (generation === s.generation) voice.current.cfg = latestConfig.current;
         }
+        if (!interrupted()) beat.sentenceIndex = i + 1;
       }
       if (interrupted()) break;
+      if (!await drawingWait(650, interrupted)) break;
       s.queue.shift();
     }
     if (generation !== s.generation) return;
@@ -134,7 +166,6 @@ export function useExplore(config: VoiceConfig) {
         const { ops } = validateOps(d.ops, { max: 2 });
         if (!say && !ops.length) return;
         count++;
-        if (say) { const message: Message = { from: 'tutor', text: say }; s.log.push(message); setMessages([...s.log]); recording.current.rec.push('chat', { ...message, id: `beat-${Date.now()}-${count}` }); }
         s.queue.push({ say, ops: ops as Op[], diagram:validateDiagram(d.diagram)??undefined, chapter:typeof d.chapter==='string'?d.chapter:undefined }); void pump();
       }
       if (d.type === 'error') throw new Error(d.message || 'The AI could not finish this explanation.');
@@ -161,7 +192,7 @@ export function useExplore(config: VoiceConfig) {
       if (generation === s.generation) { s.receiving = false; if (!s.running && !s.paused) void pump(); }
     }
   };
-  const pause = () => { const s = state.current; s.playbackEpoch++; s.paused = true; setPaused(true); endAudio(); voice.current.stop(); setStatus('Paused · resume restarts this explanation'); };
+  const pause = () => { const s = state.current; s.playbackEpoch++; s.paused = true; setPaused(true); endAudio(); voice.current.stop(); setStatus('Paused · your place is saved'); };
   const resume = () => { state.current.paused = false; setPaused(false); void pump(); };
   const stop = () => { cancel(); setStatus('Stopped · ask a question or choose a new topic'); void persist(); };
   useEffect(() => {
@@ -170,8 +201,8 @@ export function useExplore(config: VoiceConfig) {
     if (changed && state.current.running) { state.current.playbackEpoch++; endAudio(); voice.current.stop(); }
   }, [config.provider, config.gender, config.rate]);
   useEffect(() => () => { cancel(); void persist(); }, []);
-  const latest = objects.filter(o => o.author === 'sabi').at(-1);
-  const cursor = { x: latest ? latest.x + latest.w : 0, y: latest ? latest.y + latest.h / 2 : 0, visible: !!latest && busy && !paused, drawing: busy && !paused };
+  const latest = objects.find(o => o.id === drawingId);
+  const cursor = { x: latest ? latest.x + latest.w : 0, y: latest ? latest.y + latest.h / 2 : 0, visible: !!latest && busy && !paused, drawing: !!latest && busy && !paused };
   return { objects, messages, caption, chapter, chapterIndex, topic, status, provider, error, paused, busy, focus, cursor, request, pause, resume, stop,
     retry: () => request(state.current.topic, state.current.lastQuestion, true), persist,
     onView: (rect: Rect, nextCamera: unknown) => { view.current = rect; camera.current = nextCamera; recording.current.rec.push('camera', nextCamera); },
