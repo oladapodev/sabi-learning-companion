@@ -1,5 +1,6 @@
 /** Session recorder: append-only event log + pure state reconstruction for replay and export. */
 import type { BoardObject, Camera, Rect } from '../board/types';
+import type { Diagram } from '../../shared/diagram.mjs';
 
 export type EventKind =
   | 'obj.add' | 'obj.patch' | 'obj.remove' | 'stroke'
@@ -8,7 +9,8 @@ export type EventKind =
 
 export interface RecEvent { t: number; kind: EventKind; payload: any }
 export interface ChatMsg { id: string; from: 'tutor' | 'learner'; text: string; kind?: string; t: number }
-export interface Session { id: string; title: string; lessonId: string; createdAt: number; duration: number; events: RecEvent[]; version: 1 }
+export interface SavedBeat { say: string; chapter?: string; diagram: Diagram }
+export interface Session { id: string; title: string; lessonId: string; createdAt: number; duration: number; events: RecEvent[]; version: 1; generatedBeats?: SavedBeat[]; updatedAt?: number }
 
 export class Recorder {
   readonly t0: number;
@@ -108,5 +110,5 @@ export const deleteSession = (id: string) => tx('readwrite', (st) => st.delete(i
 export const getSession = (id: string) => tx<Session | undefined>('readonly', (st) => st.get(id));
 export async function listSessions(): Promise<Array<Omit<Session, 'events'> & { events: number }>> {
   const all = await tx<Session[]>('readonly', (st) => st.getAll());
-  return all.filter((s) => s.events.length > 2).sort((a, b) => b.createdAt - a.createdAt).map((s) => ({ ...s, events: s.events.length }));
+  return all.filter((s) => s.events.length > 2 || s.generatedBeats?.length).sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt)).map((s) => ({ ...s, events: s.events.length }));
 }

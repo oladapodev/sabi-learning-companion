@@ -4,6 +4,20 @@ import { Board } from '../board/Board';
 import { SalesBookStatic } from '../board/SalesBook';
 import { chapters, deleteSession, getSession, listSessions, stateAt, type Session } from '../engine/recorder';
 import { fmtDuration, fmtWhen } from './format';
+import { diagramObjects } from '../board/diagram';
+import { union } from '../board/types';
+
+function ClassNotes({session}:{session:Session}) {
+  const [index,setIndex] = useState(0);
+  const beat = session.generatedBeats![index];
+  const objects = useMemo(()=>diagramObjects(beat.diagram,[],0),[beat]);
+  const [backupError,setBackupError] = useState('');
+  const backup = () => {
+    try { const url=URL.createObjectURL(new Blob([JSON.stringify(session,null,2)],{type:'application/json'})); const a=document.createElement('a');a.href=url;a.download=`sabi-class-${session.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000); }
+    catch {setBackupError('The backup could not be downloaded.');}
+  };
+  return <div className="class-notes"><div className="class-notes-board board-wrap"><Board objects={objects} tool="pan" readOnly staticT={100000} cursor={{x:0,y:0,visible:false}} focus={{rect:union(objects),nonce:index}} selected={null} onSelect={()=>{}} /></div><aside className="class-notes-content"><p className="eyebrow">COMPLETE GENERATED CLASS</p><h2>{beat.chapter || beat.diagram.title}</h2><p className="class-explanation">{beat.say}</p><p className="fine">All generated explanations are kept, even if you left before narration finished. Saved in this browser only. Download a backup before clearing browser data.</p><button className="btn" onClick={backup}><Download size={16}/>Download class backup</button>{backupError&&<p role="alert">{backupError}</p>}<nav aria-label="Saved class explanations">{session.generatedBeats!.map((b,i)=><button key={i} className={index===i?'on':''} aria-current={index===i?'step':undefined} onClick={()=>setIndex(i)}><span>{i+1}</span><div><strong>{b.chapter||b.diagram.title}</strong><p>{b.say.slice(0,110)}…</p></div></button>)}</nav></aside></div>;
+}
 
 function ExportButton({ id }: { id: string }) {
   const [progress, setProgress] = useState<number | null>(null), [error, setError] = useState('');
@@ -26,6 +40,7 @@ export function ReplaysPage({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 export function ReplayView({ id, onBack }: { id: string; onBack: () => void }) {
+  const [view,setView] = useState<'notes'|'replay'>('notes');
   const [session, setSession] = useState<Session | null>(null), [error, setError] = useState('');
   const [t, setT] = useState(0), [playing, setPlaying] = useState(false), [rate, setRate] = useState(1);
   const sounds = useRef(new Map<string, HTMLAudioElement>());
@@ -51,5 +66,6 @@ export function ReplayView({ id, onBack }: { id: string; onBack: () => void }) {
   useEffect(() => () => { for (const a of sounds.current.values()) a.pause(); sounds.current.clear(); }, []);
   const seek = (n: number) => setT(Math.max(0, Math.min(session?.duration ?? 0, n)));
   if (!session) return <div className="home"><button className="btn" onClick={onBack}><ArrowLeft size={16} /> Replays</button><p>{error || 'Opening your replay…'}</p></div>;
+  if (session.generatedBeats?.length && view==='notes') return <div className="replay-view"><header className="replay-head"><button className="btn" onClick={onBack}><ArrowLeft size={16}/>Library</button><div><h2>{session.title}</h2><span>{session.generatedBeats.length} saved explanations · {fmtWhen(session.createdAt)}</span></div><button className="btn" onClick={()=>setView('replay')}><Play size={16}/>Watch recorded lesson</button></header><ClassNotes session={session}/></div>;
   return <div className="replay-view"><header className="replay-head"><button className="btn" onClick={onBack}><ArrowLeft size={16} /> Replays</button><div><h2>{session.title}</h2><span>{fmtWhen(session.createdAt)} · Read-only replay</span></div><ExportButton id={id} /></header><div className="replay-body"><div className="board-wrap"><Board objects={state.objects} tool="select" readOnly staticT={t} cursor={state.cursor ?? { x: 0, y: 0, visible: false }} focus={null} selected={null} onSelect={() => {}} camera={state.camera ?? { x: 0, y: 0, zoom: 0.65 }} renderTableStatic={o => <SalesBookStatic o={o} />} >{state.caption && <div className="caption-pill replay-caption">{state.caption}</div>}</Board></div><aside className="replay-chat"><h3>Lesson moments</h3>{session.events.filter(e => e.kind === 'chat').map((e, i) => <button key={i} className={`replay-message ${e.payload.from} ${e.t <= t ? 'seen' : ''}`} onClick={() => seek(e.t)}><small>{fmtDuration(e.t)}</small><p>{e.payload.text}</p></button>)}</aside></div>{error && <p role="alert" className="replay-error">{error}</p>}<footer className="transport"><button className="icon-btn" aria-label="Back 5 seconds" onClick={() => seek(t - 5000)}><SkipBack size={19} /></button><button className="btn primary" aria-label={playing ? 'Pause replay' : 'Play replay'} onClick={() => { if (t >= session.duration) setT(0); setPlaying(!playing); }}>{playing ? <Pause size={19} /> : <Play size={19} />}</button><button className="icon-btn" aria-label="Forward 5 seconds" onClick={() => seek(t + 5000)}><SkipForward size={19} /></button><span className="num" data-testid="replay-time">{fmtDuration(t)} / {fmtDuration(session.duration)}</span><div className="scrubber"><input type="range" aria-label="Replay position" min={0} max={session.duration || 1} value={t} onChange={e => seek(Number(e.target.value))} />{markers.map((m, i) => <button key={i} className="chapter" style={{ left: `${m.t / (session.duration || 1) * 100}%` }} title={m.label} aria-label={`Seek to ${m.label}`} onClick={() => seek(m.t)} />)}</div><select aria-label="Replay speed" value={rate} onChange={e => setRate(Number(e.target.value))}>{[0.75, 1, 1.25, 1.5, 2].map(r => <option key={r} value={r}>{r}×</option>)}</select></footer></div>;
 }

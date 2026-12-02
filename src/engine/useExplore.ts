@@ -7,7 +7,7 @@ import { layoutOps, type Op } from '../board/layout';
 import { union, type BoardObject, type Rect } from '../board/types';
 import { parseNDJSON } from '../lib/ai';
 import { Voice, type VoiceConfig } from './voice';
-import { Recorder, saveSession } from './recorder';
+import { Recorder, saveSession, type SavedBeat } from './recorder';
 
 type Message = { from: 'tutor' | 'learner'; text: string };
 type Pending = { say: string; ops: Op[]; diagram?: Diagram; chapter?: string; drawn?: boolean; cues?: DrawingCue[]; cueIndex?: number; sentenceIndex?: number; announced?: boolean };
@@ -24,6 +24,8 @@ export function useExplore(config: VoiceConfig) {
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const generated = useRef<SavedBeat[]>([]);
   const [focus, setFocus] = useState<{ rect: Rect; nonce: number } | null>(null);
   const latestConfig = useRef(config); latestConfig.current = config;
   const voice = useRef(new Voice(config));
@@ -36,7 +38,7 @@ export function useExplore(config: VoiceConfig) {
   const persist = async () => {
     const r = recording.current;
     if (!state.current.topic || !r.rec.events.length) return false;
-    try { await saveSession({ id: r.id, title: state.current.topic, lessonId: 'explore', createdAt: r.createdAt, duration: r.rec.now(), events: [...r.rec.events], version: 1 }); return true; }
+    try { await saveSession({ id: r.id, title: state.current.topic, lessonId: 'explore', createdAt: r.createdAt, updatedAt: Date.now(), duration: r.rec.now(), events: [...r.rec.events], generatedBeats: [...generated.current], version: 1 }); setSavedAt(Date.now()); return true; }
     catch { setError('Your lesson played, but its replay could not be saved in this browser.'); return false; }
   };
   const mutate = (next: BoardObject[]) => { state.current.objects = next; setObjects(next); };
@@ -146,6 +148,7 @@ export function useExplore(config: VoiceConfig) {
     const fresh = clean !== s.topic || (!question && !retry);
     cancel(); void persist();
     if (fresh) {
+      generated.current = []; setSavedAt(null);
       mutate([]); s.log = []; setMessages([]); setCaption(''); setFocus(null);setChapter('');setChapterIndex(0);
       recording.current = { rec: new Recorder(), id: `explore-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, createdAt: Date.now() };
       if (camera.current) recording.current.rec.push('camera', camera.current, 0);
@@ -166,7 +169,10 @@ export function useExplore(config: VoiceConfig) {
         const { ops } = validateOps(d.ops, { max: 2 });
         if (!say && !ops.length) return;
         count++;
-        s.queue.push({ say, ops: ops as Op[], diagram:validateDiagram(d.diagram)??undefined, chapter:typeof d.chapter==='string'?d.chapter:undefined }); void pump();
+        const diagram = validateDiagram(d.diagram) ?? undefined;
+        const chapter = typeof d.chapter === 'string' ? d.chapter : undefined;
+        if (diagram) { generated.current.push({say,diagram,chapter}); void persist(); }
+        s.queue.push({ say, ops: ops as Op[], diagram, chapter }); void pump();
       }
       if (d.type === 'error') throw new Error(d.message || 'The AI could not finish this explanation.');
       if (d.type === 'done') done = true;
@@ -201,9 +207,16 @@ export function useExplore(config: VoiceConfig) {
     if (changed && state.current.running) { state.current.playbackEpoch++; endAudio(); voice.current.stop(); }
   }, [config.provider, config.gender, config.rate]);
   useEffect(() => () => { cancel(); void persist(); }, []);
+  useEffect(() => {
+    const save = () => { void persist(); };
+    const timer = setInterval(save, 4000);
+    addEventListener('pagehide',save);
+    document.addEventListener('visibilitychange',save);
+    return () => { clearInterval(timer); removeEventListener('pagehide',save); document.removeEventListener('visibilitychange',save); };
+  }, []);
   const latest = objects.find(o => o.id === drawingId);
   const cursor = { x: latest ? latest.x + latest.w : 0, y: latest ? latest.y + latest.h / 2 : 0, visible: !!latest && busy && !paused, drawing: !!latest && busy && !paused };
-  return { objects, messages, caption, chapter, chapterIndex, topic, status, provider, error, paused, busy, focus, cursor, request, pause, resume, stop,
+  return { objects, messages, caption, chapter, chapterIndex, topic, status, provider, error, paused, busy, savedAt, focus, cursor, request, pause, resume, stop,
     retry: () => request(state.current.topic, state.current.lastQuestion, true), persist,
     onView: (rect: Rect, nextCamera: unknown) => { view.current = rect; camera.current = nextCamera; recording.current.rec.push('camera', nextCamera); },
     add: (o: BoardObject) => { mutate([...state.current.objects, o]); recording.current.rec.push('obj.add', o); },

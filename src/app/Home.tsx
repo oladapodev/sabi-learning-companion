@@ -11,10 +11,18 @@ import { fmtDuration, fmtWhen } from './format';
 export function Home({ server, prefs, setPrefs, onStart, onExplore, onOpenReplay }: { server: ServerStatus | null; prefs: Prefs; setPrefs: (f: (p: Prefs) => Prefs) => void; onExplore: (topic: string) => void; onStart: (fresh: boolean) => void; onOpenReplay: (id: string) => void }) {
   const saved = hasSavedLesson();
   const [replays, setReplays] = useState<Array<{ id: string; title: string; createdAt: number; duration: number }>>([]);
+  const [classes, setClasses] = useState<Awaited<ReturnType<typeof listSessions>>>([]);
+  const [classSearch, setClassSearch] = useState('');
+  const [libraryError, setLibraryError] = useState('');
   const [playing, setPlaying] = useState(false);
   const [desktopInfo, setDesktopInfo] = useState(false);
   const voice = useRef<Voice | null>(null);
-  useEffect(() => { listSessions().then((s) => setReplays(s.slice(0, 4))).catch(() => {}); }, []);
+  useEffect(() => {
+    let active = true;
+    const refresh = () => listSessions().then(s => { if(active) { setReplays(s.slice(0,4)); setClasses(s.filter(item=>item.lessonId==='explore')); } }).catch(() => { if(active)setLibraryError('Your saved classes could not be read. Please keep this browser open and try again.'); });
+    void refresh(); const timer = setInterval(refresh,2000);
+    return () => { active=false; clearInterval(timer); };
+  }, []);
   useEffect(() => () => voice.current?.stop(), []);
 
   const sample = () => {
@@ -38,6 +46,11 @@ export function Home({ server, prefs, setPrefs, onStart, onExplore, onOpenReplay
       </header>
 
       <TopicComposer onSubmit={onExplore} />
+      <section className="class-library" aria-label="Your classes">
+        <div className="class-library-heading"><div><p className="eyebrow">YOUR LEARNING, KEPT TOGETHER</p><h2>Your classes <span>{classes.length}</span></h2><p>Generated lessons stay here, including parts you have not watched yet. Saved in this browser on this device, not synced to an account.</p></div><input aria-label="Search your classes" placeholder="Find a class…" value={classSearch} onChange={e=>setClassSearch(e.target.value)}/></div>
+        {libraryError && <p role="alert">{libraryError}</p>}
+        {classes.length ? <div className="class-grid">{classes.filter(c=>c.title.toLowerCase().includes(classSearch.toLowerCase())).map(c=><article className="card saved-class" key={c.id}><div className="saved-class-icon"><Sparkles size={22}/></div><h3>{c.title}</h3><p>{c.generatedBeats?.length ?? 0} saved explanations · {fmtWhen(c.createdAt)}</p><div className="lc-actions"><button className="btn primary" onClick={()=>onOpenReplay(c.id)}>Open class <ArrowRight size={16}/></button><button className="btn" onClick={()=>onExplore(c.title)}>Ask Sabi again</button></div></article>)}</div>:<div className="card empty">Your first class will appear here automatically as Sabi generates it. Leaving the canvas does not delete it.</div>}
+      </section>
       <div className="home-grid">
         <section className="home-main" aria-label="Lessons">
           {saved && !saved.finished && (

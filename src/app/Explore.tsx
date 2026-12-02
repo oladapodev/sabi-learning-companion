@@ -36,10 +36,11 @@ export function Explore({ initialTopic, prefs, server, onExit, onOpenReplay }: {
   const start = (topic: string) => { setNewTopic(false); setQuestion(''); void s.request(topic); };
   return <div className={`explore ${showTranscript ? '' : 'cinema-mode'} ${s.paused ? 'lesson-paused' : ''}`}>
     <header className="explore-head">
-      <button className="btn" onClick={onExit} aria-label="Back to home"><ArrowLeft size={17} /></button>
+      <button className="btn" onClick={async () => { s.stop(); await s.persist(); onExit(); }} aria-label="Back to home"><ArrowLeft size={17} /></button>
       <div className="explore-title"><p className="eyebrow">Explore with Sabi · live AI</p><h1>{s.topic || 'Learn anything, one clear idea at a time'}</h1></div>
       <button className="btn" onClick={() => setShowTranscript(v=>!v)} aria-pressed={showTranscript}>{showTranscript?'Focus on lesson':'Show conversation'}</button>
       <button className="btn" onClick={() => setNewTopic(v => !v)} aria-expanded={newTopic}>New topic</button>
+      <span className="class-save-state" role="status">{s.savedAt ? 'Saved to Your classes · this device' : 'Classes save automatically on this device'}</span>
     </header>
     {(!s.topic || newTopic) && <div className="explore-composer"><TopicComposer onSubmit={start} compact /></div>}
     <div className="explore-workspace">
