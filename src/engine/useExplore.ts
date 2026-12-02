@@ -162,7 +162,7 @@ export function useExplore(config: VoiceConfig) {
       if (generation !== s.generation) return;
       if (d.type === 'provider') { setProvider([d.name ?? d.provider, d.model].filter(Boolean).join(' · ')); setStatus('Live AI is planning your lesson…'); }
       if (d.type === 'beat' && count < 8) {
-        const say = typeof d.say === 'string' ? d.say.slice(0, 300) : '';
+        const say = typeof d.say === 'string' ? d.say.slice(0, 600) : '';
         const { ops } = validateOps(d.ops, { max: 2 });
         if (!say && !ops.length) return;
         count++;

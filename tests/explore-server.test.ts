@@ -5,6 +5,14 @@ import { validateDiagram } from '../shared/diagram.mjs';
 import { diagramObjects } from '../src/board/diagram';
 const diagram={title:'Save a snapshot',nodes:[{id:'file',label:'Working file',detail:'Hello Sabi',column:0,row:0},{id:'stage',label:'Staged content',column:1,row:0}],edges:[{from:'file',to:'stage',label:'git add title.txt'}],focus:'stage'};
 describe('structured visual teaching',()=>{
+ it('asks for definitions, causal explanation and focused follow-ups rather than drawing commentary',()=>{
+  const prompt=exploreMessages({topic:'What is an API?',question:'Why do we need one?'}).messages[0].content;
+  expect(prompt).toContain('plain-language definition');expect(prompt).toContain('FOLLOW-UP MODE');expect(prompt).toContain('answer that exact question first');expect(prompt).toContain('not the script');
+ });
+ it('preserves a fuller spoken explanation beyond the old 300-character limit',()=>{
+  const say='A useful definition connects the idea to the problem it solves. '.repeat(7);
+  expect(cleanExploreBeat({say,diagram}).say).toBe(say.trim());
+ });
  it('requests a mental model and worked example without learner gates',()=>{const p=exploreMessages({topic:'Git'});expect(p.messages[0].content).toContain('CANVAS EXPLANATION');expect(p.messages[0].content).toContain('worked example');expect(p.messages[0].content).toContain('without requiring replies');});
  it('rejects the old disconnected note output',()=>{expect(cleanExploreBeat({say:'Git saves work.',ops:[{op:'note',text:'Git'}]})).toBeNull();});
  it('keeps connected scenes and drops arbitrary code',()=>{const b=cleanExploreBeat({say:'Select this content for the next snapshot.',diagram:{...diagram,html:'<script>bad</script>'},chapter:'Worked example'});expect(b.diagram.edges).toHaveLength(1);expect(b.diagram.html).toBeUndefined();expect(b.chapter).toBe('Worked example');});
