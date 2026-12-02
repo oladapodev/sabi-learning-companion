@@ -1,6 +1,6 @@
-import { BookOpen, PlayCircle, SlidersHorizontal, CircleHelp, Moon, Sun } from 'lucide-react';
+import { Sparkles, BookOpen, PlayCircle, SlidersHorizontal, CircleHelp, Moon, Sun } from 'lucide-react';
 
-export type Route = 'home' | 'lesson' | 'replays';
+export type Route = 'home' | 'explore' | 'lesson' | 'replays';
 
 export function Rail({ route, onRoute, onSettings, onHelp, theme, onTheme }: { route: Route; onRoute: (r: Route) => void; onSettings: () => void; onHelp: () => void; theme: 'light' | 'dark'; onTheme: () => void }) {
   const Item = ({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: React.ReactNode }) => (
@@ -13,6 +13,7 @@ export function Rail({ route, onRoute, onSettings, onHelp, theme, onTheme }: { r
       </button>
       <div className="rail-group">
         <Item label="Lessons" active={route === 'home' || route === 'lesson'} onClick={() => onRoute('home')}><BookOpen size={20} /></Item>
+        <Item label="Explore any topic" active={route === 'explore'} onClick={() => onRoute('explore')}><Sparkles size={20} /></Item>
         <Item label="Replays" active={route === 'replays'} onClick={() => onRoute('replays')}><PlayCircle size={20} /></Item>
         <Item label="Voice & AI settings" onClick={onSettings}><SlidersHorizontal size={20} /></Item>
       </div>

@@ -11,7 +11,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "start": "npm run build && node server/index.mjs --serve-dist",
-    "e2e": "npm run build && node e2e/canvas.mjs && node e2e/tts-mock.mjs",
+    "e2e": "npm run build && node e2e/canvas.mjs && node e2e/tts-mock.mjs && node e2e/explore-api.mjs && node e2e/explore.mjs",
     "e2e:legacy": "node e2e/walkthrough.mjs && node e2e/yarn-mock.mjs",
     "demo": "npm run e2e",
     "check": "npm run typecheck && npm test && npm run e2e",

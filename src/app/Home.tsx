@@ -5,9 +5,10 @@ import { hasSavedLesson } from '../engine/useSession';
 import { listSessions } from '../engine/recorder';
 import { Voice } from '../engine/voice';
 import { LESSON } from '../lib/lesson';
+import { TopicComposer } from './Explore';
 import { fmtDuration, fmtWhen } from './format';
 
-export function Home({ server, prefs, setPrefs, onStart, onOpenReplay }: { server: ServerStatus | null; prefs: Prefs; setPrefs: (f: (p: Prefs) => Prefs) => void; onStart: (fresh: boolean) => void; onOpenReplay: (id: string) => void }) {
+export function Home({ server, prefs, setPrefs, onStart, onExplore, onOpenReplay }: { server: ServerStatus | null; prefs: Prefs; setPrefs: (f: (p: Prefs) => Prefs) => void; onExplore: (topic: string) => void; onStart: (fresh: boolean) => void; onOpenReplay: (id: string) => void }) {
   const saved = hasSavedLesson();
   const [replays, setReplays] = useState<Array<{ id: string; title: string; createdAt: number; duration: number }>>([]);
   const [playing, setPlaying] = useState(false);
@@ -32,10 +33,11 @@ export function Home({ server, prefs, setPrefs, onStart, onOpenReplay }: { serve
         <div>
           <p className="eyebrow">Sabi · everyday skills</p>
           <h1>Learn it by doing it, with a patient tutor beside you.</h1>
-          <p className="lede">Sabi draws on the board, talks you through each step and waits for you. Your sums are always checked by Sabi's calculator.</p>
+          <p className="lede">Sabi explains any topic on a live canvas. Ask a question, watch ideas take shape, or practise everyday skills at your own pace.</p>
         </div>
       </header>
 
+      <TopicComposer onSubmit={onExplore} />
       <div className="home-grid">
         <section className="home-main" aria-label="Lessons">
           {saved && !saved.finished && (
@@ -50,7 +52,7 @@ export function Home({ server, prefs, setPrefs, onStart, onOpenReplay }: { serve
             </button>
           )}
 
-          <h2 className="section-title">Lessons</h2>
+          <h2 className="section-title">Guided practice</h2>
           <div className="lesson-cards">
             <article className="lesson-card featured">
               <div className="lc-art" aria-hidden><Receipt size={26} /></div>

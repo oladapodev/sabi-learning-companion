@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { beatLine, exploreMessages } from './explore.mjs';
+import { publicDemoLimit } from './publicLimits.mjs';
 import { buildVoiceMatrix, parseYarnVoices, AZURE_VOICES } from '../shared/languages.mjs';
 import { validateOps, actionToOps } from '../shared/ops.mjs';
 import { checkSentence, parseAction, takeSentences, systemPrompt, BLOCKED_REPLACEMENT } from '../shared/guard.mjs';
@@ -81,7 +83,7 @@ let yarnChain = Promise.resolve();
 // Last YarnGPT problem, shown to the learner (e.g. out of credits). Cleared on the next success.
 let yarnProblem = null;
 // Audio cache: provider+voice+language+text hash → MP3 under ./cache/tts (git-ignored). Cached lines play instantly.
-const CACHE_DIR = path.resolve(process.env.SABI_TTS_CACHE || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cache', 'tts'));
+const CACHE_DIR = path.resolve(process.env.SABI_TTS_CACHE || (process.env.VERCEL ? '/tmp/sabi/tts' : path.join(root, 'cache', 'tts')));
 const cacheKey = (provider, voice, lang, text) => createHash('sha256').update([provider, voice, lang, text].join('\u0000')).digest('hex');
 const cachePath = (k) => path.join(CACHE_DIR, `${k}.mp3`);
 function yarnSerial(fn) { const p = yarnChain.then(fn, fn); yarnChain = p.catch(() => {}); return p; }
@@ -128,6 +130,11 @@ const azureVoiceParam = (v) => (AZURE_VOICES.some((a) => a.id === v) ? v : VOICE
 const esc = (s) => s.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 
 async function readJson(req, limit = 8192) {
+  if (req.body !== undefined) {
+    const encoded = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+    if (encoded.length > limit) throw new Error('too large');
+    return typeof req.body === 'string' ? JSON.parse(encoded || '{}') : req.body;
+  }
   let body = '';
   for await (const chunk of req) { body += chunk; if (body.length > limit) throw new Error('too large'); }
   return JSON.parse(body || '{}');
@@ -155,7 +162,7 @@ const ttsInfo = new Map(); // rid → { provider, voice, firstByteMs, fallbackRe
 const remember = (rid, info) => { if (!rid) return; ttsInfo.set(rid, info); if (ttsInfo.size > 200) ttsInfo.delete(ttsInfo.keys().next().value); };
 
 // Replay audio: every finished /api/tts response is kept by its request id so replays and video export can use it.
-const AUDIO_DIR = path.resolve(process.env.SABI_AUDIO_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'cache', 'audio'));
+const AUDIO_DIR = path.resolve(process.env.SABI_AUDIO_DIR || (process.env.VERCEL ? '/tmp/sabi/audio' : path.join(root, 'cache', 'audio')));
 const RID_OK = /^[a-z0-9]{6,40}$/;
 function keepAudio(rid, parts, complete) {
   // Partial MP3 frames are usable for an interrupted utterance, and its audio.end event limits playback.
@@ -223,9 +230,52 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
 
-const server = http.createServer(async (req, res) => {
+export async function requestHandler(req, res) {
   const url = new URL(req.url, 'http://local');
   try {
+    if (!publicDemoLimit(req, res, url)) return;
+    if (url.pathname === '/api/explore' && req.method === 'POST') {
+      const body = await readJson(req, 16000);
+      const { topic, messages } = exploreMessages(body);
+      if (!topic) { res.writeHead(400); return res.end('Please choose a topic.'); }
+      if (!PROVIDERS.length) { res.writeHead(503); return res.end('Live teaching is not configured. Try the practice lesson.'); }
+      res.writeHead(200, { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
+      res.flushHeaders?.();
+      const send = (type, data) => { if (!res.destroyed) res.write(JSON.stringify({ type, ...data }) + '\n'); };
+      const ac = new AbortController();
+      res.on('close', () => ac.abort());
+      const started = Date.now(); let emitted = 0;
+      for (const provider of PROVIDERS) {
+        if (ac.signal.aborted) break;
+        let buffer = '';
+        const pc = new AbortController();
+        const abort = () => pc.abort(); ac.signal.addEventListener('abort', abort, { once: true });
+        const timer = setTimeout(() => pc.abort(), 22000);
+        const emit = (line) => {
+          if (emitted >= 8) return;
+          const beat = beatLine(line);
+          if (beat) { if (!emitted) send('first', { ms: Date.now() - started }); emitted++; send('beat', beat); }
+        };
+        try {
+          send('provider', { name: provider.name, model: provider.model });
+          await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 1600 } }, messages, pc.signal, (delta) => {
+            buffer += delta;
+            if (buffer.length > 24000) throw new Error('Explanation exceeded its limit');
+            let nl;
+            while ((nl = buffer.indexOf('\n')) >= 0) { emit(buffer.slice(0, nl)); buffer = buffer.slice(nl + 1); }
+          });
+          if (buffer.trim()) emit(buffer);
+          if (!emitted) throw new Error('No valid teaching beats received');
+          send('done', { provider: provider.name, model: provider.model, ms: Date.now() - started, blocked: 0 });
+          return res.end();
+        } catch {
+          if (emitted || ac.signal.aborted) break;
+          send('fallback', { from: provider.name, reason: 'The teacher is busy. Trying the backup.' });
+        } finally { clearTimeout(timer); ac.signal.removeEventListener('abort', abort); }
+      }
+      if (!res.destroyed) { send('error', { message: emitted ? 'The explanation was interrupted. Ask Sabi to continue.' : 'The teacher could not answer right now. Try again, or open the practice lesson.' }); res.end(); }
+      return;
+    }
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
       return res.end(JSON.stringify({ primary: ELEVEN_KEY ? { provider: 'elevenlabs', model: ELEVEN_PRIMARY_MODEL, female: (({ name, accent }) => ({ name, accent }))(elVoice('female')), male: (({ name, accent }) => ({ name, accent }))(elVoice('male')) } : null, azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
@@ -450,7 +500,11 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404); res.end('not found');
   } catch (e) {
     console.error('[server]', e.message);
-    if (!res.headersSent) { res.writeHead(500); res.end('server error'); }
+    if (!res.headersSent) { res.writeHead(e.message === 'too large' ? 413 : e instanceof SyntaxError ? 400 : 500); res.end(e.message === 'too large' ? 'Request is too large.' : e instanceof SyntaxError ? 'Invalid request.' : 'server error'); }
+    else if (!res.writableEnded) res.end();
   }
-});
-server.listen(PORT, '127.0.0.1', () => console.log(`Sabi API on http://127.0.0.1:${PORT} (azure ${KEY && REGION ? 'configured' : 'not configured'})${SERVE_DIST ? ' serving dist/' : ''}`));
+}
+export const server = http.createServer(requestHandler);
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.listen(PORT, process.env.HOST || '127.0.0.1', () => console.log(`Sabi API on http://127.0.0.1:${PORT} (azure ${KEY && REGION ? 'configured' : 'not configured'})${SERVE_DIST ? ' serving dist/' : ''}`));
+}
