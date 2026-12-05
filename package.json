@@ -1,7 +1,7 @@
 {
   "name": "sabi",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n web,api \"vite\" \"node server/index.mjs\"",

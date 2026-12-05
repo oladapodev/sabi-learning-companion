@@ -153,13 +153,20 @@ function remember(win, key) {
 }
 
 // ---------- loading the web app (with the offline fallback) ----------
-async function serverUp() {
-  try {
-    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 3000);
-    const r = await net.fetch(server() + '/', { signal: ac.signal, bypassCustomProtocolHandlers: true }).finally(() => clearTimeout(t));
-    const html = /text\/html/.test(r.headers.get('content-type') || '');
-    return r.ok && html ? { ok: true } : { ok: false, why: r.ok ? 'it does not serve the Sabi pages (start it with --serve-dist)' : `it answered ${r.status}` };
-  } catch (e) { return { ok: false, why: 'it does not answer' }; }
+/** How long the server gets to answer: a local one is instant; a website on a slow line can take several seconds. */
+const serverWaitMs = (url) => { try { return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname) ? 3000 : 15000; } catch { return 3000; } };
+async function serverUp(tries = 2) {
+  let why = 'it does not answer';
+  for (let i = 0; i < tries; i++) {
+    try {
+      const ac = new AbortController(); const t = setTimeout(() => ac.abort(), serverWaitMs(server()));
+      const r = await net.fetch(server() + '/', { signal: ac.signal, bypassCustomProtocolHandlers: true }).finally(() => clearTimeout(t));
+      const html = /text\/html/.test(r.headers.get('content-type') || '');
+      if (r.ok && html) return { ok: true };
+      return { ok: false, why: r.ok ? 'it does not serve the Sabi pages (start it with --serve-dist)' : `it answered ${r.status}` };
+    } catch (e) { why = 'it does not answer'; }
+  }
+  return { ok: false, why };
 }
 async function loadWeb(win, which) {
   if (!win || win.isDestroyed()) return;

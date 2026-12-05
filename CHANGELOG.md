@@ -2,6 +2,10 @@
 
 What changed for the person using Sabi. Newest first.
 
+## 0.2.2 — December 2026
+
+- The installed app waits longer for the website on a slow connection and tries twice, instead of saying it cannot reach Sabi after 3 seconds.
+
 ## 0.2.1 — December 2026
 
 - **A website:** Sabi is at sabi.oladapo.dev. The landing page is rewritten: it shows a real class, what the desktop app does, and where to download it for Linux and Windows.
