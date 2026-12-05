@@ -2,6 +2,13 @@
 
 What changed for the person using Sabi. Newest first.
 
+## 0.2.1 — December 2026
+
+- **A website:** Sabi is at sabi.oladapo.dev. The landing page is rewritten: it shows a real class, what the desktop app does, and where to download it for Linux and Windows.
+- **The installed app works on its own:** it opens Sabi from the website, so no server has to run on your computer.
+- Accounts are closed on the website for now (it has no storage that lasts yet). Classes work without one.
+- The `.deb` now asks for the picture library the app needs (`python3-pil`).
+
 ## 0.2.0 — December 2026
 
 The first version of Sabi as a product: a teacher for any topic, and a desktop app that teaches you your own computer.

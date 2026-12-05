@@ -1,7 +1,7 @@
 // The Sabi landing page, flat ink. Black and white, lots of space, a few large parts. The colour of
 // the chosen field of study is the one accent. Sabi lives in the logo and inside the lesson card.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowDown, ArrowRight, Menu, X } from 'lucide-react';
 import { FIELDS, type FieldId } from '../../shared/fields.mjs';
 import { Sabi } from '../app/Sabi';
 import { LessonCard } from './LessonCard';
@@ -13,10 +13,12 @@ import { FieldIcon } from './icons';
 import { reducedMotion } from './fx';
 import { setupPage } from './motion';
 import { TraceHeading } from './Heading';
+import { Shots } from './Shots';
+import { Desk, GetApp } from './Desk';
 import './landing.css';
 
 type Props = { onOpenApp: () => void; onAsk: (topic: string) => void; onSignIn?: () => void };
-const LINKS: Array<[string, string]> = [['lp-how', 'How it works'], ['lp-fields', 'Fields'], ['lp-start', 'Daily classes']];
+const LINKS: Array<[string, string]> = [['lp-how', 'How it works'], ['lp-desk', 'On your computer'], ['lp-get', 'Download']];
 
 export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -76,9 +78,15 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
       <main>
         <header id="lp-top" className="hx">
           <div className="lp-wrap">
-            <TraceHeading as="h1" fill now className="hx-h1" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={0} />
+            {/* one line on a wide screen so the picture of the app shows without scrolling; two lines on a narrow one */}
+            <TraceHeading as="h1" fill now className="hx-h1 wide" lines={[[['Learn '], ['anything', true], [' you want.']]]} size={0} />
+            <TraceHeading as="h1" fill now className="hx-h1 tall" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={0} />
             <div className="g12 hx-row">
-              <p className="hx-sub">Ask a question. Sabi explains it out loud, draws it and writes the key points.</p>
+              <div className="hx-sub">
+                <p>Sabi is a teacher. Ask it anything. It teaches a class out loud, draws it on a board and writes the key points.</p>
+                <p>On your computer, it shows you how to use your apps.</p>
+                <button type="button" className="hx-get" onClick={() => jump('lp-get')}>Get the app for your computer <ArrowDown size={16} aria-hidden /></button>
+              </div>
               <div className="hx-act">
                 <Ask id="lp-ask-1" onAsk={onAsk} onFocus={() => setAuto(false)} placeholder={field.examples[0]} />
                 <div className="hx-fields" role="group" aria-label="Fields of study">
@@ -92,18 +100,25 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
             </div>
           </div>
           <div className="lp-wrap hx-card">
-            <LessonCard fieldId={field.id} auto={auto} onNext={next} />
+            <Shots />
           </div>
         </header>
 
         <How />
+        <div className="lp-wrap hx-live">
+          <p className="hx-live-h">Watch a short class. Pick a field above to change it.</p>
+          <LessonCard fieldId={field.id} auto={auto} onNext={next} />
+        </div>
+        <Desk onGet={() => jump('lp-get')} />
         <Bento onPick={onPick} />
+        <GetApp onOpenApp={onOpenApp} />
         <Closing onAsk={onAskStable} onAccount={onAccount} />
       </main>
 
       <footer className="ft">
         <div className="lp-wrap ft-in">
           <span className="nv-logo"><span className="ui-sabi-chip nv-chip"><Sabi state="idle" /></span><b>Sabi</b></span>
+          <span className="ft-links">{LINKS.map(([id, label]) => <button key={id} type="button" onClick={() => jump(id)}>{label}</button>)}</span>
           <span className="ft-note">AI can make mistakes. Check important facts.</span>
         </div>
       </footer>

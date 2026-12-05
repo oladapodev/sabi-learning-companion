@@ -31,8 +31,8 @@ export const Closing = memo(function Closing({ onAsk, onAccount }: { onAsk: (q: 
         <TraceHeading className="sec-h center" size={72} lines={[[['What do you want to '], ['learn', true], ['?']]]} />
         <Ask id="lp-ask-2" onAsk={onAsk} placeholder="Type your question" />
         <ul className="cl-also">
-          <li><svg viewBox="0 0 32 32" aria-hidden><rect className="ink" x="6" y="5" width="20" height="23" rx="4" /><path className="ink" d="M11 12 H21 M11 18 H18" /></svg><span>Your classes and notes are saved on this device.</span></li>
-          <li><svg viewBox="0 0 32 32" aria-hidden><rect className="ink" x="4" y="6" width="24" height="16" rx="3" /><path className="ink" d="M11 27 H21 M18 12 L22 18 L19 18 L20 21" /></svg><span>On a computer, Sabi can point at your screen: <code>npm run desktop</code></span></li>
+          <li><svg viewBox="0 0 32 32" aria-hidden><rect className="ink" x="6" y="5" width="20" height="23" rx="4" /><path className="ink" d="M11 12 H21 M11 18 H18" /></svg><span>Sign in to keep your classes on every device.</span></li>
+          <li><svg viewBox="0 0 32 32" aria-hidden><rect className="ink" x="4" y="6" width="24" height="16" rx="3" /><path className="ink" d="M11 27 H21 M18 12 L22 18 L19 18 L20 21" /></svg><span>On a computer, Sabi can teach you your apps. The app is free.</span></li>
         </ul>
       </div>
     </section>

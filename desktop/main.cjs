@@ -9,6 +9,8 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const { createReplay } = require('./replay.cjs');
+// An installed app has no keys and no local server: it opens Sabi from the website. (A saved address or SABI_SERVER wins.)
+if (app.isPackaged && !process.env.SABI_DEFAULT_SERVER) process.env.SABI_DEFAULT_SERVER = 'https://sabi.oladapo.dev';
 const { createSettings, STOP_KEYS, cleanServer } = require('./lib/settings.cjs');
 const { createHistory } = require('./lib/history.cjs');
 const { createBrain } = require('./lib/brain.cjs');

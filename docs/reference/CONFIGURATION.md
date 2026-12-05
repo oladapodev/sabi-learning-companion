@@ -42,6 +42,7 @@ With no voice key the app falls back to the browser's own speech.
 | `SABI_MEDIA` | on | set to `off` to turn off fetching facts and pictures (offline tests) |
 | `SABI_HELPER_RATE` | `60` | helper calls allowed per minute |
 | `SABI_PUBLIC_DEMO` | off | `1` turns on extra limits for a public demo deployment (`server/publicLimits.mjs`) |
+| `SABI_ACCOUNTS` | open, except on Vercel | `off` closes sign-up and sign-in with a plain message (for a host without storage that lasts); `on` opens them |
 | `SABI_DEBUG` | off | more server logging |
 
 Start the server with `--serve-dist` to also serve the built web app (the desktop app needs this).
@@ -54,7 +55,8 @@ Environment (mostly for testing):
 
 | Name | What it does |
 |---|---|
-| `SABI_SERVER` | the Sabi server to load, overriding the setting (default `http://127.0.0.1:8787`) |
+| `SABI_SERVER` | the Sabi server to load, overriding the setting |
+| `SABI_DEFAULT_SERVER` | the server used when none was ever saved: the website for an installed app, `http://127.0.0.1:8787` for a checkout |
 | `SABI_DRY=1` | input is logged, never sent; pictures come from a file. For tests on a throwaway display |
 | `SABI_SIM=1` | a pretend desktop inside the app, for tests without any real app |
 | `SABI_HELPER_HOME` | another folder for settings, history and the log |

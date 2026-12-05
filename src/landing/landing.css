@@ -56,8 +56,10 @@
 .nv-sheet-end { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 
 /* ---------- hero: the headline spans the row; sub on the left, the ask on the right ---------- */
-.hx { padding-top: clamp(40px, 6vw, 88px); }
-.hx-row { margin-top: clamp(40px, 5vw, 64px); align-items: start; }
+.hx { padding-top: clamp(32px, 4vw, 56px); }
+.hx-h1.tall { display: none; }
+@media (max-width: 900px) { .hx-h1.wide { display: none; } .hx-h1.tall { display: block; } }
+.hx-row { margin-top: clamp(32px, 3.4vw, 48px); align-items: start; }
 .hx-sub { grid-column: 1 / span 5; font-size: 22px; line-height: 1.45; color: var(--text-2); padding-top: 12px; }
 .hx-act { grid-column: 7 / span 6; }
 .lp-ask { max-width: 640px; }
@@ -67,7 +69,68 @@
 .lp .ui-field-chip[data-field='business'] { --field: var(--c-yellow); } .lp .ui-field-chip[data-field='computer'] { --field: var(--c-violet); }
 .lp .ui-field-chip[data-field='language'] { --field: var(--c-pink); } .lp .ui-field-chip[data-field='health'] { --field: var(--c-red); }
 .lp .ui-field-chip[data-field='history'] { --field: var(--c-orange); } .lp .ui-field-chip[data-field='life'] { --field: var(--c-cyan); }
-.hx-card { margin-top: clamp(64px, 8vw, 104px); }
+.hx-card { margin-top: clamp(40px, 4.4vw, 60px); }
+.hx-sub p + p { margin-top: 14px; }
+.hx-get { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; font: 650 16px var(--font-text); color: var(--text); border-bottom: 2px solid var(--field); padding-bottom: 3px; transition: gap .2s var(--ease-out), border-color .5s; }
+.hx-get:hover { gap: 12px; }
+.hx-live { margin-top: clamp(56px, 7vw, 96px); }
+.hx-live-h { margin-bottom: 20px; font-size: 17px; color: var(--text-2); text-align: center; }
+
+/* ---------- the hero picture: a real class, and the ring that names what is happening ---------- */
+.sh { margin: 0; }
+.sh-frame { position: relative; border-radius: 28px; border: 1px solid var(--hair-2); background: var(--s1); clip-path: inset(0 0 100% 0 round 28px); transition: clip-path .9s cubic-bezier(.2, .7, .2, 1); }
+.sh.seen .sh-frame { clip-path: inset(-60px -8px -8px -8px round 28px); }
+.sh-frame img { display: block; width: 100%; height: auto; border-radius: 27px; }
+.sh-ring { position: absolute; box-sizing: border-box; border: 3px solid var(--c-yellow); border-radius: 16px; background: color-mix(in srgb, var(--c-yellow) 12%, transparent); opacity: 0; transition: left .7s var(--ease-spring), top .7s var(--ease-spring), width .7s var(--ease-spring), height .7s var(--ease-spring), opacity .3s .7s; pointer-events: none; }
+.sh.seen .sh-ring { opacity: 1; }
+.sh-ring b { position: absolute; left: -3px; bottom: calc(100% + 8px); padding: 6px 12px; border-radius: 12px; background: var(--c-yellow); color: #0A0A0B; font: 700 14px/1.2 var(--font-text); white-space: nowrap; animation: sh-tag .45s var(--ease-spring) backwards; transform-origin: 0 100%; }
+@keyframes sh-tag { from { scale: .5; opacity: 0; } }
+.sh-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.sh-list button { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 0 20px; border-radius: 18px; background: var(--s1); font: 600 16px var(--font-text); color: var(--text-2); text-align: left; transition: background .2s, color .2s; }
+.sh-list button:hover { color: var(--text); background: var(--s2); }
+.sh-list button i { flex-shrink: 0; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--s3); color: var(--text); font: 800 14px var(--font-display); font-style: normal; transition: background .2s, color .2s; }
+.sh-list button[aria-pressed='true'] { color: var(--text); background: var(--s2); }
+.sh-list button[aria-pressed='true'] i { background: var(--c-yellow); color: #0A0A0B; }
+
+/* ---------- on your computer ---------- */
+.dk { margin-top: 56px; align-items: center; }
+.dk-text { grid-column: 1 / span 5; }
+.dk-ways { display: grid; gap: 28px; }
+.dk-ways li { display: grid; grid-template-columns: auto 1fr; gap: 20px; }
+.dk-ways li > span { font: 800 44px/1 var(--font-display); letter-spacing: -.04em; color: var(--field); min-width: 1.1ch; }
+.dk-ways h3 { font: 700 24px var(--font-display); letter-spacing: -.02em; }
+.dk-ways p { margin-top: 6px; font-size: 16.5px; color: var(--text-2); }
+.dk-safe { margin-top: 32px; padding: 16px 20px; border-radius: 16px; background: var(--s1); font-size: 15px; color: var(--text-2); }
+.dk-get { margin-top: 24px; gap: 10px; }
+.dk-pic { grid-column: 7 / span 6; position: relative; padding-bottom: 44px; }
+.dk-shot { display: block; width: 100%; height: auto; border-radius: 22px; border: 1px solid var(--hair-2); clip-path: inset(0 100% 0 0 round 22px); transition: clip-path .8s cubic-bezier(.2, .7, .2, 1); }
+.dk-pic.seen .dk-shot { clip-path: inset(0 0 0 0 round 22px); }
+.dk-bar { position: absolute; left: -28px; bottom: 0; width: min(78%, 440px); height: auto; scale: .2; opacity: 0; transform-origin: 8% 84%; transition: scale .6s .5s var(--ease-spring), opacity .2s .5s; }
+.dk-pic.seen .dk-bar { scale: 1; opacity: 1; }
+
+/* ---------- downloads ---------- */
+.dl-sub { margin-top: 20px; text-align: center; font-size: 19px; color: var(--text-2); }
+.dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 48px; }
+.dl-card { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 28px; border-radius: 28px; background: var(--s1); }
+.dl-card h3 { font: 800 34px var(--font-display); letter-spacing: -.035em; margin-bottom: 10px; }
+.dl-card p { margin-top: auto; padding-top: 10px; font-size: 14.5px; color: var(--text-3); }
+.dl-card[data-you] { background: var(--field); color: #0A0A0B; transition: background .5s; }
+.dl-card[data-you] p { color: rgba(10, 10, 11, .7); }
+.dl-you { align-self: flex-start; padding: 5px 12px; border-radius: 999px; background: #0A0A0B; color: #fff; font: 650 12.5px var(--font-text); }
+.dl-file { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 18px; border-radius: 18px; background: var(--bg); color: var(--text); text-align: left; text-decoration: none; transition: transform .15s var(--ease-out), background .2s; }
+.dl-file:hover { transform: translateY(-2px); }
+.dl-file:active { transform: scale(.98); }
+.dl-file svg { flex-shrink: 0; transition: transform .3s var(--ease-spring); }
+a.dl-file:hover svg { transform: translateY(3px); }
+.dl-file span { display: flex; flex-direction: column; min-width: 0; }
+.dl-file b { font: 700 17px var(--font-display); letter-spacing: -.01em; }
+.dl-file small { font-size: 13.5px; color: var(--text-3); }
+.dl-card[data-you] .dl-file { background: #0A0A0B; color: #fff; }
+.dl-card[data-you] .dl-file small { color: rgba(255, 255, 255, .62); }
+.dl-fine { margin-top: 24px; text-align: center; font-size: 14.5px; color: var(--text-3); }
+.ft-links { display: flex; gap: 20px; }
+.ft-links button { color: var(--text-2); transition: color .15s; }
+.ft-links button:hover { color: var(--text); }
 
 /* ---------- lesson card ---------- */
 .lc { overflow: clip; padding: 28px 32px 26px; border-radius: 28px; background: var(--s1); border: 1px solid var(--hair); }
@@ -200,4 +263,29 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .lp, .lp *, .lp *::before, .lp *::after { animation: none !important; transition: none !important; }
+}
+
+/* ---------- the newer parts on small screens, and without motion ---------- */
+@media (max-width: 1000px) {
+  .dk-text, .dk-pic { grid-column: 1 / -1; }
+  .dk-pic { margin-top: 48px; }
+  .dl { grid-template-columns: 1fr; }
+  .sh-list { grid-template-columns: 1fr; gap: 8px; }
+  .ft-links { display: none; }
+}
+@media (max-width: 760px) {
+  .sh-frame { border-radius: 16px; }
+  .sh.seen .sh-frame { clip-path: inset(-48px -4px -4px -4px round 16px); }
+  .sh-frame img { border-radius: 15px; }
+  .sh-ring { border-width: 2px; border-radius: 9px; }
+  .sh-ring b { font-size: 12px; padding: 4px 9px; border-radius: 9px; }
+  .sh-list button { min-height: 54px; font-size: 15px; }
+  .dk-ways li > span { font-size: 34px; }
+  .dk-bar { left: -6px; width: 88%; }
+  .dl-card { padding: 22px; border-radius: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-frame, .sh.seen .sh-frame, .dk-shot, .dk-pic.seen .dk-shot { clip-path: none; transition: none; }
+  .sh-ring, .dk-bar { transition: none; opacity: 1; scale: 1; }
+  .sh-ring b { animation: none; }
 }

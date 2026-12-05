@@ -23,7 +23,9 @@ const DEFAULTS = {
   pointer: { color: 'yellow', size: 'normal', ring: true },
   voice: false, onTop: false, startAs: 'app', useVision: true, realInput: 'ask',
   // APP_CONTRACT.md v2
-  hideOnTask: true, windowOnly: true, fitApp: true, server: 'http://127.0.0.1:8787',
+  hideOnTask: true, windowOnly: true, fitApp: true,
+  // an installed app opens Sabi from the website (main.cjs sets SABI_DEFAULT_SERVER when packaged); a checkout uses the local server
+  server: process.env.SABI_DEFAULT_SERVER || 'http://127.0.0.1:8787',
 };
 /** The Sabi server the windows load: http(s) only, no path, no credentials. Anything else -> the default. */
 function cleanServer(v) {

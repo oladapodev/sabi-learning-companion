@@ -24,6 +24,8 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+      - name: Python picture library (the control helper and one test use it)
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
       - name: Desktop tests
         working-directory: desktop
         run: |

@@ -2,7 +2,7 @@
   "name": "sabi-desktop",
   "productName": "Sabi",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Sabi teaches you anything and helps you use your computer.",
   "author": "Sabi",
   "homepage": "https://github.com/oladapodev/sabi",

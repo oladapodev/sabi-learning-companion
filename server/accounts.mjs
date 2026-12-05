@@ -33,7 +33,12 @@ export const __test = {
 };
 
 // ---------- plain-English messages ----------
+/** Accounts need storage that lasts. A hosted deployment without it (Vercel's /tmp) keeps them closed, so nobody
+ * makes an account that disappears. SABI_ACCOUNTS=on|off decides; without it, closed on Vercel and open elsewhere. */
+export const accountsOpen = () => (process.env.SABI_ACCOUNTS ? process.env.SABI_ACCOUNTS !== 'off' : !process.env.VERCEL);
+
 const MSG = {
+  closed: 'Accounts are not open on this website yet. You can use Sabi without one.',
   badLogin: 'Email or password is not correct.',
   emailTaken: 'That email already has an account. Sign in instead.',
   badEmail: 'Please enter a valid email address.',
@@ -313,6 +318,8 @@ async function handle(req, res, sub) {
     const { auth, owner, guest } = identify(req, res, s, t);
     return sendJson(res, 200, meFor(s, auth?.user, owner, guest, t));
   }
+
+  if (!accountsOpen() && (route === 'POST /signup' || route === 'POST /login' || sub.startsWith('/link/'))) throw new HttpError(503, MSG.closed);
 
   if (route === 'POST /signup') {
     const ip = clientIp(req);

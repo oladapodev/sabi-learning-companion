@@ -37,5 +37,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      - name: Python picture library (the control helper and one test use it)
+        run: sudo apt-get update && sudo apt-get install -y python3-pil
       - run: npm ci
       - run: npm test

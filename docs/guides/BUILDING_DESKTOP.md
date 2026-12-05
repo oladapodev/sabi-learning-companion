@@ -2,7 +2,7 @@
 
 The desktop app is `desktop/` (Electron, packaged with electron-builder; config in `desktop/electron-builder.yml`).
 
-One thing to know first: **the app contains no AI keys, so it needs a Sabi server.** It loads its interface from the server set in Computer → Settings (or `SABI_SERVER`), `http://127.0.0.1:8787` by default. On your own machine that is `npm start` in the repo. For other people's machines you need a hosted server; that is not set up yet (see [Status](../STATUS.md)).
+One thing to know first: **the app contains no AI keys, so it needs a Sabi server.** An installed app opens Sabi from the website (`https://sabi.oladapo.dev`). A checkout run with `npm run desktop` uses the local server, `http://127.0.0.1:8787` (`npm start` in the repo). Either can be changed in Computer → Settings or with `SABI_SERVER`.
 
 ## Run without building (development)
 
@@ -60,8 +60,7 @@ The installer appears in `desktop\dist\`.
 
 ### After installing on Windows
 
-1. Start a Sabi server somewhere the PC can reach. On the same PC: in the repo root, `npm install`, copy `.env.example` to `.env`, add a key, `npm start`.
-2. Open Sabi. If the server is not at `http://127.0.0.1:8787`, set its address in Computer → Settings, or start Sabi with the environment variable `SABI_SERVER`.
+Open Sabi. It loads from the website, so it needs the internet. To use your own server instead, set its address in Computer → Settings, or start Sabi with the environment variable `SABI_SERVER`.
 
 ### What to expect on Windows today
 

@@ -40,6 +40,8 @@ export interface ServerStatus {
   azure: boolean;
   voice?: string;
   ai?: Array<{ name: string; model: string }>;
+  /** false on a website where accounts are closed (no storage that lasts): the sign-in buttons are hidden. */
+  accounts?: boolean;
 }
 export interface Prefs { gender: 'female' | 'male'; rate: number; theme: 'light' | 'dark'; aiOn: boolean; board: BoardBg; level: Level; look: Look; way: Way; askFirst: boolean;
   /** About the learner, from the first-time questions (#/start). See src/lib/profile.ts. */
@@ -75,7 +77,7 @@ function AppRoutes() {
 
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* private mode */ } document.documentElement.dataset.theme = prefs.theme; }, [prefs]);
   useEffect(() => {
-    fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); setOnline(true); }).catch(() => { setServer({ azure: false }); setOnline(false); });
+    fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); setOnline(true); if (s?.accounts === false) document.documentElement.dataset.accounts = 'off'; }).catch(() => { setServer({ azure: false }); setOnline(false); });
     fetch('/api/warm').catch(() => {});
   }, []);
 

@@ -1,6 +1,6 @@
 # Status
 
-Version 0.2.0, December 2026. This page says what works, how we know, and what does not. "Verified" always says where: a claim checked only in a test desktop is not a claim about a real one.
+Version 0.2.1, December 2026. This page says what works, how we know, and what does not. "Verified" always says where: a claim checked only in a test desktop is not a claim about a real one.
 
 ## Tests
 
@@ -22,7 +22,7 @@ Version 0.2.0, December 2026. This page says what works, how we know, and what d
 | Sign in with your browser | works in tests; not tried in the real desktop app |
 | Guided lesson and replay screens | work; not reviewed since the redesign |
 | Phone layout | built; not tested on real phones |
-| Hosting | not set up. Accounts use SQLite on local disk; a hosted deployment needs a persistent disk or another store |
+| Hosting | the web app and API run at sabi.oladapo.dev (Vercel). Accounts are closed there: the host has no storage that lasts, so sign-up waits for a real database. Guests' daily credits can reset when the host restarts |
 
 Known: the ElevenLabs key in use returns 401, so the voice falls back to Azure.
 

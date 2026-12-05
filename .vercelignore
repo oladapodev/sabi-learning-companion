@@ -8,6 +8,10 @@ design/screens
 design/reference
 demo
 coverage
+desktop
+docs
+e2e
+tests
 desktop/node_modules
 *.log
 

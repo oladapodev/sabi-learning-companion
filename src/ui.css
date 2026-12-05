@@ -144,4 +144,6 @@
 .ui-empty b { font: 650 18px var(--font-display); color: var(--text); letter-spacing: -.02em; }
 .ui-sheet { background: var(--s1); border: 1px solid var(--hair-2); border-radius: var(--r-panel); }
 
+/* A website where accounts are closed: no sign-in buttons (the server also refuses, with a plain message). */
+html[data-accounts='off'] :is(.nv-text, .cl-acc, .ax-signin, .nv-sheet-end > .ui-btn:not(.primary)) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .ui-btn, .ui-card, .ui-chip, .ui-field-chip, .ui-ask-send { transition: none !important; } }

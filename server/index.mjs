@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beatLine, planLine, planApproach, exploreMessages, createClassState, MAX_BEATS, planMessages, parsePlan } from './explore.mjs';
-import { accountRoutes, chargeForClass } from './accounts.mjs';
+import { accountRoutes, chargeForClass, accountsOpen } from './accounts.mjs';
 import { mediaRoutes, findSummary, resolveBeatMedia, findImage, topicQuery } from './media.mjs';
 import { publicDemoLimit } from './publicLimits.mjs';
 import { helperRoutes } from './helper.mjs';
@@ -357,7 +357,7 @@ export async function requestHandler(req, res) {
     }
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
-      return res.end(JSON.stringify({ primary: ELEVEN_KEY ? { provider: 'elevenlabs', model: ELEVEN_PRIMARY_MODEL, female: (({ name, accent }) => ({ name, accent }))(elVoice('female')), male: (({ name, accent }) => ({ name, accent }))(elVoice('male')) } : null, azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
+      return res.end(JSON.stringify({ accounts: accountsOpen(), primary: ELEVEN_KEY ? { provider: 'elevenlabs', model: ELEVEN_PRIMARY_MODEL, female: (({ name, accent }) => ({ name, accent }))(elVoice('female')), male: (({ name, accent }) => ({ name, accent }))(elVoice('male')) } : null, azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
     }
     // AI tutor: streamed, sentence-validated replies as Server-Sent Events.
     if (url.pathname === '/api/tutor' && req.method === 'POST') {

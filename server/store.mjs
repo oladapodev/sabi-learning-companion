@@ -11,7 +11,9 @@ let sqlite = null;
 try { sqlite = await import('node:sqlite'); } catch { sqlite = null; }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const defaultDataDir = () => path.resolve(process.env.SABI_DATA_DIR || path.join(root, 'data'));
+// On Vercel only /tmp can be written, and it does not last: fine for a guest's daily credits, not for accounts
+// (see accountsOpen in accounts.mjs).
+export const defaultDataDir = () => path.resolve(process.env.SABI_DATA_DIR || (process.env.VERCEL ? '/tmp/sabi/data' : path.join(root, 'data')));
 
 // Versioned migrations. PRAGMA user_version holds the number of migrations applied. Only ever append.
 const MIGRATIONS = [
