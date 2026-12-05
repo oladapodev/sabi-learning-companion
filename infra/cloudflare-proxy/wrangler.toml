@@ -1,0 +1,14 @@
+# The public address of Sabi, on Cloudflare: https://sabi.oladapo.dev
+# A Worker with a custom domain (Cloudflare makes the DNS record and the certificate itself) that passes every
+# request on to the deployment. See README.md in this folder.
+name = "sabi-site"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+account_id = "eedfbfafc0fb362af6380bb4c1286c7b"
+workers_dev = false
+routes = [{ pattern = "sabi.oladapo.dev", custom_domain = true }]
+
+[vars]
+UPSTREAM = "https://sabi-three-chi.vercel.app"
+
+# PROXY_KEY is a secret (wrangler secret put PROXY_KEY). The same value is SABI_PROXY_KEY on the server.

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beatLine, planLine, planApproach, exploreMessages, createClassState, MAX_BEATS, planMessages, parsePlan } from './explore.mjs';
 import { accountRoutes, chargeForClass, accountsOpen } from './accounts.mjs';
+import { fromProxy } from './proxy.mjs';
 import { mediaRoutes, findSummary, resolveBeatMedia, findImage, topicQuery } from './media.mjs';
 import { publicDemoLimit } from './publicLimits.mjs';
 import { helperRoutes } from './helper.mjs';
@@ -278,6 +279,7 @@ function watchResponse(res, url) {
 }
 
 export async function requestHandler(req, res) {
+  fromProxy(req); // through our own proxy: the visitor's address and the public host are put back first
   const url = new URL(req.url, 'http://local');
   watchResponse(res, url);
   try {

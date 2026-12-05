@@ -1,6 +1,8 @@
 # Sabi
 
-**Learn anything you want.** Sabi is a teacher that explains any topic out loud while it builds the lesson on a board, and a desktop app that teaches you how to use the software on your own computer.
+**Learn anything you want.** · [sabi.oladapo.dev](https://sabi.oladapo.dev) · [downloads](https://github.com/oladapodev/sabi-releases/releases/latest)
+
+Sabi is a teacher that explains any topic out loud while it builds the lesson on a board, and a desktop app that teaches you how to use the software on your own computer.
 
 | | |
 |---|---|
@@ -66,6 +68,7 @@ shared/     code used by both: Sabi the character, drawings, diagrams, fields of
 desktop/    the desktop app (Electron): windows, the engine that sees and controls the computer,
             the screen readers for Linux and Windows, packaging
 api/        the wrapper that runs the server on Vercel
+infra/      the Cloudflare Worker on the public address (sabi.oladapo.dev)
 tests/      unit tests for src/ and server/
 e2e/        browser tests
 docs/       everything written down: product, architecture, guides, reference, design, history

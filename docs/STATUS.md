@@ -22,7 +22,7 @@ Version 0.2.3, December 2026. This page says what works, how we know, and what d
 | Sign in with your browser | works in tests; not tried in the real desktop app |
 | Guided lesson and replay screens | work; not reviewed since the redesign |
 | Phone layout | built; not tested on real phones |
-| Hosting | the web app and API run at sabi.oladapo.dev (Vercel). Accounts are closed there: the host has no storage that lasts, so sign-up waits for a real database. Guests' daily credits can reset when the host restarts |
+| Hosting | the web app and API run at https://sabi.oladapo.dev (Vercel, behind a Cloudflare Worker on the domain). Accounts are closed there: the host has no storage that lasts, so sign-up waits for a real database. Guests' daily credits can reset when the host restarts |
 
 Known: the ElevenLabs key in use returns 401, so the voice falls back to Azure.
 

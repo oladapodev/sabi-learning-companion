@@ -42,6 +42,7 @@ With no voice key the app falls back to the browser's own speech.
 | `SABI_MEDIA` | on | set to `off` to turn off fetching facts and pictures (offline tests) |
 | `SABI_HELPER_RATE` | `60` | helper calls allowed per minute |
 | `SABI_PUBLIC_DEMO` | off | `1` turns on extra limits for a public demo deployment (`server/publicLimits.mjs`) |
+| `SABI_PROXY_KEY` | none | the key shared with the Cloudflare Worker on the public address (`infra/cloudflare-proxy`). With it, the server trusts that proxy's word on the visitor's address, country and the public host name. Without it nothing of the kind is trusted |
 | `SABI_ACCOUNTS` | open, except on Vercel | `off` closes sign-up and sign-in with a plain message (for a host without storage that lasts); `on` opens them |
 | `SABI_DEBUG` | off | more server logging |
 

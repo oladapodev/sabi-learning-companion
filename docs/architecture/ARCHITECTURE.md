@@ -69,6 +69,8 @@ Electron. It has no interface of its own: its windows load the web app from the 
 
 ## Deploying the web side
 
+The website is **https://sabi.oladapo.dev**. The domain is on Cloudflare: a small Worker (`infra/cloudflare-proxy`) is attached to that name and passes every request on to the deployment on Vercel, telling the server who the visitor really is with a shared key (`server/proxy.mjs`).
+
 `api/index.mjs` wraps the server for Vercel (`vercel.json`). Accounts use SQLite on local disk, so a hosted deployment needs a persistent disk or a different store; that work is not done (see [Status](../STATUS.md)).
 
 ## Design choices worth knowing
