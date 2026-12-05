@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import { account, type AccountUser, type Credits, type Me } from '../lib/account';
 import { startSync, stopSync } from '../lib/sync';
 
@@ -58,16 +59,19 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const r = await account.signIn(email, password);
     if (!r.ok) return { ok: false, error: r.error };
+    track('login', { method: 'password' });
     seq.current++; take(r); return { ok: true };
   }, [take]);
   const signUp = useCallback(async (name: string, email: string, password: string): Promise<AuthResult> => {
     const r = await account.signUp(name, email, password);
     if (!r.ok) return { ok: false, error: r.error };
+    track('signup');
     seq.current++; take(r); return { ok: true };
   }, [take]);
   const signOut = useCallback(async (): Promise<AuthResult> => {
     const r = await account.signOut();
     if (!r.ok) return { ok: false, error: r.error };
+    track('logout');
     setMe((m) => (m ? { ...m, user: null } : m));
     await refresh();
     return { ok: true };

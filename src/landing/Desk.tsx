@@ -1,5 +1,6 @@
 // "On your computer": what the desktop app does, and where to get it for each kind of computer.
 import { memo, useEffect, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import { ArrowDown, ArrowRight, Download } from 'lucide-react';
 import { watch } from './fx';
 import { TraceHeading } from './Heading';
@@ -48,7 +49,7 @@ export const GetApp = memo(function GetApp({ onOpenApp, os }: { onOpenApp: () =>
     </li>
   );
   const File = ({ file, label, note }: { file: 'appImage' | 'deb' | 'windows'; label: string; note: string }) => (
-    <a className="dl-file" href={fileUrl(file)} download><Download size={18} aria-hidden /><span><b>{label}</b><small>{note}</small></span></a>
+    <a className="dl-file" href={fileUrl(file)} download onClick={() => track('download_clicked', { file, from: 'downloads' })}><Download size={18} aria-hidden /><span><b>{label}</b><small>{note}</small></span></a>
   );
   return (
     <section id="lp-get" className="lp-sec">

@@ -89,6 +89,8 @@ Start at **[docs/README.md](docs/README.md)**.
 | [Development guide](docs/guides/DEVELOPMENT.md) | set up, run, test, debug |
 | [Building the desktop app](docs/guides/BUILDING_DESKTOP.md) | Linux and Windows installers |
 | [Releasing](docs/guides/RELEASING.md) | how a version is cut |
+| [Analytics and error tracking](docs/guides/ANALYTICS.md) | usage and error reports: switching them on, reading them |
+| [Telemetry reference](docs/reference/TELEMETRY.md) | every event Sabi reports, and what it never reports |
 | [Safety and privacy](docs/SAFETY_AND_PRIVACY.md) | what Sabi may do, what leaves the computer |
 | [Status](docs/STATUS.md) | what works, what does not |
 | [Changelog](CHANGELOG.md) | what changed in each version |

@@ -21,6 +21,7 @@ Everything written down about Sabi. If you are new, read in this order.
 - [Building the desktop app](guides/BUILDING_DESKTOP.md): installers for Linux and Windows.
 - [Releasing](guides/RELEASING.md): cutting a version.
 - [API reference](reference/API.md) and [Configuration](reference/CONFIGURATION.md).
+- [Analytics and error tracking](guides/ANALYTICS.md) and the [telemetry reference](reference/TELEMETRY.md): what Sabi reports about itself, and how to read it.
 - [Safety and privacy](SAFETY_AND_PRIVACY.md): the rules in code, and what data goes where.
 
 ## 4. Design

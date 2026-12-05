@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { track } from '../../lib/telemetry';
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { Sabi, type PersonaState } from '../Sabi';
 import { useAccount } from '../useAccount';
@@ -48,7 +49,7 @@ function useBrowserSignIn(onSignedIn: () => void) {
       if (Date.now() > r.expiresAt) { setState({ phase: 'stopped', message: 'The sign-in code ended. Try again.' }); return; }
       const c = await account.linkClaim(r.code);
       if (mine !== run.current) return;
-      if (c.ok && c.state === 'approved') { await refresh(); if (mine === run.current) onSignedIn(); return; }
+      if (c.ok && c.state === 'approved') { track('login', { method: 'browser_link' }); await refresh(); if (mine === run.current) onSignedIn(); return; }
       if (c.ok && c.state === 'refused') { setState({ phase: 'stopped', message: 'You said no in your browser. The app is not signed in.' }); return; }
       if (c.ok && c.state === 'expired') { setState({ phase: 'stopped', message: 'The sign-in code ended. Try again.' }); return; }
       // pending, or the network failed for a moment: ask again.

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import { ArrowLeft, Pause, Play, Square, MessageSquare, MoreHorizontal, Plus, Sun, Moon, MousePointer2, PenLine, X, RotateCcw, History } from 'lucide-react';
 import type { Prefs, ServerStatus } from '../App';
 import { Board, type Tool } from '../board/Board';
@@ -69,10 +70,12 @@ export function Explore({ initialTopic, prefs, setPrefs, server, onExit, onOpenR
     const ac = new AbortController();
     setSetup((v) => v && { ...v, loading: true, error: '' });
     const timer = setTimeout(async () => {
+      const asked = performance.now();
       try {
         const res = await fetch('/api/explore/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ac.signal, body: JSON.stringify({ topic: setup.topic, level, look, way, learner, note: setup.note || undefined, previous: setup.plan ?? undefined }) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : '');
+        if (!res.ok) { track('class_error', { stage: 'plan', status: res.status }); throw new Error(typeof data.error === 'string' ? data.error : ''); }
+        track('class_plan_shown', { ms: Math.round(performance.now() - asked) });
         setSetup((v) => v && { ...v, loading: false, plan: Array.isArray(data.plan) ? data.plan.slice(0, 6).map(String) : null, about: typeof data.about === 'string' ? data.about : '', sources: Array.isArray(data.sources) ? data.sources : [], pictures: Number(data.pictures) || 0 });
       } catch (e) {
         if (!ac.signal.aborted) setSetup((v) => v && { ...v, loading: false, error: (e as Error).message || 'Sabi could not make a plan now. You can still start the class.' });
@@ -94,7 +97,7 @@ export function Explore({ initialTopic, prefs, setPrefs, server, onExit, onOpenR
 
   const teach = (topic: string, extra?: { outline?: string[]; note?: string }) => { setSetup(null); void s.request(topic, undefined, false, extra); };
   const start = (topic: string) => { setNewTopic(false); setTopicText(''); setMenu(false); if (askFirst) setSetup(newSetup(topic)); else teach(topic); };
-  const ask = (q: string) => { if (s.topic) { setTab('chat'); void s.request(s.topic, q); } };
+  const ask = (q: string, kind: 'typed' | 'quick' = 'typed') => { if (s.topic) { track('class_question', { kind }); setTab('chat'); void s.request(s.topic, q); } };
   const exit = async () => { s.stop(); await s.persist(); onExit(); };
   const openReplay = async () => { setMenu(false); s.stop(); if (await s.persist()) onOpenReplay(s.replayId); };
   const jump = useCallback((n: { id: string; chapter: number; ref?: string | null }) => {
@@ -138,8 +141,8 @@ export function Explore({ initialTopic, prefs, setPrefs, server, onExit, onOpenR
       {tab === 'sources' && <SourcesList sources={s.sources} />}
     </div>
     {!s.limit && <div className="cx-compose">
-      {s.topic && !s.busy && tab === 'chat' && <div className="cx-quick">{QUICK.map((q) => <button key={q} type="button" className="ui-chip" onClick={() => ask(q)}>{q}</button>)}</div>}
-      <AskBox id="explore-question" label="Ask another question" sendLabel="Send follow-up" placeholder={s.topic ? 'Ask Sabi a question' : 'Start a class first'} compact disabled={!s.topic} onAsk={ask} />
+      {s.topic && !s.busy && tab === 'chat' && <div className="cx-quick">{QUICK.map((q) => <button key={q} type="button" className="ui-chip" onClick={() => ask(q, 'quick')}>{q}</button>)}</div>}
+      <AskBox id="explore-question" label="Ask another question" sendLabel="Send follow-up" placeholder={s.topic ? 'Ask Sabi a question' : 'Start a class first'} compact disabled={!s.topic} onAsk={(q) => ask(q)} />
     </div>}
   </aside>;
 
@@ -251,7 +254,7 @@ export function Explore({ initialTopic, prefs, setPrefs, server, onExit, onOpenR
     {side}
     {phone && open && <button type="button" className="cx-scrim" aria-label="Hide chat" tabIndex={-1} onClick={() => setSideOpen(false)} />}
     {phone && !empty && !s.limit && !open && <div className="cx-dock">
-      <AskBox id="explore-question-phone" label="Ask another question" sendLabel="Send follow-up" placeholder="Ask Sabi a question" compact onAsk={ask} />
+      <AskBox id="explore-question-phone" label="Ask another question" sendLabel="Send follow-up" placeholder="Ask Sabi a question" compact onAsk={(q) => ask(q)} />
     </div>}
   </div>;
 }

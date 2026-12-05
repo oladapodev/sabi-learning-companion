@@ -17,8 +17,10 @@ export interface HelperSettings {
   mode: Mode; speed: 'slow' | 'normal' | 'fast'; theme: 'dark' | 'light'; askWords: string[]; neverApps: string[]; stopKey: string;
   pointer: { color: string; size: 'small' | 'normal' | 'large'; ring: boolean }; voice: boolean; onTop: boolean; startAs: 'app' | 'bar'; useVision: boolean; realInput: 'ask' | 'yes' | 'no';
   hideOnTask?: boolean; windowOnly?: boolean; fitApp?: boolean;
+  /** Share usage and error reports from the desktop engine (docs/reference/TELEMETRY.md). */
+  telemetry?: boolean;
 }
-export interface DesktopState { platform: string; shape?: 'app' | 'bar'; server?: string; settings: HelperSettings; perms: { see: Perm; control: Perm; point: Perm }; task: Task | null; history: HistoryItem[]; browser: { on: boolean; imported: { signins: number; bookmarks: number } | null } }
+export interface DesktopState { platform: string; version?: string; shape?: 'app' | 'bar'; server?: string; settings: HelperSettings; perms: { see: Perm; control: Perm; point: Perm }; task: Task | null; history: HistoryItem[]; browser: { on: boolean; imported: { signins: number; bookmarks: number } | null } }
 /** How the small bar's window is laid out now (desktop/lib/bar-layout.cjs): the pill grows to `side` of Sabi's circle, the bubble goes up or down. */
 export interface BarInfo { open: boolean; side: 'left' | 'right'; up: boolean; width: number; bubble: number }
 interface Bridge { call: (name: string, payload?: unknown) => Promise<unknown>; on: (event: string, handler: (data: never) => void) => void }

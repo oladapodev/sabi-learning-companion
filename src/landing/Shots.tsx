@@ -3,6 +3,7 @@
 // Sabi draws on a computer screen) moves over the picture and names the parts.
 // The film and the pictures are made from the real app by scripts/landing-video.mjs and scripts/landing-shots.mjs.
 import { memo, useEffect, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import { Pause, Play } from 'lucide-react';
 import { reducedMotion, watch } from './fx';
 
@@ -56,11 +57,23 @@ export const Shots = memo(function Shots() {
     const t = setInterval(() => setAt((i) => (i + 1) % spots.length), 3000);
     return () => clearInterval(t);
   }, [auto, inView, spots.length]);
+  // How long the film was watched: one report when the page is left.
+  const watched = useRef(0);
+  useEffect(() => {
+    if (!playing) return;
+    const t0 = performance.now();
+    return () => { watched.current += (performance.now() - t0) / 1000; };
+  }, [playing]);
+  useEffect(() => {
+    const send = () => { if (watched.current >= 1) { track('film_played', { seconds: Math.round(watched.current) }); watched.current = 0; } };
+    addEventListener('pagehide', send);
+    return () => { removeEventListener('pagehide', send); send(); };
+  }, []);
   const s = spots[at % Math.max(1, spots.length)];
   return (
     <figure className={`sh ${seen ? 'seen' : ''}`} ref={box}>
       <div className="sh-tabs" role="tablist" aria-label="Screens of Sabi">
-        {VIEWS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === view} onClick={() => { setView(i); setAt(0); setAuto(!reducedMotion()); }}>{x.tab}</button>)}
+        {VIEWS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === view} onClick={() => { track('landing_tab', { tab: x.id }); setView(i); setAt(0); setAuto(!reducedMotion()); }}>{x.tab}</button>)}
       </div>
       <div className="sh-frame">
         <div className="sh-bar" aria-hidden><i /><i /><i /><span>Sabi</span></div>

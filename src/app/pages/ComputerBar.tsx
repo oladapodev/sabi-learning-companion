@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { track } from '../../lib/telemetry';
 import { ArrowLeft, ArrowRight, ArrowUp, Check, Crosshair, Maximize2, Square, X } from 'lucide-react';
 import type { Prefs } from '../../App';
 import { Sabi, type PersonaState } from '../Sabi';
@@ -59,7 +60,7 @@ export function ComputerBar({ prefs }: { prefs: Prefs }) {
 
   const open = async () => { const i = await quietCall<BarInfo>('bar.layout', { open: true }); if (i) setInfo(i); requestAnimationFrame(() => setShown(true)); };
   const close = () => { setShown(false); setTimeout(() => { void quietCall<BarInfo>('bar.layout', { open: false, bubble: 0 }).then((i) => i && setInfo(i)); }, CLOSE_MS); };
-  const toggle = () => { auto.current = false; if (shown) close(); else void open(); };
+  const toggle = () => { auto.current = false; track('bar_toggled', { open: !shown }); if (shown) close(); else void open(); };
 
   // Sabi's words that need more room than one line: an answer, a question, or what went wrong.
   const says = !t ? null
@@ -93,7 +94,7 @@ export function ComputerBar({ prefs }: { prefs: Prefs }) {
     setText('');
     if (L) void d.call('task.ask', { text: v });
     else if (q?.kind === 'text') void d.call('task.answer', { yes: true, text: v });
-    else void d.call('task.start', { text: v, mode: S.settings.mode });
+    else { track('computer_task_sent', { mode: S.settings.mode, from: 'bar' }); void d.call('task.start', { text: v, mode: S.settings.mode }); }
   };
   const allow = async () => { for (const k of need) await d.call('perm.ask', { kind: k }); };
 

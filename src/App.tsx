@@ -25,6 +25,7 @@ import { Onboarding } from './app/pages/Onboarding';
 import { ComputerPage } from './app/pages/Computer';
 import { ComputerBar } from './app/pages/ComputerBar';
 import { isDesktop } from './lib/desktop';
+import { track } from './lib/telemetry';
 import { LinkPage } from './app/pages/Link';
 import { usePrefsSync } from './app/usePrefsSync';
 import { cleanProfile, type Profile } from './lib/profile';
@@ -76,6 +77,14 @@ function AppRoutes() {
   usePrefsSync(prefs, setPrefs);
 
   useEffect(() => { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* private mode */ } document.documentElement.dataset.theme = prefs.theme; }, [prefs]);
+  // Reports (docs/reference/TELEMETRY.md): which page is shown, and which setting changed (its name only, never its value).
+  useEffect(() => { track('page_view', { page: route.page }); }, [route.page]);
+  const lastPrefs = useRef(prefs);
+  useEffect(() => {
+    const before = lastPrefs.current as unknown as Record<string, unknown>, now = prefs as unknown as Record<string, unknown>;
+    lastPrefs.current = prefs;
+    for (const key of Object.keys(now)) if (before[key] !== now[key] && key !== 'profile') track('setting_changed', { key });
+  }, [prefs]);
   useEffect(() => {
     fetch('/api/status').then((r) => r.json()).then((s) => { setServer(s); setOnline(true); if (s?.accounts === false) document.documentElement.dataset.accounts = 'off'; }).catch(() => { setServer({ azure: false }); setOnline(false); });
     fetch('/api/warm').catch(() => {});
@@ -134,7 +143,7 @@ function AppRoutes() {
     if (doc.startViewTransition && route.page !== 'welcome' && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(run));
     else run();
   };
-  const openReplay = (id: string) => nav(`#/replay/${encodeURIComponent(id)}`);
+  const openReplay = (id: string) => { track('class_reopened', { kind: 'notes' }); nav(`#/replay/${encodeURIComponent(id)}`); };
   const toggleTheme = () => setPrefs((p) => ({ ...p, theme: p.theme === 'light' ? 'dark' : 'light' }));
   const look = lookOf(prefs);
   const back = () => (history.length > 1 ? history.back() : nav('#/'));

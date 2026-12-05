@@ -2,6 +2,7 @@
 // Laid out the way a product page is: the tagline in the middle, what to press, real screens of the product,
 // what it does, how it works, the desktop app, and where to get it for each kind of computer.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import { ArrowRight, Menu, X } from 'lucide-react';
 import { Sabi } from '../app/Sabi';
 import { Closing } from './More';
@@ -35,7 +36,8 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
 
   const smooth = () => (reducedMotion() ? 'auto' : 'smooth') as ScrollBehavior;
   const jump = (id: string) => { setMenu(false); root.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: smooth(), block: 'start' }); };
-  const open = (el: Element) => { fromEl(el); onOpenApp(); };
+  const open = (el: Element, cta = 'open_browser') => { track('landing_cta', { cta, os }); fromEl(el); onOpenApp(); };
+  const toDownloads = (cta: string) => { track('landing_cta', { cta, os }); jump('lp-get'); };
   const live = useRef({ signIn, onAsk });
   live.current = { signIn, onAsk };
   const onAskStable = useCallback((q: string) => live.current.onAsk(q), []);
@@ -57,7 +59,7 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
           <div className="nv-end">
             <button className="nv-text" onClick={signIn}>Sign in</button>
             <button className="nv-text nv-web" onClick={(e) => open(e.currentTarget)}>Open in browser</button>
-            <button className="ui-btn primary sm nv-open" onClick={() => jump('lp-get')}>Download</button>
+            <button className="ui-btn primary sm nv-open" onClick={() => toDownloads('download')}>Download</button>
             <button className="nv-menu" aria-label={menu ? 'Close menu' : 'Menu'} aria-expanded={menu} aria-controls="nv-sheet" onClick={() => setMenu((m) => !m)}>
               {menu ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
             </button>
@@ -75,16 +77,16 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
       <main>
         <header id="lp-top" className="hr">
           <div className="lp-wrap hr-in">
-            <button type="button" className="hr-new" onClick={() => jump('lp-desk')}><b>New</b>Sabi for your computer<ArrowRight size={15} aria-hidden /></button>
+            <button type="button" className="hr-new" onClick={() => { track('landing_cta', { cta: 'new_pill', os }); jump('lp-desk'); }}><b>New</b>Sabi for your computer<ArrowRight size={15} aria-hidden /></button>
             <TraceHeading as="h1" now className="hr-h1 center" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={104} />
             <p className="hr-sub">Sabi is a teacher. Ask it anything and it teaches a class out loud, on a board. On your computer, it shows you how to use your apps.</p>
             <div className="hr-cta">
               {file
-                ? <a className="ui-btn primary lg hr-main" href={fileUrl(file)} download><OsIcon os={os} size={20} />Download for {OS_NAME[os]}</a>
+                ? <a className="ui-btn primary lg hr-main" href={fileUrl(file)} download onClick={() => track('download_clicked', { file, from: 'hero' })}><OsIcon os={os} size={20} />Download for {OS_NAME[os]}</a>
                 : <button type="button" className="ui-btn primary lg hr-main" onClick={(e) => open(e.currentTarget)}>Open Sabi in your browser <ArrowRight size={18} aria-hidden /></button>}
               {file
                 ? <button type="button" className="ui-btn lg" onClick={(e) => open(e.currentTarget)}>Open in your browser</button>
-                : <button type="button" className="ui-btn lg" onClick={() => jump('lp-get')}>See the downloads</button>}
+                : <button type="button" className="ui-btn lg" onClick={() => toDownloads('see_downloads')}>See the downloads</button>}
             </div>
             <p className="hr-os">
               <span>Free</span>
@@ -101,7 +103,7 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
 
         <Features />
         <Flow />
-        <Desk onGet={() => jump('lp-get')} />
+        <Desk onGet={() => toDownloads('get_app')} />
         <GetApp onOpenApp={onOpenApp} os={os} />
         <Closing onAsk={onAskStable} onAccount={onAccount} />
       </main>

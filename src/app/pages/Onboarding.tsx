@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { track } from '../../lib/telemetry';
 import { ArrowLeft, ArrowRight, Check, Play, Square, Baby, Backpack, School, GraduationCap, Briefcase, Sprout, BookOpen, BookText, Eye } from 'lucide-react';
 import type { Prefs, ServerStatus } from '../../App';
 import { FIELDS, type FieldId } from '../../../shared/fields.mjs';
@@ -40,6 +41,7 @@ export function Onboarding({ prefs, setPrefs, server, only, onExit }: { prefs: P
   const go = (to: number) => { setDir(to > step ? 1 : -1); setPicked(false); setStep(to); };
   const next = (np: Profile = p) => {
     if (only !== undefined) { save(np, true); onExit(); return; }
+    track('onboarding_step', { step, skipped: false });
     go(step + 1);
   };
   const choose = (patch: Partial<Profile>) => {
@@ -48,10 +50,12 @@ export function Onboarding({ prefs, setPrefs, server, only, onExit }: { prefs: P
   };
   const skip = () => {
     if (only !== undefined || prefs.profile.done) { onExit(); return; }
+    track('onboarding_step', { step, skipped: true }); track('onboarding_done', { skippedAll: true });
     setPrefs((x) => ({ ...x, profile: { name: '', age: '', school: '', reads: '', fields: [], done: true } }));
     onExit();
   };
   const finish = () => {
+    track('onboarding_done', { skippedAll: false });
     save(p, true);
     if (user && !user.name.trim() && p.name.trim()) void account.updateProfile(p.name.trim());
     onExit();

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { track } from '../lib/telemetry';
 import type { ClassBeat } from '../../shared/diagram.mjs';
 import { MAX_BEATS, plainTitle } from '../../shared/diagram.mjs';
 import type { FieldId } from '../../shared/fields.mjs';
@@ -175,6 +176,12 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     return px > 1 ? travelMs(px) : 0;
   };
   const hidePointer = () => { at.current = null; setPointer(old => ({ ...old, visible: false })); };
+  /** Numbers about the class in progress, for one report when it ends (docs/reference/TELEMETRY.md). Never its words. */
+  const stats = useRef<{ t0: number; beats: number; checks: number; correct: number; questions: number; done: boolean; open: boolean }>({ t0: 0, beats: 0, checks: 0, correct: 0, questions: 0, done: false, open: false });
+  const endClass = (reason?: 'finished' | 'left' | 'error') => {
+    const c = stats.current; if (!c.open) return; c.open = false;
+    track('class_ended', { beats: c.beats, seconds: Math.round((performance.now() - c.t0) / 1000), checks: c.checks, correct: c.correct, questions: c.questions, reason: reason ?? (state.current.failed ? 'error' : c.done ? 'finished' : 'left'), field: field ?? undefined });
+  };
   const cancel = () => {
     const s = state.current;
     s.generation++; s.abort?.abort(); s.abort = null; s.queue = []; s.running = false; s.receiving = false; s.paused = false;
@@ -378,6 +385,8 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     if (!model || model.state !== 'waiting') return;
     if (optionIndex !== null && !(Number.isInteger(optionIndex) && optionIndex >= 0 && optionIndex < model.options.length)) return;
     model.picked = optionIndex; model.state = optionIndex === null ? 'skipped' : 'answered';
+    stats.current.checks++; if (optionIndex === model.answer) stats.current.correct++;
+    track('check_answered', { correct: optionIndex === model.answer, skipped: optionIndex === null });
     setMood(optionIndex === null ? 'speaking' : optionIndex === model.answer ? 'celebrate' : 'oops');
     const rec = recording.current.rec;
     const msg: Message = { from: 'learner', text: optionIndex === null ? 'I skipped the question.' : `My answer: ${String.fromCharCode(65 + optionIndex)}, ${model.options[optionIndex]}` };
@@ -397,7 +406,13 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     const s = state.current;
     const clean = nextTopic.trim(); if (!clean) return;
     const fresh = clean !== s.topic || (!question && !retry);
+    if (fresh) endClass();
     cancel(); void persist();
+    if (fresh) {
+      stats.current = { t0: performance.now(), beats: 0, checks: 0, correct: 0, questions: 0, done: false, open: true };
+      track('class_started', { level: level.current, look: style.current.look, way: style.current.way, planned: !!extra?.outline?.length, changedPlan: !!extra?.note });
+    } else if (question && !retry) stats.current.questions++;
+    const sent = performance.now(); let providerName = '';
     if (fresh) {
       generated.current = []; setSavedAt(null);
       mutate([]); s.log = []; setMessages([]); setCaption(''); setFocus(null); setChapter(''); setChapterIndex(0);
@@ -418,7 +433,8 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     let done = false; let count = 0;
     const event = (d: Record<string, any>) => {
       if (generation !== s.generation) return;
-      if (d.type === 'provider') { setProvider([d.name ?? d.provider, d.model].filter(Boolean).join(' · ')); setStatus('Sabi is planning your class…'); }
+      if (d.type === 'provider') { providerName = String(d.name ?? d.provider ?? ''); setProvider([d.name ?? d.provider, d.model].filter(Boolean).join(' · ')); setStatus('Sabi is planning your class…'); }
+      if (d.type === 'first' && fresh) track('class_first_beat', { ms: typeof d.ms === 'number' ? d.ms : Math.round(performance.now() - sent), provider: providerName });
       if (d.type === 'plan' && Array.isArray(d.chapters)) {
         setPlan(d.chapters.filter((t: unknown) => typeof t === 'string').slice(0, 6).map((t: string) => plainTitle(t).slice(0, 60)));
         if (APPROACHES.includes(d.approach)) setApproach(d.approach);
@@ -434,19 +450,22 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
         const { ops } = validateOps(d.ops, { max: 2 });
         const cls = d.diagram ? acceptLegacy(board.current, say, d.chapter, d.diagram) : (d.notes || d.nodes || d.add || d.check || d.chapter) ? acceptBeat(board.current, d) : null;
         if (!say && !ops.length) return;
-        count++;
+        count++; stats.current.beats++;
         let savedIndex: number | undefined;
         if (cls) { savedIndex = generated.current.push({ say, chapter: plainTitle(cls.chapter), beat: cls }) - 1; void persist(); }
         s.queue.push({ say, ops: cls ? [] : ops as Op[], cls: cls ?? undefined, savedIndex }); void pump();
       }
       if (d.type === 'error') throw new Error(d.message || 'The AI could not finish this explanation.');
-      if (d.type === 'done') done = true;
+      if (d.type === 'done') { done = true; stats.current.done = true; }
     };
+    let httpStatus = 0;
     try {
       const res = await fetch('/api/explore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: clean, question, log: history.slice(-24), level: level.current, look: style.current.look, way: style.current.way, ...(learner.current ? { learner: learner.current } : {}), ...(extra?.outline?.length ? { outline: extra.outline.slice(0, 6) } : {}), ...(extra?.note ? { note: extra.note.slice(0, 300) } : {}), chapters: board.current.chapters.map(c => c.title) }), signal: controller.signal });
       // the server has counted (or refused) a class: let the shell refresh its credits pill
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('sabi:credits-changed'));
+      httpStatus = res.status;
       if (res.status === 402) {
+        track('credits_out', { guest: true });
         const raw = await res.text().catch(() => '');
         let message = '', credits: unknown = null;
         try { const j = JSON.parse(raw); message = typeof j?.error === 'string' ? j.error : ''; credits = j?.credits ?? null; } catch { message = raw; }
@@ -469,6 +488,7 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     } catch (e) {
       if (generation !== s.generation || controller.signal.aborted) return;
       s.failed = true; controller.abort(); setError(e instanceof Error ? e.message : 'Sabi could not reach the live AI. Try again.'); setMood('oops');
+      if (httpStatus !== 402) track('class_error', { stage: 'stream', status: httpStatus });
     } finally {
       if (generation === s.generation) { s.receiving = false; if (!s.running && !s.paused) void pump(); }
     }
@@ -486,7 +506,7 @@ export function useExplore(config: VoiceConfig, opts: { level?: ClassLevel; look
     voice.current.cfg = config; voice.current.flush();
     if (changed && state.current.running) { state.current.playbackEpoch++; endAudio(); voice.current.stop(); }
   }, [config.provider, config.gender, config.rate]);
-  useEffect(() => () => { cancel(); void persist(); }, []);
+  useEffect(() => () => { endClass(); cancel(); void persist(); }, []);
   useEffect(() => {
     const save = () => { void persist(); };
     const timer = setInterval(save, 4000);

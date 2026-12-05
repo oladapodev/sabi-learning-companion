@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { setTelemetry, telemetryOn } from '../../lib/telemetry';
 import { ChevronRight, MonitorSmartphone, Coins, CircleHelp, LogOut, Check } from 'lucide-react';
 import type { Prefs, ServerStatus } from '../../App';
 import { account } from '../../lib/account';
@@ -25,6 +26,19 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub?
       <div className="ax-set-body">{children}</div>
     </section>
   );
+}
+
+/** The one switch for usage and error reports from this device (docs/reference/TELEMETRY.md). */
+function ReportsSwitch() {
+  const [on, setOn] = useState(telemetryOn);
+  return <>
+    <label className="ax-switch">
+      <input type="checkbox" checked={on} onChange={(e) => { setTelemetry(e.target.checked); setOn(e.target.checked); }} />
+      <span className="ax-switch-ui" aria-hidden />
+      <span>Share usage and error reports</span>
+    </label>
+    <p className="ax-fine">When something breaks, Sabi tells us what broke, on which system and which version. It also counts what gets used. It never sends your questions, what you type, your name or pictures of your screen.</p>
+  </>;
 }
 
 /** A form result line: green when saved, red when the server said no. */
@@ -197,6 +211,10 @@ export function AccountPage({ server, online, prefs, setPrefs, onNav, onHelp }: 
 
       <Section id="acc-ai" title="Voice and AI" sub="What this server has switched on.">
         <ServiceStatus server={server} online={online} prefs={prefs} setPrefs={setPrefs} />
+      </Section>
+
+      <Section id="acc-reports" title="Reports" sub="Help make Sabi better.">
+        <ReportsSwitch />
       </Section>
 
       <Section id="acc-data" title="Your data">

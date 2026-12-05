@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { setTelemetry, telemetryOn, track } from '../../lib/telemetry';
 import { flushSync } from 'react-dom';
 import { AppWindow, ArrowLeft, ArrowRight, ArrowUpRight, Check, Crosshair, FileText, FolderSearch, GraduationCap, Minimize2, Square, X } from 'lucide-react';
 import type { Prefs } from '../../App';
@@ -88,6 +89,7 @@ export function ComputerPage({ prefs }: { prefs: Prefs }) {
     // The ask box travels up and becomes the heading of the task.
     const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
     if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(go)); else go();
+    track('computer_task_sent', { mode: S.settings.mode, from: 'page' });
     void d.call('task.start', { text: v, mode: S.settings.mode }).then((r) => { if (!r) setPending(null); });
   };
   const mode = MODES.find((m) => m.id === S.settings.mode) ?? MODES[0];
@@ -210,6 +212,11 @@ export function ComputerPage({ prefs }: { prefs: Prefs }) {
           <Row title="Open as"><Seg label="Open as" value={S.settings.startAs} options={[['app', 'Window'], ['bar', 'Small bar']]} onChange={(v) => set({ startAs: v })} /></Row>
           <Row title="Read steps out loud"><Toggle on={S.settings.voice} label="Voice" onChange={(v) => set({ voice: v })} /></Row>
           <Row title="Stop key" sub="Press this at any time to stop Sabi."><span className="ui-chip">{S.settings.stopKey}</span></Row>
+        </div>
+        <h2 className="cp-h2">Reports</h2>
+        <div className="cp-rows">
+          <Row title="Share usage and error reports" sub="When something breaks, Sabi tells us what broke, on which system and version. Never what you type, your tasks, or pictures of your screen."><Toggle on={(S.settings.telemetry ?? true) && telemetryOn()} label="Share reports" onChange={(v) => { setTelemetry(v); set({ telemetry: v }); }} /></Row>
+          {S.version && <Row title="Version"><span className="ui-chip">{S.version}</span></Row>}
         </div>
       </section>}
     </div>

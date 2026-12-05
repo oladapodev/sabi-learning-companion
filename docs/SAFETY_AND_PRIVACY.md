@@ -38,8 +38,13 @@ Settings let the person turn pictures off, keep "only the app" on, and stop Sabi
 | The task text, the list of controls of the app in use, the names of installed and open apps | the Sabi server, then an AI provider | a desktop task or lesson |
 | A picture of the app window (masked) | the Sabi server, then a vision model | only when the list is not enough |
 | Account email, name, password hash, classes, settings | the Sabi server's database | for accounts |
+| Usage and error reports: event names, counts, timings, the system and version, error stacks | the Sabi server, then the analytics store (PostHog) when one is set up | while reports are switched on |
 
 Never sent: passwords typed by the person into apps, the whole screen, other apps' windows, file contents (beyond what a visible control's name shows), the helper's log.
+
+### Usage and error reports
+
+Sabi reports what gets used and what breaks, so problems on a system or a version we cannot see get fixed. The reports hold no content: never a question, a topic, a task, anything typed, a file name, a window title, a name or an email. They use an anonymous id made on the device, no cookies, and the server does not keep the sender's address. Every event is listed in [the telemetry reference](reference/TELEMETRY.md), and the server drops anything that is not on that list. One switch turns them off for a device: Account → Reports on the web, Computer → Settings → Reports in the desktop app.
 
 Keys for AI and voice providers exist only on the server.
 
