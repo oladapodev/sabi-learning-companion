@@ -26,10 +26,10 @@ export const CATALOGUE = {
   class_plan_shown: ev(W, { ms: 'n' }),
   class_started: ev(W, { level: 'c', look: 'c', way: 'c', field: 'c', planned: 'b', changedPlan: 'b' }),
   class_first_beat: ev(W, { ms: 'n', provider: 'c' }),
-  class_ended: ev(W, { beats: 'n', seconds: 'n', checks: 'n', correct: 'n', questions: 'n', reason: 'c' }),
+  class_ended: ev(W, { beats: 'n', seconds: 'n', checks: 'n', correct: 'n', questions: 'n', field: 'c', reason: 'c' }),
   class_error: ev(W, { stage: 'c', status: 'x' }),
   class_question: ev(W, { kind: 'c' }),
-  check_answered: ev(W, { correct: 'b', tries: 'n' }),
+  check_answered: ev(W, { correct: 'b', skipped: 'b' }),
   class_reopened: ev(W, { kind: 'c' }),
   credits_out: ev(W, { guest: 'b' }),
   signup: ev(W, { method: 'c' }),
@@ -80,6 +80,9 @@ const CTX = {
   osVersion: 's', arch: 'c', browser: 's', electron: 'c', packaged: 'b', desktop: 's', sessionType: 'c', screen: 'c', scale: 'n', lang: 'c', theme: 'c',
 };
 const ID = /^[A-Za-z0-9-]{8,64}$/;
+/** An app's display name is short: "LibreOffice Calc", "Firefox Web Browser". A sentence or a file name is not one, and is dropped
+ * even if a client sends it by mistake, so a task's words or a document's name can never arrive as an "app". */
+export const looksLikeAppName = (s) => s.length <= 48 && s.trim().split(/\s+/).length <= 5 && !/\.[A-Za-z0-9]{2,5}(?:\s|$)/.test(s);
 
 function value(kind, v) {
   if (kind === 'b') return typeof v === 'boolean' ? v : undefined;
@@ -87,7 +90,7 @@ function value(kind, v) {
   if (typeof v === 'number') return kind === 'x' && Number.isFinite(v) ? v : undefined;
   if (typeof v !== 'string' || !v || v.length > LIMITS.str) return undefined;
   if (kind === 'c' || kind === 'x') return CODE.test(v) ? v : undefined;
-  if (kind === 't') { const s = scrub(v); return LABEL.test(s) ? s : undefined; }
+  if (kind === 't') { const s = scrub(v); return LABEL.test(s) && looksLikeAppName(s) ? s : undefined; }
   return undefined;
 }
 

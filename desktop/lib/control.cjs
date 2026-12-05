@@ -13,7 +13,8 @@ function controlCommand(platform = process.platform) {
   return null;
 }
 
-function createControl({ log = () => {}, spawnFn = spawn, cmd = controlCommand(), env = process.env } = {}) {
+// `watch` (lib/telemetry.cjs helperWatch): the helper's stderr and exits, for tracebacks and "stopped by itself"
+function createControl({ log = () => {}, spawnFn = spawn, cmd = controlCommand(), env = process.env, watch = null } = {}) {
   const events = new EventEmitter();
   let child = null, seq = 0, ready = null;
   const waiting = new Map();
@@ -24,6 +25,8 @@ function createControl({ log = () => {}, spawnFn = spawn, cmd = controlCommand()
     if (ready) return ready;
     ready = new Promise((resolve, reject) => {
       child = spawnFn(cmd.cmd, cmd.args, { stdio: ['pipe', 'pipe', 'pipe'], env });
+      const me = child;
+      watch?.started();
       const rl = readline.createInterface({ input: child.stdout });
       const timer = setTimeout(() => reject(new Error('The control helper did not start.')), 8000);
       rl.on('line', (line) => {
@@ -38,10 +41,11 @@ function createControl({ log = () => {}, spawnFn = spawn, cmd = controlCommand()
         waiting.delete(msg.id); clearTimeout(w.timer); w.resolve(msg);
       });
       child.stdin.on('error', () => {});
-      child.stderr.on('data', (d) => log('control:', String(d).trim().slice(0, 300)));
+      child.stderr.on('data', (d) => { log('control:', String(d).trim().slice(0, 300)); watch?.stderr(d); });
       child.on('error', (e) => { clearTimeout(timer); reject(e); });
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
         log('control helper exited', code);
+        watch?.exit(code, signal, !!me.sabiStopping);
         for (const w of waiting.values()) { clearTimeout(w.timer); w.resolve({ ok: false, error: 'control helper stopped' }); }
         waiting.clear(); child = null; ready = null; info.path = 'none';
         if (info.status === 'ok') info.status = 'needed';
@@ -96,7 +100,7 @@ function createControl({ log = () => {}, spawnFn = spawn, cmd = controlCommand()
     key: (key) => request('key', { key }),
     type: (text) => request('type', { text }, 10000),
     releaseAll: () => request('release_all', {}, 1000),
-    stop() { if (child) { child.stdin.end(); child.kill(); } },
+    stop() { if (child) { child.sabiStopping = true; child.stdin.end(); child.kill(); } },
     get pid() { return child?.pid ?? null; },
   };
 }

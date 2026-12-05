@@ -61,4 +61,4 @@ function createLogFile({ dir, name = 'helper.log', max = 1_000_000, fsImpl = fs,
   };
 }
 
-module.exports = { createLogFile, redact };
+module.exports = { createLogFile, redact, PATTERNS: { SECRET, ENV_LINE, EMAIL, URL_RE, LONG_QUOTE } };

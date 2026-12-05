@@ -24,6 +24,8 @@ const DEFAULTS = {
   voice: false, onTop: false, startAs: 'app', useVision: true, realInput: 'ask',
   // APP_CONTRACT.md v2
   hideOnTask: true, windowOnly: true, fitApp: true,
+  // APP_CONTRACT.md v6: "Share usage and error reports" (docs/reference/TELEMETRY.md); off = nothing is sent
+  telemetry: true,
   // an installed app opens Sabi from the website (main.cjs sets SABI_DEFAULT_SERVER when packaged); a checkout uses the local server
   server: process.env.SABI_DEFAULT_SERVER || 'http://127.0.0.1:8787',
 };
@@ -59,6 +61,7 @@ function cleanPublic(s = {}) {
     hideOnTask: s.hideOnTask !== false,
     windowOnly: s.windowOnly !== false,
     fitApp: s.fitApp !== false,
+    telemetry: s.telemetry !== false,
     server: cleanServer(s.server ?? DEFAULTS.server),
   };
 }

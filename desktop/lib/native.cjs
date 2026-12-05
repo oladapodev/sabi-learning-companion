@@ -12,7 +12,8 @@ function command() {
   return null;
 }
 
-function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd = command() } = {}) {
+// `watch` (lib/telemetry.cjs helperWatch): the helper's stderr and exits, for tracebacks and "stopped by itself"
+function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd = command(), watch = null } = {}) {
   let child = null, rl = null, seq = 0, ready = null;
   let restarting = null;
   const waiting = new Map();
@@ -21,6 +22,8 @@ function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd
     if (ready) return ready;
     ready = new Promise((resolve, reject) => {
       child = spawnFn(cmd.cmd, cmd.args, { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, NO_AT_BRIDGE: '1' } });
+      const me = child;
+      watch?.started();
       rl = readline.createInterface({ input: child.stdout });
       const timer = setTimeout(() => reject(new Error('The screen reader did not start.')), 8000);
       rl.on('line', (line) => {
@@ -31,10 +34,11 @@ function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd
         waiting.delete(msg.id); clearTimeout(w.timer); w.resolve(msg);
       });
       child.stdin.on('error', () => {});
-      child.stderr.on('data', (d) => log('reader:', String(d).trim().slice(0, 300)));
+      child.stderr.on('data', (d) => { log('reader:', String(d).trim().slice(0, 300)); watch?.stderr(d); });
       child.on('error', (e) => { clearTimeout(timer); reject(e); });
-      child.on('close', (code) => {
+      child.on('close', (code, signal) => {
         log('reader exited', code);
+        watch?.exit(code, signal, !!me.sabiStopping);
         for (const w of waiting.values()) { clearTimeout(w.timer); w.resolve({ ok: false, error: 'reader stopped' }); }
         waiting.clear(); child = null; ready = null;
       });
@@ -63,6 +67,7 @@ function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd
         restarting = new Promise((resolve) => {
           if (!child) return resolve();
           child.once('close', resolve);
+          child.sabiStopping = true;   // restarted on purpose: not "stopped by itself"
           child.kill();
         }).finally(() => { restarting = null; });
       }
@@ -74,7 +79,7 @@ function createReader({ log = () => {}, onFocus = () => {}, spawnFn = spawn, cmd
     at: (window, x, y, identity = {}) => request('at', { window, x, y, ...identity }, 3000),
     /** A spreadsheet cell by its address ("B3"): place, whether it shows, its text, and the active cell. */
     cell: (window, address, identity = {}) => request('cell', { window, address, ...identity }, 3000),
-    stop: () => { if (child) { child.stdin.end(); child.kill(); } },
+    stop: () => { if (child) { child.sabiStopping = true; child.stdin.end(); child.kill(); } },
     get pid() { return child?.pid ?? null; },
   };
 }

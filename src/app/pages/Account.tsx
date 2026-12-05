@@ -33,7 +33,7 @@ function ReportsSwitch() {
   const [on, setOn] = useState(telemetryOn);
   return <>
     <label className="ax-switch">
-      <input type="checkbox" checked={on} onChange={(e) => { setTelemetry(e.target.checked); setOn(e.target.checked); }} />
+      <input type="checkbox" checked={on} onChange={(e) => { const v = e.target.checked; setTelemetry(v); setOn(v); void (window as unknown as { sabi?: { call: (n: string, p: unknown) => Promise<unknown> } }).sabi?.call('settings.set', { telemetry: v }).catch(() => {}); }} />
       <span className="ax-switch-ui" aria-hidden />
       <span>Share usage and error reports</span>
     </label>

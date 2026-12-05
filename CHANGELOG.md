@@ -2,6 +2,12 @@
 
 What changed for the person using Sabi. Newest first.
 
+## 0.2.3 — December 2026
+
+- **Usage and error reports.** Sabi now tells us what gets used and what breaks, on which system and which version: the web app, the server and the desktop app (its main process and its native helpers), with the full stack of every crash. No content is ever sent (not a question, a topic, a task, what you type, a file name or a name), the id is anonymous, and one switch turns it off: Account → Reports, or Computer → Settings → Reports. Details: `docs/reference/TELEMETRY.md`.
+- A page that crashes now shows a plain message with a button to load it again, instead of a blank screen.
+- The landing page is laid out as a product page, with a film of a real class.
+
 ## 0.2.2 — December 2026
 
 - The installed app waits longer for the website on a slow connection and tries twice, instead of saying it cannot reach Sabi after 3 seconds.

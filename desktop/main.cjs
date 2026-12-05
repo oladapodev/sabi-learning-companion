@@ -24,6 +24,7 @@ const { findBrowsers, publicList, readProfile } = require('./lib/cookie-import.c
 const { displayForStream } = require('./lib/look.cjs');
 const { toReal, rectToReal, toDip, pointToReal, displayAt } = require('./lib/units.cjs');
 const { layout: layoutBar, dragged: barDragged, anchorOf: barAnchorOf, createBarStore } = require('./lib/bar-layout.cjs');
+const { createTelemetry, allowedByEnv, gitCommit, serverKind } = require('./lib/telemetry.cjs');
 
 // On GNOME Wayland, Wayland windows cannot stay above other apps or let clicks pass through; XWayland can.
 const wantX11 = process.env.XDG_SESSION_TYPE === 'wayland' && !process.argv.includes('--native-wayland');
@@ -61,12 +62,28 @@ const TOKEN_FILE = path.join(USER, 'portal-restore-token');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'sabi', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
+const FIRST_RUN = !fs.existsSync(path.join(USER, 'helper-settings.json'));
 const settings = createSettings(USER);
 if (process.env.SABI_SERVER) settings.set({ server: process.env.SABI_SERVER });
+// usage and error reports (docs/reference/TELEMETRY.md, lib/telemetry.cjs): names, counts, timings, fixed codes and
+// stacks, never content. Off: Settings.telemetry, SABI_TELEMETRY=off; dry runs and scripts only with SABI_TELEMETRY=test.
+const VERSION = require('./package.json').version;
+const TELEMETRY_ENV = allowedByEnv({ selfTest: process.argv.includes('--self-test'), drive: !!DRIVE });
+const telemetry = createTelemetry({
+  server: settings.get().server, version: VERSION, build: app.isPackaged ? VERSION : gitCommit(path.join(HERE, '..')) || VERSION,
+  packaged: app.isPackaged, dir: USER, log, enabled: settings.get().telemetry && TELEMETRY_ENV,
+  display: () => (app.isReady() ? screen.getPrimaryDisplay() : null), locale: () => (app.isReady() ? app.getLocale() : null),
+});
+// a crash in the main process: reported with its stack, then Electron does what it always did (its error window)
+process.on('uncaughtExceptionMonitor', (err, origin) => telemetry.error(err, { source: origin === 'unhandledRejection' ? 'main-promise' : 'main', handled: false }));
+process.on('unhandledRejection', (reason) => {
+  telemetry.error(reason instanceof Error ? reason : { type: 'UnhandledRejection', message: String(reason) }, { source: 'main-promise', handled: false });
+  console.warn('[sabi-helper] unhandled promise rejection:', reason); // as before: a warning, and the app goes on
+});
 const history = createHistory(USER);
 const replay = createReplay(path.join(USER, 'replays'));
-const control = createControl({ log });
-let reader = createReader({ log, onFocus: (w) => engine?.focusChanged(w) });
+const control = createControl({ log, watch: telemetry.helperWatch('control') });
+let reader = createReader({ log, onFocus: (w) => engine?.focusChanged(w), watch: telemetry.helperWatch('reader') });
 let mainWin = null, barWin = null, ringWin = null, browser = null, tray = null, sim = null;
 let shape = 'app', ringReady = false, quitting = false, offline = { main: null, bar: null };
 let engine = null;
@@ -163,11 +180,12 @@ async function serverUp(tries = 2) {
       const r = await net.fetch(server() + '/', { signal: ac.signal, bypassCustomProtocolHandlers: true }).finally(() => clearTimeout(t));
       const html = /text\/html/.test(r.headers.get('content-type') || '');
       if (r.ok && html) return { ok: true };
-      return { ok: false, why: r.ok ? 'it does not serve the Sabi pages (start it with --serve-dist)' : `it answered ${r.status}` };
+      return { ok: false, why: r.ok ? 'it does not serve the Sabi pages (start it with --serve-dist)' : `it answered ${r.status}`, code: r.ok ? 'not_sabi' : 'status', tries: i + 1 };
     } catch (e) { why = 'it does not answer'; }
   }
-  return { ok: false, why };
+  return { ok: false, why, code: 'no_answer', tries };
 }
+let appReadySent = false;
 async function loadWeb(win, which) {
   if (!win || win.isDestroyed()) return;
   const up = await serverUp();
@@ -175,11 +193,14 @@ async function loadWeb(win, which) {
   if (!up.ok) {
     offline[which] = up.why;
     log(`server ${server()} not usable: ${up.why}; showing the fallback`);
+    if (which === 'main') telemetry.track('server_unreachable', { why: up.code, tries: up.tries });
     await win.loadURL(page(`offline.html?which=${which}&server=${encodeURIComponent(server())}&why=${encodeURIComponent(up.why)}`)).catch(() => {});
     return;
   }
   offline[which] = null;
-  await win.loadURL(`${server()}/#/${which === 'bar' ? 'bar' : 'computer'}`).catch((e) => log(`${which} load failed:`, e.message));
+  await win.loadURL(`${server()}/#/${which === 'bar' ? 'bar' : 'computer'}`).then(() => {
+    if (!appReadySent) { appReadySent = true; telemetry.track('app_ready', { ms: Math.round(process.uptime() * 1000) }); }
+  }, (e) => log(`${which} load failed:`, e.message));
 }
 /** Links in the Sabi pages: the server's own pages stay inside; anything else opens in the person's browser. */
 function guardNavigation(win, which) {
@@ -191,9 +212,11 @@ function guardNavigation(win, which) {
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     if (!isMain || code === -3 || isBundled(url)) return; // -3: aborted by a newer load
     log(`${which} failed to load ${url}: ${desc}`);
+    if (which === 'main' && sameServer(url)) telemetry.track('server_unreachable', { why: 'no_answer', tries: 1 });
     win.loadURL(page(`offline.html?which=${which}&server=${encodeURIComponent(server())}&why=${encodeURIComponent('it does not answer')}`)).catch(() => {});
   });
   wc.on('will-attach-webview', (e) => e.preventDefault());
+  wc.on('preload-error', (_e, _file, err) => telemetry.error(err, { source: 'window', component: 'preload', handled: false }));
 }
 const webPrefs = () => ({
   preload: path.join(HERE, 'preload.cjs'), contextIsolation: true, sandbox: true, partition: PARTITION,
@@ -573,6 +596,7 @@ ipcMain.handle('browser-state', () => ({ settings: { theme: settings.get().theme
 app.setAboutPanelOptions({ applicationName: 'Sabi', applicationVersion: require('./package.json').version, version: require('./package.json').version, copyright: 'Sabi teaches you anything and helps you use your computer.', ...(fs.existsSync(APP_ICON) ? { iconPath: APP_ICON } : {}) });
 app.whenReady().then(async () => {
   serveFiles();
+  telemetry.track('app_start', { startAs: process.argv.includes('--bar') ? 'bar' : settings.get().startAs, firstRun: FIRST_RUN, serverKind: serverKind(server()) });
   const primary = screen.getPrimaryDisplay();
   if (SIM) {
     const { createSim } = require('./lib/sim.cjs');
@@ -593,7 +617,7 @@ app.whenReady().then(async () => {
   try { tray = new Tray(trayIcon()); tray.setToolTip('Sabi'); tray.on('click', () => setShape('app', { focus: true })); } catch { tray = null; }
   engine = createEngine({
     platform: process.platform, settings, history, control, reader, brain, ring, replay, log, ocr: require('./lib/ocr.cjs').createOcr({ log }),
-    tokenFile: TOKEN_FILE,
+    tokenFile: TOKEN_FILE, telemetry, version: VERSION,
     hasToken: () => { try { return fs.statSync(TOKEN_FILE).size > 0; } catch { return false; } },
     browserApi,
     shape: () => shape,
@@ -631,6 +655,8 @@ app.whenReady().then(async () => {
     browserSurface: async () => { const b = ensureBrowser(); b.show(); await b.ensure(); return browserSurface(b); },
     onSettings: (s, before) => {
       if (s.stopKey !== before.stopKey) registerStopKey();
+      if (s.telemetry !== before.telemetry) telemetry.setEnabled(s.telemetry && TELEMETRY_ENV); // off: the queue goes too
+      if (s.server !== before.server) telemetry.setServer(s.server);
       if (s.theme !== before.theme) browser?.setTheme(s.theme);
       if (s.onTop !== before.onTop) mainWin?.setAlwaysOnTop(s.onTop, 'floating');
       if (JSON.stringify(s.pointer) !== JSON.stringify(before.pointer)) send(ringWin, 'style', { color: s.pointer.color, size: s.pointer.size, ring: s.pointer.ring });
@@ -652,5 +678,15 @@ app.whenReady().then(async () => {
 // a second launch focuses this one (`--bar` from the launcher's "Small bar" action switches to the bar)
 app.on('second-instance', (_e, argv) => setShape(argv.includes('--bar') ? 'bar' : 'app', { focus: true }));
 app.on('before-quit', () => { quitting = true; });
+// reports still waiting go before Sabi closes (at most 1.5 s); what cannot go stays on disk for the next start
+let reportsSent = false;
+app.on('before-quit', (e) => {
+  if (reportsSent || !telemetry.pending()) return;
+  reportsSent = true; e.preventDefault();
+  telemetry.flush({ timeoutMs: 1500 }).finally(() => app.quit());
+});
+// a page or a helper process of Electron that died (not a clean exit): reported, no stack
+app.on('render-process-gone', (_e, _wc, d) => { if (d?.reason !== 'clean-exit') telemetry.error({ type: 'RenderProcessGone', message: `${d?.reason} (exit code ${d?.exitCode})` }, { source: 'renderer-gone', handled: false }); });
+app.on('child-process-gone', (_e, d) => { if (d?.reason !== 'clean-exit') telemetry.error({ type: 'ChildProcessGone', message: `${d?.type} ${d?.reason} (exit code ${d?.exitCode})` }, { source: 'child-gone', handled: false }); });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { globalShortcut.unregisterAll(); stopGeometry?.(); reader.stop?.(); control.releaseAll().catch(() => {}); setTimeout(() => control.stop(), 50); sim?.stop(); });

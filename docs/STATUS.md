@@ -1,6 +1,6 @@
 # Status
 
-Version 0.2.2, December 2026. This page says what works, how we know, and what does not. "Verified" always says where: a claim checked only in a test desktop is not a claim about a real one.
+Version 0.2.3, December 2026. This page says what works, how we know, and what does not. "Verified" always says where: a claim checked only in a test desktop is not a claim about a real one.
 
 ## Tests
 

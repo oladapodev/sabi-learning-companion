@@ -56,12 +56,12 @@ Limits the server enforces: event `name` matches `^[a-z][a-z0-9_]{1,39}$` or is 
 
 | Field | Meaning |
 |---|---|
-| `type` | the error's class name (`TypeError`, `HttpError`, `PythonError`, `RenderProcessGone`, …) |
+| `type` | the error's class name (`TypeError`, `HttpError`, …). From the desktop app also: `PythonError` and `PowerShellError` (a traceback from a native helper), `NativeHelperError` (a helper died with one error line and no traceback), `RenderProcessGone`, `ChildProcessGone`, `UnhandledRejection` |
 | `message` | the message, with anything that looks like a path under a home folder, an email or a long token replaced |
 | `stack` | the raw stack as the runtime gave it (JavaScript `error.stack`, or a Python traceback from a native helper) |
 | `handled` | `false` for a crash nobody caught, `true` for one the code caught and reported |
 | `source` | where it was caught: `window`, `promise`, `react`, `main`, `main-promise`, `renderer-gone`, `child-gone`, `native:<helper>`, `server`, `server-promise`, `route` |
-| `component` | optional: the React component stack, or the engine stage (`plan`, `act`, `lesson`, `map`, …) |
+| `component` | optional: the React component stack, or the engine stage (`open`, `plan`, `act`, `judge`, `lesson`, `map`, `pick`, `preload`) |
 
 The server turns the stack into frames. For the web app's minified code it uses the build's own source maps (kept on the server, never public), so a report shows the real file, line and function. Frames in `node_modules` are marked as not ours.
 
@@ -93,7 +93,7 @@ Names are fixed. Add a row here before adding an event in code; the server drops
 | `setting_changed` | `key` (the setting's name only) | a setting is changed |
 | `computer_task_sent` | `mode`, `from` (`page`, `bar`) | a task is sent to the desktop engine |
 | `bar_toggled` | `open` | the small bar is closed into Sabi or opened |
-| `telemetry_off` | – | the person turned reports off (the last event from that device) |
+| `telemetry_off` | – | the person turned reports off (the last event from that device). Inside the desktop app the switch in Account and the one in Computer → Settings are the same switch |
 
 ### Desktop app, main process (`app: desktop-main`)
 
@@ -104,17 +104,24 @@ Names are fixed. Add a row here before adding an event in code; the server drops
 | `server_unreachable` | `why` (`no_answer`, `status`, `not_sabi`), `tries` | the fallback page was shown |
 | `perm_result` | `kind` (`see`, `control`, `point`), `status` (`ok`, `refused`, `unavailable`, `timeout`), `ms` | the system's permission was asked |
 | `task_started` | `mode`, `lesson` | a task or lesson starts |
-| `task_ended` | `mode`, `result` (`done`, `stopped`, `error`), `steps`, `failedSteps`, `ms`, `app`, `pictures`, `plannerMs` (average), `realInput`, `reason` (a fixed code when it failed) | a task ends |
-| `step_failed` | `kind`, `reason` (fixed code: `no_place`, `no_change`, `not_allowed`, `not_found`, `timeout`, `refused_by_rule`, …), `app` | a step fails |
+| `task_ended` | `mode`, `result` (`done`, `stopped`, `error`), `steps`, `failedSteps`, `ms`, `app`, `pictures` (pictures of the app taken), `plannerMs` (average), `realInput` (the real mouse or keyboard was used), `reason` (a fixed code when it failed) | a task ends |
+| `step_failed` | `kind`, `reason` (a fixed code, see below), `app` | a step fails |
 | `open_app` | `ok`, `ms`, `how` (`window`, `process`, `already_open`), `kind` (`gtk`, `qt`, `electron`, `firefox`, `flatpak`, `other`) | an app is opened |
-| `fit_app` | `ok`, `how`, `ms` | Sabi made an app fill the screen |
+| `fit_app` | `ok`, `how` (`already`, `button`, `super_up`, `none`), `ms` | Sabi made an app fill the screen |
 | `screen_map` | `reason` (`blind_band`, `empty_list`, `asked`), `ms`, `words`, `boxes`, `ocrMs`, `visionMs` | a picture of an app was read |
 | `lesson_started` | `app`, `parts`, `practice`, `mapUsed`, `rings` (whether rings can be drawn) | a lesson's plan is ready |
 | `lesson_ended` | `result`, `reached`, `of`, `picks`, `questions`, `seen` (practice steps Sabi saw by itself), `ms` | a lesson ends |
 | `native_helper_exit` | `helper` (`reader`, `control`), `code`, `signal`, `upMs` | a native helper stopped by itself |
 | `setting_changed` | `key` | a helper setting changes |
 
-Errors from the main process, a renderer that died, and tracebacks from the native helpers are sent as `$error`.
+Errors from the main process, a renderer that died, and tracebacks from the native helpers are sent as `$error`. A crash that stops the app is kept on disk and sent at the next start, with the version and session of the start that crashed.
+
+**Reason codes** (`REASONS` in `desktop/lib/telemetry.cjs`; the engine decides the code where the failure happens and never sends the sentence shown to the person):
+
+- a step: `no_place`, `no_change`, `not_allowed`, `not_found`, `timeout`, `refused_by_rule`, `no_keyboard`, `no_cursor`, `no_box`, `action_failed`, `not_supported`, `launch_failed`, `no_window`, `never_list`
+- a task: `max_steps`, `no_permission`, `needs_person`, `planner_error`, `server_unreachable`, `out_of_credits`, `lesson_no_app`, `lesson_plan_failed`, `other`, `unexpected`
+
+`app` is the display name of the app Sabi is using, from its desktop entry. Both the desktop app and the server refuse anything that does not look like one (more than five words, or a file name), so a task's words or a document's name can never arrive as an app.
 
 ### Server (`app: server`)
 

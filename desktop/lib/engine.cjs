@@ -15,6 +15,11 @@ const { wantsLesson, refusedInLesson, union, orderParts, activeCell, judgePracti
 const { createPicker } = require('./pick.cjs');
 const { createMapper } = require('./mapper.cjs');
 const { placeWords: placeInMap, placeSentence, namedQuestion, findByName, mapForBrain, frameOf, phrases, mapLogLine } = require('./screenmap.cjs');
+const { NO_TELEMETRY, REASONS, appKind } = require('./telemetry.cjs');
+/** A reason code from the one list (lib/telemetry.cjs REASONS); a typo throws in tests instead of sending nonsense. */
+const R = new Proxy({ ...REASONS }, { get: (o, k) => { if (!(k in o)) throw new Error(`unknown reason code ${String(k)}`); return k; } });
+/** A plain failure the person sees, with the fixed code that is reported instead of the sentence. */
+const fail = (message, code) => Object.assign(new Error(message), { plain: true, code });
 
 const MAX_STEPS = 25;
 const KIND = { click: 'click', type: 'type', key: 'key', scroll: 'scroll', open: 'open', wait: 'wait', ask: 'ask', done: 'done', answer: 'done' };
@@ -53,6 +58,8 @@ function createEngine(d) {
     hasToken = () => false,
     // G3: the text reader that runs on this computer (lib/ocr.cjs); null = words from the vision model only
     ocr = null,
+    // usage and error reports (lib/telemetry.cjs): names, counts, timings and fixed codes, never the task's words
+    telemetry = NO_TELEMETRY, version = null,
   } = d;
   const perms = { see: 'needed', control: 'needed', point: ring.canShow?.() === false ? 'unavailable' : 'ok' };
   let run = null;            // the running task (internal)
@@ -69,7 +76,7 @@ function createEngine(d) {
   const state = () => ({
     platform, settings: settings.public(), perms: { ...perms }, task: lastTask ? copy(lastTask) : null, history: history.list(),
     browser: { on: settings.get().browserOn, imported: settings.get().imported },
-    shape: d.shape?.() || 'app', server: settings.get().server,
+    shape: d.shape?.() || 'app', server: settings.get().server, version,
   });
   const copy = (t) => JSON.parse(JSON.stringify(t));
   const pushState = () => emit('state', state());
@@ -147,14 +154,16 @@ function createEngine(d) {
     unavailable: 'Sabi cannot use the mouse and keyboard on this computer yet.',
   };
   async function askPerm(kind) {
-    if (kind === 'point') { perms.point = ring.canShow?.() === false ? 'unavailable' : 'ok'; pushState(); return { status: perms.point }; }
+    if (kind === 'point') { perms.point = ring.canShow?.() === false ? 'unavailable' : 'ok'; pushState(); telemetry.track('perm_result', { kind, status: perms.point, ms: 0 }); return { status: perms.point }; }
     if (kind !== 'see' && kind !== 'control') throw new Error('Sabi does not know that permission.');
     if (perms[kind] === 'unavailable') return { status: 'unavailable' };
     if (perms.control === 'ok') return { status: 'ok' };
     // the page asks "see" then "control" in one press: after a "no" the second one does not ask again
     if (now() - refusedAt < 4000) throw new Error(PERM_WORDS.refused);
+    const t0 = now();
     const r = await openSession({ why: kind });
     const status = applySession(r);
+    telemetry.track('perm_result', { kind, status: status === 'ok' ? 'ok' : r.status === 'timeout' ? 'timeout' : status === 'unavailable' ? 'unavailable' : 'refused', ms: now() - t0 });
     if (status === 'ok') return { status };
     throw new Error(PERM_WORDS[r.status] || PERM_WORDS[status] || 'Your computer did not allow it. Press Allow again when you are ready.');
   }
@@ -219,7 +228,7 @@ function createEngine(d) {
   /** A sleep that ends at once on stop. */
   async function pause(r, ms) { const end = now() + ms; while (now() < end) { check(r); await sleep(Math.min(40, end - now())); } check(r); }
 
-  function finish(r, status, error = null) {
+  function finish(r, status, error = null, code = null) {
     if (r.ended) return;
     r.ended = true;
     last = { timings: r.timings, launchMs: r.timing.launchMs ?? null, task: copy(r.task) };
@@ -235,10 +244,34 @@ function createEngine(d) {
     memory.push({ text: t.text, app: t.app || '', result: status === 'done' ? 'done' : status === 'stopped' ? 'stopped' : 'error', url: r.url || '', answer: t.answer ? String(t.answer).replace(/\s+/g, ' ').slice(0, 160) : '' });
     while (memory.length > MEMORY) memory.shift();
     replay.record('end', { how: status, steps: t.steps.length, ms: t.endedAt - t.startedAt });
-    log(`[task] end: ${status}, ${t.steps.length} steps, ${t.endedAt - t.startedAt} ms${t.app ? `, app ${t.app}` : ''}${error ? ` (${String(error).slice(0, 80)})` : ''}`);
+    log(`[task] end: ${status}, ${t.steps.length} steps, ${t.endedAt - t.startedAt} ms${t.app ? `, app ${t.app}` : ''}${error ? ` (${String(error).slice(0, 80)})` : ''}${code ? ` [${code}]` : ''}`);
+    reportEnd(r, status, code);
     if (run === r) run = null;
     pushTask(); pushState();
   }
+
+  /** task_ended (and lesson_ended): counts, timings and a fixed code; never the task's words or what was typed. */
+  function reportEnd(r, status, code) {
+    const t = r.task;
+    const thinks = r.plannerMs || [];
+    telemetry.track('task_ended', {
+      mode: t.mode, result: status, steps: t.steps.length, failedSteps: t.steps.filter((s) => s.status === 'failed').length,
+      ms: t.endedAt - t.startedAt, app: r.appName, pictures: r.pictures || 0,
+      plannerMs: thinks.length ? Math.round(thinks.reduce((a, b) => a + b, 0) / thinks.length) : undefined,
+      realInput: !!r.usedReal, reason: status === 'error' ? code || 'other' : undefined,
+    });
+    const L = r.lesson;
+    if (L) {
+      telemetry.track('lesson_ended', {
+        result: status, reached: Math.min(L.parts.length, (r.reached ?? -1) + 1), of: L.parts.length, picks: r.picks || 0,
+        questions: r.questions || 0, seen: r.seen || 0, ms: now() - (r.lessonT0 || t.startedAt),
+      });
+    }
+  }
+  /** A step that failed: the step's kind and a fixed code (step_failed). */
+  function stepFailed(r, kind, code) { telemetry.track('step_failed', { kind, reason: code, app: r.appName }); }
+  /** endStep(..., 'failed') plus the report. */
+  function failStep(r, s, code, t0) { endStep(r, s, 'failed', t0); stepFailed(r, s.kind, code); }
 
   function stop(reason = 'button') {
     const r = run; if (!r) return false;
@@ -324,6 +357,7 @@ function createEngine(d) {
     if (decision.picture) {
       const p = await windowPicture(r).catch((e) => ({ shot: null, why: e.message }));
       shot = p.shot; if (!shot && p.why) why = p.why;
+      if (shot) r.pictures = (r.pictures || 0) + 1;
       check(r);
     }
     const positions = snap.ok && snap.coords !== 'none' && !(snap.coords === 'window' && !r.win);
@@ -412,7 +446,8 @@ function createEngine(d) {
     if (!snap.ok || snap.coords === 'screen' || frameFor(snap)) { windowOf(r, snap); return null; }
     const disp = display(null);
     const wa = disp.workArea;
-    if (fillsWorkArea(snap, wa)) { r.fitted = wa; windowOf(r, snap); log('the app already fills the screen'); return 'already'; }
+    const fitted = (ok, how) => telemetry.track('fit_app', { ok, how, ms: now() - t0 });
+    if (fillsWorkArea(snap, wa)) { r.fitted = wa; windowOf(r, snap); log('the app already fills the screen'); fitted(true, 'already'); return 'already'; }
     const restore = (snap.elements || []).find((e) => e.role === 'button' && /^(restore|unmaximi[sz]e|restore down)$/i.test(e.name || ''));
     const max = (snap.elements || []).find((e) => e.role === 'button' && /^maximi[sz]e$/i.test(e.name || '') && (e.actions || []).length);
     let how = null;
@@ -432,10 +467,11 @@ function createEngine(d) {
         check(r);
         r.lastKey = { key: 'Super+Up', at: now() }; r.lastInputAt = now();
         const res = await control.key('Super+Up').catch(() => ({ ok: false }));
-        if (res.ok) how = 'Super+Up';
+        if (res.ok) { how = 'Super+Up'; r.usedReal = true; }
       } else if (!active?.active) log('the app is not the active window: Sabi does not press Super+Up');
     }
-    if (!how) { log('could not make the app fill the screen'); return null; }
+    if (!how) { log('could not make the app fill the screen'); fitted(false, 'none'); return null; }
+    const howCode = how === 'Super+Up' ? 'super_up' : how === 'already' ? 'already' : 'button';
     for (let i = 0; i < 15; i++) {
       await pause(r, 100);
       const s2 = await readList(r, target);
@@ -443,10 +479,12 @@ function createEngine(d) {
       if (fillsWorkArea(s2, wa)) {
         r.fitted = wa; windowOf(r, s2);
         log(`the app fills the screen (${how}) in ${now() - t0} ms`);
+        fitted(true, howCode);
         return how;
       }
     }
     log(`asked the app to fill the screen (${how}), but its size did not match the work area`);
+    fitted(false, howCode);
     return null;
   }
 
@@ -540,24 +578,24 @@ function createEngine(d) {
       const first = await readList(r, target);
       check(r);
       if (!has(first)) {
-        if (!pt) return { ok: false, why: `Sabi does not know where ${name} is on the screen, so it could not put the cursor there. Nothing was typed` };
+        if (!pt) return { ok: false, why: `Sabi does not know where ${name} is on the screen, so it could not put the cursor there. Nothing was typed`, code: R.no_place };
         r.expectCursor = loc?.rect || null;
         const c = await control.click(Math.round(pt.x), Math.round(pt.y));
-        if (!c.ok) return { ok: false, why: `Sabi could not click ${name}, so nothing was typed` };
+        if (!c.ok) return { ok: false, why: `Sabi could not click ${name}, so nothing was typed`, code: c.error === 'timeout' ? R.timeout : R.action_failed };
         let ok = false;
         for (let i = 0; i < 6 && !ok; i++) { await pause(r, i ? 120 : 80); ok = has(await readList(r, target)); }
-        if (!ok) return { ok: false, why: `Sabi could not put the cursor in ${name}, so nothing was typed` };
+        if (!ok) return { ok: false, why: `Sabi could not put the cursor in ${name}, so nothing was typed`, code: R.no_cursor };
       }
       return { ok: true, into: el };
     }
-    if (target?.noList) return { ok: false, why: `Sabi cannot see which box has the cursor in ${target.app}, so nothing was typed` };
+    if (target?.noList) return { ok: false, why: `Sabi cannot see which box has the cursor in ${target.app}, so nothing was typed`, code: R.no_cursor };
     const snap = await readList(r, target);
     check(r);
     const box = (snap?.elements || []).find((e) => e.focused && ['textbox', 'spinbutton', 'combobox'].includes(e.role) && !e.readonly);
     if (box) return { ok: true, into: box };
     const cell = snap?.ok && (snap.elements || []).some((e) => e.role === 'grid') ? activeCell(snap) : null;
     if (cell) return { ok: true, into: { role: 'cell', name: cell } };
-    return { ok: false, why: 'no box in the app had the cursor, so nothing was typed. Name the box to type into (type with its id)' };
+    return { ok: false, why: 'no box in the app had the cursor, so nothing was typed. Name the box to type into (type with its id)', code: R.no_cursor };
   }
   /** After typing into a spreadsheet cell or a box with real keys, the app may still be "editing" it. */
   const editKind = (into, snap) => !!into && (into.role === 'cell' || /soffice|libreoffice/i.test(String(snap?.app || '')));
@@ -582,8 +620,9 @@ function createEngine(d) {
     // Teach me: Sabi never clicks, types, presses keys or scrolls in the app, whatever the planner says (in code)
     if (r.task.mode === 'teach' && refusedInLesson(action.type)) {
       log(`refused in a lesson: ${action.type}`);
-      return { ok: false, refused: true, error: 'in a lesson Sabi does not click or type in the app' };
+      return { ok: false, refused: true, error: 'in a lesson Sabi does not click or type in the app', code: R.refused_by_rule };
     }
+    r.stage = 'act';
     r.lastInputAt = now();
     if (r.surface) return r.surface.act(action, { charMs: 0, shouldStop: () => r.stopped, el });
     const pt = loc?.rect ? centre(toM(loc.rect)) : null;
@@ -591,26 +630,28 @@ function createEngine(d) {
     const needReal = action.type === 'key' || action.type === 'scroll' || (pt && action.type === 'click') || (action.type === 'type' && (pt || !el));
     const real = needReal && canReal ? await realInputOk(r) : false;
     check(r);
+    if (real) r.usedReal = true;
+    const noRealCode = R.not_allowed;
     // why Sabi cannot do it itself, in words for the step and the planner (B5: never "please do it yourself")
     const noReal = !needReal || real ? null : perms.control !== 'ok' ? 'Sabi has no permission to use the mouse and keyboard' : settings.get().realInput === 'no' ? 'the real mouse and keyboard are off in settings' : 'you said no to the real mouse and keyboard for this task';
     // keys and typing without a place go to whatever has the keyboard: only when that is the app (B5d)
     if (real && (action.type === 'key' || (action.type === 'type' && !pt))) {
       const k = await keyboardIn(r, r.target);
-      if (!k.ok) return { ok: false, notSent: true, error: k.why };
+      if (!k.ok) return { ok: false, notSent: true, error: k.why, code: R.no_keyboard };
     }
     if (action.type === 'click') {
       if (pt && real) { r.expectCursor = loc.rect; const res = await control.click(Math.round(pt.x), Math.round(pt.y)); return { ...res, how: 'pointer' }; }
       // a text box: clicking it means putting the cursor in it
       if (el && ['textbox', 'spinbutton', 'password'].includes(el.role)) return { ...(await reader.act(el.id, 'focus')), how: 'accessibility' };
       if (el?.actions?.length) return { ...(await reader.act(el.id, 'press')), how: 'accessibility' };
-      return { ok: false, error: noReal || 'it has no place on the screen and cannot be pressed quietly', person: true };
+      return { ok: false, error: noReal || 'it has no place on the screen and cannot be pressed quietly', person: true, code: noReal ? noRealCode : R.no_place };
     }
     if (action.type === 'type') {
       const when = isDateTimeBox(el);
       if (real) {
         const ready = await typingTarget(r, el, pt, loc);
         check(r);
-        if (!ready.ok) return { ok: false, notSent: true, error: ready.why };
+        if (!ready.ok) return { ok: false, notSent: true, error: ready.why, code: ready.code };
         if (editKind(ready.into, obs0(r)?.snap)) r.editOpen = true;
         // B7: a date or time box takes its value on Tab, Enter or leaving it (GNOME Calendar): replace what is in
         // it (Ctrl+A in a one-line box), type with real keys, then Tab
@@ -633,24 +674,25 @@ function createEngine(d) {
         }
         return { ...res, how: 'accessibility' };
       }
-      return { ok: false, error: noReal || 'there is no text box to type into', person: true };
+      return { ok: false, error: noReal || 'there is no text box to type into', person: true, code: noReal ? noRealCode : R.no_box };
     }
     if (action.type === 'key') {
-      if (!real) return { ok: false, person: true, error: noReal };
+      if (!real) return { ok: false, person: true, error: noReal, code: noRealCode };
       r.lastKey = { key: action.key, at: now() };
       if (/^(Enter|Tab|Shift\+Tab|Escape|Arrow(Up|Down|Left|Right))$/.test(action.key)) r.editOpen = false;
       return { ...(await control.key(action.key)), how: 'keyboard' };
     }
     if (action.type === 'scroll') {
-      if (!real) return { ok: false, person: true, error: noReal };
+      if (!real) return { ok: false, person: true, error: noReal, code: noRealCode };
       const f = r.win?.rect; const c = f ? centre(toM(f)) : null;
       return { ...(await control.scroll(action.direction === 'up' ? -3 : 3, c?.x, c?.y)), how: 'pointer' };
     }
-    return { ok: false, error: 'not supported' };
+    return { ok: false, error: 'not supported', code: R.not_supported };
   }
 
   /** Did something change after the step? Polls the list (and the picture when there is no list) for a short while. */
   async function checkChange(r, before, action, el, target) {
+    r.stage = 'judge';
     const t0 = now(), limit = CHECK_MS[settings.get().speed] || 1300;
     const keyBefore = listKey(before.snap);
     let last = null;
@@ -727,12 +769,15 @@ function createEngine(d) {
    */
   async function openApp(r, app, say, { uri = null } = {}) {
     const t0 = now();
+    r.stage = 'open';
+    r.appName = app.name;   // the desktop entry's display name: the only app detail reported
+    const opened = (ok, how) => telemetry.track('open_app', { ok, ms: now() - t0, how, kind: appKind(app) });
     const host = uri ? hostOf(uri) : null;
     const s = addStep(r, { say: say || (uri ? `I am opening ${host} in ${app.name}.` : `I am opening ${app.name}.`), kind: 'open', target: uri ? host : app.name });
     r.task.app = app.name; pushTask();
     if (!uri && !r.openedName) r.openedName = app.name;
     if (appOnList(settings.get().neverApps, app.name) || appOnList(settings.get().neverApps, app.exec)) {
-      endStep(r, s, 'failed', t0); throw Object.assign(new Error(`${app.name} is on your "never touch" list.`), { plain: true });
+      failStep(r, s, R.never_list, t0); throw fail(`${app.name} is on your "never touch" list.`, R.never_list);
     }
     const before = await windowsOf(app);
     const mode = r.task.mode;
@@ -757,6 +802,7 @@ function createEngine(d) {
       s.say = `${app.name} is already open.`;
       r.timing.launchMs = 0;
       endStep(r, s, 'done', t0);
+      opened(true, 'already_open');
       return win;
     }
     const was = before.length ? { running: true, pids: [] } : await isRunning(app);
@@ -767,6 +813,7 @@ function createEngine(d) {
       s.say = `${app.name} is already open, but it does not let Sabi read it.`;
       endStep(r, s, 'done', t0);
       log(`${app.name} runs (${was.pids.join(',') || '?'}) but is not in the accessibility list`);
+      opened(true, 'already_open');
       return { app: app.name, window: null, pid: was.pids[0] ?? null, title: '', noList: true, appInfo: app };
     }
     const launchT = now();
@@ -774,7 +821,11 @@ function createEngine(d) {
     const res = await control.launch(app.id, uri ? { uri, newWindow: !!(was?.running) && !r.opened?.has(app.id) } : {});
     (r.opened ||= new Set()).add(app.id);
     check(r);
-    if (!res.ok) { endStep(r, s, 'failed', t0); throw Object.assign(new Error(`Sabi could not open ${app.name}${res.error && res.error !== 'timeout' ? ` (${res.error})` : ''}.`), { plain: true }); }
+    if (!res.ok) {
+      const code = res.error === 'timeout' ? R.timeout : R.launch_failed;
+      failStep(r, s, code, t0); opened(false, undefined);
+      throw fail(`Sabi could not open ${app.name}${res.error && res.error !== 'timeout' ? ` (${res.error})` : ''}.`, code);
+    }
     // an app that was running before and is not readable will not show up in the list: do not wait long for it
     const quick = was?.running && !before.length;
     let win = await waitWindow(r, app, before, quick ? 1500 : 10000, () => true, uri && before.length ? 600 : 1500);
@@ -790,6 +841,7 @@ function createEngine(d) {
       log(`opened ${uri ? `${host} in ` : ''}${app.name} in ${r.timing.launchMs} ms`);
       await settleList(r, win);
       endStep(r, s, 'done', t0);
+      opened(true, 'window');
       return win;
     }
     // not in the list: is it running? (the launcher's answer and the process list decide)
@@ -800,10 +852,12 @@ function createEngine(d) {
       log(`${app.name} runs but shows no window in the accessibility list (launcher ${res.exited ? `exited ${res.code}` : 'still running'})`);
       s.say = uri ? `I gave ${host} to ${app.name}. ${app.name} does not let Sabi read it.` : `${app.name} is open, but it does not let Sabi read it.`;
       endStep(r, s, 'done', t0);
+      opened(true, 'process');
       return { app: app.name, window: null, pid: now2?.pids?.[0] ?? res.pid ?? null, title: '', noList: true, appInfo: app };
     }
-    endStep(r, s, 'failed', t0);
-    throw Object.assign(new Error(launcherFailed ? `${app.name} did not start (its launcher stopped with code ${res.code}).` : `${app.name} did not open a window.`), { plain: true });
+    const code = launcherFailed ? R.launch_failed : R.no_window;
+    failStep(r, s, code, t0); opened(false, undefined);
+    throw fail(launcherFailed ? `${app.name} did not start (its launcher stopped with code ${res.code}).` : `${app.name} did not open a window.`, code);
   }
 
   // ---------------------------------------------------------------- Teach me (APP_CONTRACT.md v4)
@@ -843,6 +897,7 @@ function createEngine(d) {
    * dialog opened, the bars changed, the person acted since a picture was taken (practice), or `why` asks for one.
    */
   async function mapOf(r, obs, { why = null, force = false, wordsOnly = false, pictureParts = false } = {}) {
+    r.stage = 'map';
     const snap = snapForMap(r, obs?.snap);
     const key = mapKey(r, snap);
     const c = r.map;
@@ -859,7 +914,10 @@ function createEngine(d) {
     const m = await mapper.build({ snap, win: r.win?.rect || null, disp, mon, canPicture: can, selfMasks: selfMask(disp), app: r.task.app || '', taskId: r.taskId, signal: r.abort.signal, why: whyNow || (c && c.picture ? 'the window changed since the last picture' : null), vision: !(wordsOnly && c && c.key === key), keep });
     check(r);
     if (m.taskId) r.taskId = m.taskId;
-    if (m.picture) r.sawPicture = true;
+    if (m.picture) {
+      r.sawPicture = true; r.pictures = (r.pictures || 0) + 1;
+      telemetry.track('screen_map', { reason: why ? 'asked' : m.quality?.code === 'empty_list' ? 'empty_list' : 'blind_band', ms: m.ms?.total, words: (m.words || []).length, boxes: (m.boxes || []).length, ocrMs: m.ms?.ocr, visionMs: m.ms?.vision });
+    }
     r.map = { key, entries: m.entries, picture: m.picture, at: now(), quality: m.quality, frame: frameOf(snap), snap, why: m.why, ms: m.ms, model: m.model, shot: m.shot || null };
     (r.timing.maps ||= []).push({ picture: m.picture, ms: m.ms, parts: m.entries.length, why: m.why });
     return r.map;
@@ -875,7 +933,10 @@ function createEngine(d) {
     return placeSentence(entry, r.map.entries, r.map.frame);
   }
   async function askLesson(r, body) {
+    if (body?.kind === 'plan') r.stage = 'plan';
+    const t0 = now();
     const b = await brain.lesson(body, r.abort.signal);
+    (r.plannerMs ||= []).push(now() - t0);
     check(r);
     if (b?.taskId) r.taskId = b.taskId;
     return b || { error: 'no answer' };
@@ -980,6 +1041,7 @@ function createEngine(d) {
     const L = r.lesson, part = L.parts[L.at];
     const q = String(asked || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     if (!q) return;
+    r.questions = (r.questions || 0) + 1;
     const s = addStep(r, { say: `You asked: ${q}`, kind: 'explain', target: part?.name || null });
     setStatus(r, 'thinking');
     const t0 = now();
@@ -1025,7 +1087,7 @@ function createEngine(d) {
       return;
     }
     const b = await askLesson(r, lessonBody(r, 'ask', obs, ctx));
-    if (b.error) { s.say = `You asked: ${q} Sabi could not answer just now (${b.error}).`; endStep(r, s, 'failed', t0); setStatus(r, 'waiting'); return; }
+    if (b.error) { s.say = `You asked: ${q} Sabi could not answer just now (${b.error}).`; failStep(r, s, brainCode(b), t0); setStatus(r, 'waiting'); return; }
     const answer = { kind: 'part', name: part?.name || 'Answer', say: b.say, refs: refsOf(b.ids, obs), cell: b.cell || null, where: null };
     const placed = (answer.refs.length || answer.cell) ? await placeFor(r, answer, obs) : null;
     const text = `${b.say}${answer.placeText ? ` ${answer.placeText}` : ''}`;
@@ -1039,6 +1101,7 @@ function createEngine(d) {
   /** "What is this?": one click on the ring window, then the thing under it, ringed and explained. */
   async function pointAndAsk(r) {
     const L = r.lesson;
+    r.stage = 'pick'; r.picks = (r.picks || 0) + 1;
     if (perms.point !== 'ok' || !ring.pick) { L.say = 'Sabi cannot catch a click on this screen, so you cannot point at things here. Ask in words instead.'; syncLesson(r); return; }
     const disp = display(r.win?.rect || null);
     ring.send?.('clear');
@@ -1052,7 +1115,7 @@ function createEngine(d) {
     const pt = { x: disp.bounds.x + p.x, y: disp.bounds.y + p.y };   // L
     const app = r.task.app || 'the app';
     const s = addStep(r, { say: 'You asked: what is this?', kind: 'explain', target: null });
-    if (!r.win?.rect) { s.say = `Sabi does not know where ${app} is on the screen, so it cannot tell what you clicked. Ask in words instead.`; endStep(r, s, 'failed', t0); L.say = s.say; syncLesson(r); return; }
+    if (!r.win?.rect) { s.say = `Sabi does not know where ${app} is on the screen, so it cannot tell what you clicked. Ask in words instead.`; failStep(r, s, R.no_place, t0); L.say = s.say; syncLesson(r); return; }
     const w = r.win.rect;
     if (pt.x < w.x || pt.y < w.y || pt.x >= w.x + w.w || pt.y >= w.y + w.h) {
       s.say = `That was outside ${app}. Sabi only explains the parts of ${app}. Click "What is this?" again and click inside ${app}.`;
@@ -1138,7 +1201,7 @@ function createEngine(d) {
     }
     if (!b || b.error) {
       s.say = b?.error ? `Sabi could not tell what that is just now (${b.error}).` : 'Sabi could not tell what is there: the app does not say, and Sabi may not take a picture of it.';
-      endStep(r, s, 'failed', t0); L.say = s.say; syncLesson(r); return;
+      failStep(r, s, b?.error ? brainCode(b) : R.not_found, t0); L.say = s.say; syncLesson(r); return;
     }
     const name = (thing && !thing.weak ? thing.name : '') || b.name || 'This part';
     const where = mapped ? placeOf(r, mapped) : '';
@@ -1226,6 +1289,7 @@ function createEngine(d) {
 
   async function teachLoop(r) {
     const t = r.task;
+    r.stage = 'lesson'; r.lessonT0 = now();
     r.places = new Map(); r.asks ||= [];
     // pictures need the person's yes from before (the system's session, opened again quietly); the list does not
     if (perms.see !== 'ok' && perms.see !== 'unavailable' && hasToken()) await restoreSession('lesson');
@@ -1243,7 +1307,7 @@ function createEngine(d) {
       const b = await askLesson(r, { kind: 'plan', task: t.text, app: '', mode: 'show', surface: 'desktop', screen: { app: '', title: '', elements: [] }, today: today(now()), apps: list.map((a) => a.name), settings: { askWords: settings.get().askWords } });
       if (b.answer) { t.answer = String(b.answer).slice(0, 1500); addStep(r, { say: 'Sabi answered in words.', kind: 'done', status: 'done' }); return 'done'; }
       app = b.app ? matchApp(`open ${b.app}`, list)?.app : null;
-      if (!app) throw lessonErr(b.error ? `Sabi could not plan this lesson: ${b.error}` : 'Sabi could not tell which app you want to learn. Name the app, for example: "teach me LibreOffice Calc".');
+      if (!app) throw Object.assign(lessonErr(b.error ? `Sabi could not plan this lesson: ${b.error}` : 'Sabi could not tell which app you want to learn. Name the app, for example: "teach me LibreOffice Calc".'), { code: b.error ? brainCode(b) : R.lesson_no_app });
     }
     const target = await openApp(r, app, `I am opening ${app.name} for your lesson.`);
     t.app = app.name; pushTask();
@@ -1267,8 +1331,8 @@ function createEngine(d) {
     const plan = await askLesson(r, lessonBody(r, 'plan', obs));
     r.timing.planMs = now() - t0;
     log(`[model] plan: ${plan.provider || '-'} in ${r.timing.planMs} ms${plan.error ? ` (error: ${String(plan.error).slice(0, 80)})` : ''}`);
-    if (plan.error) throw lessonErr(plan.status === 402 ? plan.error : `Sabi could not plan this lesson: ${plan.error}`);
-    if (!Array.isArray(plan.tour) || !plan.tour.length) throw lessonErr('Sabi could not plan this lesson. Try again in a moment.');
+    if (plan.error) throw Object.assign(lessonErr(plan.status === 402 ? plan.error : `Sabi could not plan this lesson: ${plan.error}`), { code: plan.status === 402 || plan.status === 0 ? brainCode(plan) : R.lesson_plan_failed });
+    if (!Array.isArray(plan.tour) || !plan.tour.length) throw Object.assign(lessonErr('Sabi could not plan this lesson. Try again in a moment.'), { code: R.lesson_plan_failed });
     // a practice step that types into a cell is ringed on that cell even when the plan gave no "cell"
     const mk = (p, kind) => ({ kind, name: p.name, say: p.say, refs: refsOf(p.ids?.length || p.cell || p.where ? p.ids : namedIn(p.say, obs), obs), cell: p.cell || p.expect?.cell?.address || p.expect?.active || null, where: p.where || null, expect: p.expect || null, status: 'todo' });
     let tour = plan.tour.map((p) => mk(p, 'part'));
@@ -1278,6 +1342,8 @@ function createEngine(d) {
     const practice = (plan.practice || []).map((p) => mk(p, 'do'));
     const L = r.lesson = { title: plan.title, phase: 'tour', parts: [...tour, ...practice], at: 0, say: '', picking: false, recap: plan.recap || '', said: [] };
     log(`lesson: ${tour.length} parts, ${practice.length} practice steps, planned in ${r.timing.planMs} ms, map ${r.map?.entries?.length || 0} parts${r.map?.picture ? ' (with a picture)' : ' (list only)'}`);
+    telemetry.track('lesson_started', { app: r.appName, parts: tour.length, practice: practice.length, mapUsed: !!r.map?.entries?.length, rings: perms.point === 'ok' && !!r.win?.rect });
+    r.stage = 'lesson';
     syncLesson(r);
     // 4. the tour and the practice, one part at a time; the person moves on (next), back, asks, or points
     let i = 0, step = null, stepT0 = 0;
@@ -1285,6 +1351,7 @@ function createEngine(d) {
       check(r);
       const part = L.parts[i];
       L.at = i; L.phase = part.kind === 'do' ? 'practice' : 'tour';
+      r.reached = Math.max(r.reached ?? -1, i);
       if (part.status !== 'done') part.status = 'now';
       if (!step) {
         stepT0 = now();
@@ -1320,6 +1387,7 @@ function createEngine(d) {
       }
       endStep(r, step, skipped ? 'skipped' : 'done', stepT0); step = null;
       if (part.kind === 'do' && !skipped) r.actedAt = now();
+      if (part.kind === 'do' && !skipped && a.seen) r.seen = (r.seen || 0) + 1;
       i++;
     }
     // 5. the end: a short recap in words
@@ -1341,8 +1409,8 @@ function createEngine(d) {
     if (t.mode !== 'show' && perms.control !== 'ok' && perms.control !== 'unavailable' && !r.surface) {
       if (!(await restoreSession('task'))) {
         const yes = await question(r, 'Sabi needs to use the mouse and keyboard and see the screen for this. Your computer will ask you once. Is that OK?');
-        if (yes !== true) throw Object.assign(new Error('Sabi did not get your OK to use the mouse and keyboard.'), { plain: true });
-        try { await askPerm('control'); } catch (e) { throw Object.assign(new Error(e.message), { plain: true }); }
+        if (yes !== true) throw fail('Sabi did not get your OK to use the mouse and keyboard.', R.no_permission);
+        try { await askPerm('control'); } catch (e) { throw fail(e.message, R.no_permission); }
       }
     }
     // 1. the app the task names. A question is answered in words first (B3): no app is opened for it up front.
@@ -1354,6 +1422,7 @@ function createEngine(d) {
     if (r.surface) {
       target = { window: 'browser', app: "Sabi's browser" };
       t.app = "Sabi's browser"; pushTask();
+      r.appName = "Sabi's browser";
     } else {
       const list = await apps();
       let hit = askedInWords ? null : matchApp(t.text, list);
@@ -1372,6 +1441,8 @@ function createEngine(d) {
       } else if (!askedInWords && lastFocus && !isSystemWindow(lastFocus)) {
         target = lastFocus;
         t.app = target.app; pushTask();
+        // reported only as the desktop entry's name, when one matches the window
+        r.appName = list.find((a) => windowMatchesApp(target, a))?.name;
       }
     }
     // a browser is not fitted with a question up front: opening an address needs no mouse or keyboard
@@ -1382,7 +1453,7 @@ function createEngine(d) {
     for (let n = 0; ; n++) {
       check(r);
       r.target = target;
-      if (n >= MAX_STEPS) throw Object.assign(new Error(`Sabi stops after ${MAX_STEPS} steps so nothing goes wrong. Start the task again to go on.`), { plain: true });
+      if (n >= MAX_STEPS) throw fail(`Sabi stops after ${MAX_STEPS} steps so nothing goes wrong. Start the task again to go on.`, R.max_steps);
       const tm = { n: n + 1 };
       const stepT0 = now();
       setStatus(r, 'looking');
@@ -1433,7 +1504,7 @@ function createEngine(d) {
         r.queue = null;
         b = await askBrain(r, body);
         r.taskId = b.taskId || r.taskId;
-        if (b.action.type === 'ask' && !b.secret && HANDS_ON.test(b.say || '')) throw Object.assign(new Error(`Sabi stopped: ${b.say.replace(/\s*Please\b.*$/i, '').trim() || 'it could not go on by itself'}`), { plain: true });
+        if (b.action.type === 'ask' && !b.secret && HANDS_ON.test(b.say || '')) throw fail(`Sabi stopped: ${b.say.replace(/\s*Please\b.*$/i, '').trim() || 'it could not go on by itself'}`, R.needs_person);
       }
       if (b.action.type === 'ask' && !b.secret && t.mode === 'auto' && r.asked >= 1) {
         // B5: one question per task. A second need: the planner picks a sensible default or ends plainly.
@@ -1441,7 +1512,7 @@ function createEngine(d) {
         r.queue = null;
         b = await askBrain(r, body);
         r.taskId = b.taskId || r.taskId;
-        if (b.action.type === 'ask' && !b.secret) throw Object.assign(new Error(`Sabi stopped because it needs more from you: ${b.say}`), { plain: true });
+        if (b.action.type === 'ask' && !b.secret) throw fail(`Sabi stopped because it needs more from you: ${b.say}`, R.needs_person);
       }
       tm.think = now() - thinkT0;
       const action = b.action;
@@ -1451,7 +1522,7 @@ function createEngine(d) {
       replay.record('step', { n: n + 1, mode: t.mode, type: action.type, target: name || null, confirm: !!b.confirm, ms: tm.think, saw: obs.saw });
       if (lastDud && actionKey(action, el) === lastDud.key) {
         // B5: in Do it for me the person is not asked to sort it out: Sabi stops and says what happened
-        if (t.mode === 'auto') throw Object.assign(new Error(`Sabi stopped: it did "${lastDud.text}" and nothing changed, and it found no other way.`), { plain: true });
+        if (t.mode === 'auto') throw fail(`Sabi stopped: it did "${lastDud.text}" and nothing changed, and it found no other way.`, R.no_change);
         // the planner keeps choosing it: the person decides
         const a = await question(r, `I did "${lastDud.text}" and nothing changed. What should I do?`, { kind: 'text' });
         if (a?.yes !== true) return 'stopped';
@@ -1471,7 +1542,7 @@ function createEngine(d) {
       if (['click', 'type', 'key', 'scroll'].includes(action.type) && !r.surface && (isSystemWindow(obs.snap) || isSelf(obs.snap) || !target)) {
         hist.push({ say: b.say, action: describe(action, name), result: isSystemWindow(obs.snap) || isSelf(obs.snap) ? 'refused: Sabi never presses things in the system\'s own bar, Activities, dock or menus, or in Sabi\'s windows. Answer in words with "answer", or open an app with "open".' : 'refused: there is no app to work in yet. Open one with "open", or answer in words with "answer".' });
         addStep(r, { say: b.say, kind: KIND[action.type] || 'click', target: name, status: 'skipped', saw: obs.saw });
-        if (++noChange >= 3) throw Object.assign(new Error('Sabi stopped: it was about to use the system\'s own bar or menus, which it never does.'), { plain: true });
+        if (++noChange >= 3) throw fail('Sabi stopped: it was about to use the system\'s own bar or menus, which it never does.', R.refused_by_rule);
         obs = null; continue;
       }
       if (action.type === 'look') {
@@ -1521,7 +1592,8 @@ function createEngine(d) {
           if (r.openedName && r.openedName !== app.name && !r.surface && !matchApp(t.text, [app])) {
             hist.push({ say: b.say, action: `open ${app.name}`, result: `refused: Sabi already opened ${r.openedName} for this task and the person did not ask for ${app.name}. Work in ${r.openedName}, or use done and say which app is needed.` });
             addStep(r, { say: `${b.say} Not done: you asked for ${r.openedName}, so Sabi does not open a second app.`, kind: 'open', target: app.name, status: 'failed', saw: obs.saw });
-            if (++noChange >= 3) throw Object.assign(new Error(`Sabi stopped: it kept wanting another app than ${r.openedName}.`), { plain: true });
+            stepFailed(r, 'open', R.refused_by_rule);
+            if (++noChange >= 3) throw fail(`Sabi stopped: it kept wanting another app than ${r.openedName}.`, R.refused_by_rule);
             obs = null; continue;
           }
           target = await openApp(r, app, b.say); obs = null; r.fitted = null; r.running = null;
@@ -1559,7 +1631,7 @@ function createEngine(d) {
           else {
             setStatus(r, 'acting');
             const res = await control.openUri(action.url);
-            endStep(r, s, res.ok ? 'done' : 'failed', stepT0);
+            if (res.ok) endStep(r, s, 'done', stepT0); else failStep(r, s, res.error === 'timeout' ? R.timeout : R.action_failed, stepT0);
             if (res.ok) r.url = new URL(action.url).origin;
             hist.push({ say: b.say, action: `open ${action.url}`, result: res.ok ? 'opened in the usual browser' : `failed: ${res.error || 'the browser did not start'}` });
           }
@@ -1577,9 +1649,10 @@ function createEngine(d) {
       tm.locate = now() - locT0; tm.how = loc.how;
       if (!loc.rect && !el && ['click', 'type'].includes(action.type) && action.where) {
         // the thing is only in a picture Sabi may not take or did not find: tell the planner, do not guess
-        endStep(r, s, 'failed', stepT0);
+        const code = loc.how === 'no-window' ? R.no_place : R.not_found;
+        failStep(r, s, code, stepT0);
         hist.push({ say: b.say, action: describe(action, name), result: loc.how === 'no-window' ? 'Sabi cannot see the app window, so it cannot find things that are not in the list. Use ids from the list, the keyboard, or ask the person.' : 'Sabi could not find that in the picture. Use ids from the list, the keyboard, or ask the person.' });
-        if (++noChange >= 3) throw Object.assign(new Error(`Sabi could not find ${action.where}.`), { plain: true });
+        if (++noChange >= 3) throw fail(`Sabi could not find ${action.where}.`, code);
         obs = null; continue;
       }
       const label = `${WORD[action.type] || 'Click'}${name ? ` · ${name}` : ''}`;
@@ -1623,10 +1696,11 @@ function createEngine(d) {
           // B5: in Do it for me the person is never asked to do Sabi's work. The step says honestly what was not
           // done and why; the planner hears it and chooses another way (or ends and says what blocked it).
           s.say = `${b.say} Not done: ${res.error || 'Sabi could not do this here'}.`;
-          endStep(r, s, 'failed', stepT0);
+          const code = res.code || R.not_allowed;
+          failStep(r, s, code, stepT0);
           hist.push({ say: b.say, action: describe(action, name, action.text), result: `NOT done: ${res.error || 'Sabi could not do this here'}. Do not ask the person to do it. Choose another way that works here, or use done and say what blocked you.` });
           lastDud = { key: actionKey(action, el), text: describe(action, name, action.text) };
-          if (++noChange >= 3) throw Object.assign(new Error(`Sabi stopped: ${res.error || 'it could not do this step here'}.`), { plain: true });
+          if (++noChange >= 3) throw fail(`Sabi stopped: ${res.error || 'it could not do this step here'}.`, code);
           obs = null; continue;
         } else if (res.person || res.notSent) {
           // Sabi cannot do this step itself here: the person does it, Sabi watches
@@ -1634,10 +1708,11 @@ function createEngine(d) {
           setStatus(r, 'waiting');
           res = await personDoes(r, obs, action, el, target, loc, label);
         } else if (!res.ok) {
-          endStep(r, s, 'failed', stepT0);
+          const code = res.code || (res.error === 'timeout' ? R.timeout : R.action_failed);
+          failStep(r, s, code, stepT0);
           hist.push({ say: b.say, action: describe(action, name), result: `failed: ${res.error || 'unknown'}` });
           lastDud = { key: actionKey(action, el), text: describe(action, name, action.text) };
-          if (++noChange >= 2) throw Object.assign(new Error(`That did not work: ${b.say}`), { plain: true });
+          if (++noChange >= 2) throw fail(`That did not work: ${b.say}`, code);
           obs = null; continue;
         } else {
           if (obs.shot) ring.send?.('clear'); // the ring must not be in the pictures that are compared
@@ -1661,9 +1736,9 @@ function createEngine(d) {
           obs = null; continue;
         }
         noChange++;
-        endStep(r, s, noChange >= 2 ? 'failed' : 'done', stepT0);
+        if (noChange >= 2) failStep(r, s, R.no_change, stepT0); else endStep(r, s, 'done', stepT0);
         hist.push({ say: b.say, action: text, result: 'nothing changed on the screen. Do not do the same again; choose another way.' });
-        if (noChange >= 2) throw Object.assign(new Error(`That did not work: ${b.say} Nothing changed on the screen.`), { plain: true });
+        if (noChange >= 2) throw fail(`That did not work: ${b.say} Nothing changed on the screen.`, R.no_change);
         addStep(r, { say: 'Nothing changed. I look again.', kind: 'look', status: 'done' });
         obs = null; continue;
       }
@@ -1693,12 +1768,17 @@ function createEngine(d) {
   }
   /** One brain call, with one retry on a passing error. Throws a plain error when it cannot answer. */
   async function askBrain(r, body) {
+    r.stage = 'plan';
+    const t0 = now();
     let b = await brain.step(body, r.abort.signal);
     check(r);
     if (b.error && b.status !== 402 && !/stopped/.test(b.error)) { await pause(r, 300); b = await brain.step(body, r.abort.signal); check(r); }
-    if (b.error) throw Object.assign(new Error(b.error), { plain: true });
+    (r.plannerMs ||= []).push(now() - t0);
+    if (b.error) throw fail(b.error, brainCode(b));
     return b;
   }
+  /** The planner's failure as a code: no answer, no classes left, or an error it answered with. */
+  const brainCode = (b) => (b.status === 402 ? R.out_of_credits : !b.status ? R.server_unreachable : R.planner_error);
 
   /** Show me (or a step Sabi cannot do): the person does it. Ends on "I did it", skip, or the change Sabi expects. */
   async function personDoes(r, obs, action, el, target, loc, label) {
@@ -1774,6 +1854,7 @@ function createEngine(d) {
     }
     run = r; lastTask = t;
     replay.record('task', { mode: m, task: clean });
+    telemetry.track('task_started', { mode: m, lesson: m === 'teach' });
     log(`[task] start, mode ${m}${m !== chosen ? ` (chosen ${chosen})` : ''}`);
     pushTask(); pushState();
     watchCursor(r);
@@ -1783,7 +1864,9 @@ function createEngine(d) {
       catch (e) {
         if (e.stopped) { if (!r.ended) finish(r, 'stopped'); return; }
         log('task failed:', e.stack || e.message);
-        finish(r, 'error', e.plain ? e.message : 'Something went wrong. Sabi stopped.');
+        // a bug (not a plain failure the person is told about): its stack goes in the report, with the stage
+        if (!e.plain) telemetry.error(e, { source: 'main', handled: true, component: r.stage || null });
+        finish(r, 'error', e.plain ? e.message : 'Something went wrong. Sabi stopped.', e.plain ? e.code || R.other : R.unexpected);
       }
     })();
     return { id: t.id };
@@ -1823,6 +1906,9 @@ function createEngine(d) {
         const patch = { ...(p || {}) };
         settings.set(patch);
         const after = settings.get();
+        // only the NAME of a setting that changed, never its value
+        const pub = settings.public();
+        for (const k of Object.keys(patch)) if (k in pub && JSON.stringify(before[k]) !== JSON.stringify(after[k])) telemetry.track('setting_changed', { key: k });
         // a lesson stays a lesson (Sabi never starts clicking in the middle of one); the other modes switch
         if (run && 'mode' in patch && run.task.mode !== after.mode && run.task.mode !== 'teach' && after.mode !== 'teach') { run.task.mode = after.mode; reply('mode'); pushTask(); }
         replay.record('settings', { changed: Object.keys(patch) });

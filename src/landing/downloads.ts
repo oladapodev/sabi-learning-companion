@@ -1,7 +1,7 @@
 // Where the desktop app is downloaded from. The installers are built by .github/workflows/release.yml and copied
 // to a public releases repository under names that do not change, so these links always give the newest version.
 export const RELEASE = {
-  version: '0.2.2',
+  version: '0.2.3',
   base: 'https://github.com/oladapodev/sabi-releases/releases/latest/download/',
   files: { appImage: 'Sabi-linux-x86_64.AppImage', deb: 'sabi-linux-amd64.deb', windows: 'Sabi-Setup-windows-x64.exe' },
 };

@@ -123,16 +123,16 @@ function coverage(snap, { cell = 8, minBand = 56, rowEmpty = 0.12, minRegionShar
  * listed, when big parts of it are empty, or when there are very few things for a window of that size.
  */
 function listQuality(snap, opts = {}) {
-  if (!snap?.ok) return { poor: true, why: 'the app gives no list', cov: null };
+  if (!snap?.ok) return { poor: true, why: 'the app gives no list', code: 'empty_list', cov: null };
   const cov = coverage(snap, opts);
   const f = cov.frame;
-  if (!(f.w > 0 && f.h > 0)) return { poor: !(snap.elements || []).length, why: (snap.elements || []).length ? 'the window has no size' : 'the list is empty', cov };
+  if (!(f.w > 0 && f.h > 0)) return { poor: !(snap.elements || []).length, why: (snap.elements || []).length ? 'the window has no size' : 'the list is empty', code: 'empty_list', cov };
   const band = cov.bands.sort((a, b) => b.h - a.h)[0];
-  if (band) return { poor: true, why: `nothing is listed in a band ${band.h} px tall across the window (y ${band.y} to ${band.y + band.h})`, cov };
+  if (band) return { poor: true, why: `nothing is listed in a band ${band.h} px tall across the window (y ${band.y} to ${band.y + band.h})`, code: 'blind_band', cov };
   const empty = cov.regions.reduce((s, r) => s + r.share, 0);
   // (side margins around centred content are empty too: only a large share counts)
-  if (empty >= 0.35) return { poor: true, why: `${Math.round(empty * 100)}% of the window is in big areas where nothing is listed`, cov };
-  if (cov.count < 8 && f.w * f.h > 200_000) return { poor: true, why: `only ${cov.count} things are listed for a big window`, cov };
+  if (empty >= 0.35) return { poor: true, why: `${Math.round(empty * 100)}% of the window is in big areas where nothing is listed`, code: 'blind_band', cov };
+  if (cov.count < 8 && f.w * f.h > 200_000) return { poor: true, why: `only ${cov.count} things are listed for a big window`, code: 'empty_list', cov };
   return { poor: false, why: `the list covers ${Math.round(cov.covered * 100)}% of the window`, cov };
 }
 
