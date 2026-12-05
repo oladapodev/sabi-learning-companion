@@ -38,17 +38,23 @@ try {
   assert.match(await page.locator('.hr-os').textContent(), /Linux.*Windows.*Mac soon/);
   await shot('02-hero');
 
-  // the product pictures: three real screens, and on the class the ring names what is happening
-  await scrollTo('.sh'); await page.waitForTimeout(1500);
+  // the product, shown: a film of a real class first, then real screens with the ring naming their parts
+  await scrollTo('.sh'); await page.waitForTimeout(2500);
   assert.equal(await page.locator('.sh-tabs [role="tab"]').count(), 3);
-  assert.ok(await page.locator('.sh-pic img').evaluate((img) => img.complete && img.naturalWidth > 1000), 'the class picture loads');
-  await page.locator('.sh-list button', { hasText: 'Sabi draws it' }).click();
-  assert.equal(await page.locator('.sh-ring b').textContent(), 'Sabi draws it');
-  await shot('03-product-class');
+  const film = page.locator('.sh-pic video');
+  assert.match(await film.getAttribute('src'), /class\.mp4$/);
+  assert.ok(await film.evaluate((v) => v.muted && v.loop && v.readyState >= 2 && v.videoWidth >= 1280), 'the film of a class loads');
+  assert.ok(await film.evaluate((v) => !v.paused), 'the film plays by itself while it is on screen');
+  await page.locator('.sh-pic').hover(); await page.getByRole('button', { name: 'Pause the film' }).click();
+  assert.ok(await film.evaluate((v) => v.paused), 'the person can pause it');
+  await shot('03-product-film');
   await page.getByRole('tab', { name: 'Teach me' }).click(); await page.waitForTimeout(700);
-  assert.ok(await page.locator('.sh-pic img').evaluate((img) => img.complete && /lesson/.test(img.currentSrc)), 'the lesson picture loads');
-  assert.equal(await page.locator('.sh-ring').count(), 0, 'no ring on pictures without marked parts');
+  assert.ok(await page.locator('.sh-pic img').evaluate((img) => img.complete && /lesson/.test(img.currentSrc) && img.naturalWidth > 1000), 'the lesson picture loads');
+  await page.locator('.sh-list button', { hasText: 'What Sabi says about this part' }).click();
+  assert.equal(await page.locator('.sh-ring b').textContent(), 'What Sabi says about this part');
   await shot('04-product-lesson');
+  await page.getByRole('tab', { name: 'Learn' }).click(); await page.waitForTimeout(500);
+  assert.equal(await page.locator('.sh-ring').count(), 0, 'no ring on pictures without marked parts');
 
   // frame times while the page is scrolled from top to bottom
   const frames = await page.evaluate(() => new Promise((done) => {

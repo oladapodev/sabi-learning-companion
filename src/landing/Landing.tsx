@@ -76,7 +76,7 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
         <header id="lp-top" className="hr">
           <div className="lp-wrap hr-in">
             <button type="button" className="hr-new" onClick={() => jump('lp-desk')}><b>New</b>Sabi for your computer<ArrowRight size={15} aria-hidden /></button>
-            <TraceHeading as="h1" now className="hr-h1 center" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={116} />
+            <TraceHeading as="h1" now className="hr-h1 center" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={104} />
             <p className="hr-sub">Sabi is a teacher. Ask it anything and it teaches a class out loud, on a board. On your computer, it shows you how to use your apps.</p>
             <div className="hr-cta">
               {file

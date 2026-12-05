@@ -101,7 +101,10 @@
 .sh-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--s3); }
 .sh-bar span { position: absolute; left: 50%; translate: -50% 0; font: 600 13px var(--font-text); color: var(--text-3); }
 .sh-pic { position: relative; }
-.sh-pic img { display: block; width: 100%; height: 100%; object-fit: cover; animation: sh-in .5s var(--ease-out); }
+.sh-pic img, .sh-pic video { display: block; width: 100%; height: 100%; object-fit: cover; animation: sh-in .5s var(--ease-out); }
+.sh-play { position: absolute; right: 16px; bottom: 16px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #0A0A0B; opacity: .0; transition: opacity .2s, scale .15s var(--ease-spring); }
+.sh-pic:hover .sh-play, .sh-play:focus-visible, .sh-play[aria-label^='Play'] { opacity: 1; }
+.sh-play:hover { scale: 1.08; }
 @keyframes sh-in { from { opacity: 0; scale: 1.02; } }
 .sh-ring { position: absolute; box-sizing: border-box; border: 3px solid var(--c-yellow); border-radius: 16px; background: color-mix(in srgb, var(--c-yellow) 12%, transparent); opacity: 0; transition: left .7s var(--ease-spring), top .7s var(--ease-spring), width .7s var(--ease-spring), height .7s var(--ease-spring), opacity .3s .8s; pointer-events: none; }
 .sh.seen .sh-ring { opacity: 1; }
@@ -351,5 +354,6 @@ a.dl-file:hover svg { transform: translateY(3px); }
 @media (prefers-reduced-motion: reduce) {
   .sh-frame, .sh.seen .sh-frame, .dk-shot, .dk-pic.seen .dk-shot { clip-path: none; transition: none; }
   .sh-ring, .dk-bar, .fw-lane li, .fw-lane li::after, .fw-lane li::before { transition: none; opacity: 1; scale: 1; }
-  .sh-ring b, .sh-pic img { animation: none; }
+  .sh-ring b, .sh-pic img, .sh-pic video { animation: none; }
+  .sh-play { opacity: 1; }
 }

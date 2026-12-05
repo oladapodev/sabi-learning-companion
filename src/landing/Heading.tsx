@@ -8,10 +8,12 @@ type Line = Array<[string, boolean?]>; // pieces of a line; true = key word in t
 const FONT = 100, LEAD = 1.06;
 
 export function TraceHeading({ lines, as: Tag = 'h2', size, fill = false, className = '', now = false }: {
+  /** `className` with `center`: every line is centred on the same middle (not only the block). */
   lines: Line[]; as?: 'h1' | 'h2'; size: number; fill?: boolean; className?: string; now?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const label = lines.map((l) => l.map(([t]) => t).join('')).join(' ');
+  const centred = /\bcenter\b/.test(className);
   useLayoutEffect(() => {
     const s = svg.current!, g = s.querySelector('g')!, chars = Array.from(s.querySelectorAll('tspan'));
     const fit = () => {
@@ -39,7 +41,7 @@ export function TraceHeading({ lines, as: Tag = 'h2', size, fill = false, classN
       <svg ref={svg} viewBox="0 0 1000 300" aria-hidden style={fill ? undefined : { maxWidth: '100%' }}>
         <g>
           {lines.map((l, i) => (
-            <text key={i} x="0" y={(i + 1) * FONT * LEAD}>
+            <text key={i} x={centred ? 500 : 0} textAnchor={centred ? 'middle' : undefined} y={(i + 1) * FONT * LEAD}>
               {l.map(([t, key], j) => [...t].map((c, k) => <tspan key={`${j}-${k}`} className={key ? 'acc' : undefined}>{c}</tspan>))}
             </text>
           ))}

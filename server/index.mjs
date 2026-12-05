@@ -239,7 +239,7 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
 
 const planWindows = new Map();
 const PLAN_LIMIT = Number(process.env.SABI_PLAN_LIMIT) || 30;
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
 
 export async function requestHandler(req, res) {
   const url = new URL(req.url, 'http://local');
