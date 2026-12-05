@@ -1,6 +1,7 @@
-// Browser check for the landing page: it must load without errors, trace its headline, play the
-// example lesson (and swap it from the field chips and tiles), keep a steady frame rate while scrolling, and hand a typed question to the live
-// class through the leave transition. Phone width must not scroll sideways.
+// Browser check for the landing page: it must load without errors, trace its headline, offer the download for
+// this computer, show the product pictures with the ring, list what Sabi does and how it works, list the downloads
+// for every system, keep a steady frame rate while scrolling, and hand a typed question to the live class through
+// the leave transition. Phone width must not scroll sideways.
 // Usage: npm run build && node e2e/landing.mjs   (screenshots go to design/screens/landing/)
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -26,18 +27,28 @@ try {
   const scrollTo = (sel, block = 'start') => page.evaluate(([s, b]) => document.querySelector(s).scrollIntoView({ block: b, behavior: 'instant' }), [sel, block]);
 
   await page.goto(BASE + '/');
-  await page.locator('.hx-h1').waitFor();
+  await page.locator('.hr-h1').waitFor();
   await page.waitForTimeout(500); await shot('01-headline-being-traced');
+  await page.waitForTimeout(3400);
   assert.equal(await page.getByRole('heading', { name: 'Learn anything you want.' }).count(), 1, 'headline is readable by assistive tech');
-  // the example lesson plays once it is on screen: Sabi's pointer reaches a step and its note is written
-  await scrollTo('.lc', 'center');
-  await page.locator('.lc-notes li.on').waitFor({ timeout: 8000 });
-  await shot('02-hero-lesson');
-  // picking a field swaps the lesson
-  await page.locator('.hx-fields').getByRole('button', { name: 'Science' }).click();
-  await page.locator('.lp[data-field="science"]').waitFor();
-  assert.match(await page.locator('.lc-title b').textContent(), /photosynthesis/);
-  await page.locator('.lc-notes li.on').waitFor({ timeout: 8000 }); await shot('03-hero-science');
+  // the hero offers the app for this computer (Linux here) and Sabi in the browser, and names every system
+  const main = page.locator('.hr-main');
+  assert.match(await main.textContent(), /Download for Linux/);
+  assert.match(await main.getAttribute('href'), /sabi-releases\/releases\/latest\/download\/Sabi-linux-x86_64\.AppImage$/);
+  assert.match(await page.locator('.hr-os').textContent(), /Linux.*Windows.*Mac soon/);
+  await shot('02-hero');
+
+  // the product pictures: three real screens, and on the class the ring names what is happening
+  await scrollTo('.sh'); await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.sh-tabs [role="tab"]').count(), 3);
+  assert.ok(await page.locator('.sh-pic img').evaluate((img) => img.complete && img.naturalWidth > 1000), 'the class picture loads');
+  await page.locator('.sh-list button', { hasText: 'Sabi draws it' }).click();
+  assert.equal(await page.locator('.sh-ring b').textContent(), 'Sabi draws it');
+  await shot('03-product-class');
+  await page.getByRole('tab', { name: 'Teach me' }).click(); await page.waitForTimeout(700);
+  assert.ok(await page.locator('.sh-pic img').evaluate((img) => img.complete && /lesson/.test(img.currentSrc)), 'the lesson picture loads');
+  assert.equal(await page.locator('.sh-ring').count(), 0, 'no ring on pictures without marked parts');
+  await shot('04-product-lesson');
 
   // frame times while the page is scrolled from top to bottom
   const frames = await page.evaluate(() => new Promise((done) => {
@@ -48,32 +59,39 @@ try {
   const sorted = [...frames].sort((a, b) => a - b), avg = frames.reduce((a, b) => a + b, 0) / frames.length, p95 = sorted[Math.floor(sorted.length * 0.95)], slow = frames.filter((f) => f > 34).length;
   console.log(`scroll: ${frames.length} frames, average ${avg.toFixed(1)} ms, 95% under ${p95.toFixed(1)} ms, ${slow} frames over 34 ms`);
 
-  await scrollTo('#lp-how'); await page.waitForTimeout(3000); await shot('04-how-a-class-works');
-  await scrollTo('#lp-fields'); await page.waitForTimeout(1500); await shot('05-fields');
-  // a field tile loads that field's example class in the lesson card
-  await page.getByRole('button', { name: 'See the History example class' }).click();
-  await page.locator('.lp[data-field="history"]').waitFor();
-  await scrollTo('#lp-start'); await page.waitForTimeout(1800); await shot('06-daily-classes');
-  await scrollTo('.cl-ask'); await page.waitForTimeout(600); await shot('07-start');
+  await scrollTo('#lp-features'); await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.ftr li').count(), 6);
+  await shot('05-what-sabi-does');
+  await scrollTo('#lp-how'); await page.waitForTimeout(2500);
+  assert.equal(await page.locator('.fw-lane').count(), 2);
+  assert.equal(await page.locator('.fw-lane li').count(), 8);
+  await shot('06-how-sabi-works');
+  await scrollTo('#lp-desk'); await page.waitForTimeout(1800); await shot('07-on-your-computer');
+  // downloads: every system has its card and sign; this computer's comes first
+  await scrollTo('#lp-get'); await page.waitForTimeout(1500);
+  assert.deepEqual(await page.locator('.dl-card h3').allTextContents(), ['Linux', 'Windows', 'Mac']);
+  assert.equal(await page.locator('.dl-card[data-you] h3').textContent(), 'Linux');
+  assert.equal(await page.locator('.dl-card .dl-os svg').count(), 3);
+  assert.equal(await page.locator('a.dl-file').count(), 3, 'AppImage, .deb and the Windows installer');
+  await shot('08-download');
+  await scrollTo('#lp-start'); await page.waitForTimeout(1800); await shot('09-daily-classes');
+  await scrollTo('.cl-ask'); await page.waitForTimeout(600); await shot('10-start');
 
-  // typing a question leaves through the transition and opens the live class
+  // a question typed at the end goes into a live class through the leave transition
   await page.getByRole('textbox', { name: 'What do you want to learn?' }).last().fill('How does rain form?');
   await page.getByRole('button', { name: 'Teach me' }).last().click();
-  await page.waitForTimeout(300); await shot('08-leave-transition');
-  // the app takes over: the class route is open, the landing page and the cover are gone, the question is shown
-  await page.waitForFunction(() => location.hash === '#/explore', null, { timeout: 5000 });
   await page.locator('.lp').waitFor({ state: 'detached', timeout: 5000 });
   await page.locator('.sabi-wipe').waitFor({ state: 'detached', timeout: 5000 });
   await page.getByText('How does rain form?').first().waitFor({ timeout: 5000 });
-  await shot('09-class-opened');
+  await shot('11-class-opened');
 
-  // phone width: no sideways scroll; the menu opens
-  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '/'); await page.locator('.hx-h1').waitFor(); await page.waitForTimeout(3600);
+  // phone
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '/'); await page.locator('.hr-h1').waitFor(); await page.waitForTimeout(3600);
   assert.equal(await page.evaluate(() => { const el = document.querySelector('.lp'); return el.scrollWidth - el.clientWidth; }), 0, 'no sideways scroll on a phone');
-  await shot('10-phone');
-  await page.getByRole('button', { name: 'Menu' }).click(); await page.locator('#nv-sheet:not([hidden])').waitFor(); await shot('11-phone-menu');
+  await shot('12-phone');
+  await page.getByRole('button', { name: 'Menu' }).click(); await page.locator('#nv-sheet:not([hidden])').waitFor(); await shot('13-phone-menu');
   await page.locator('#nv-sheet').getByRole('button', { name: 'Open Sabi' }).click(); await page.locator('.lp').waitFor({ state: 'detached', timeout: 5000 });
-  await page.locator('.sabi-wipe').waitFor({ state: 'detached', timeout: 5000 }); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(300); await shot('12-app-home');
+  await page.locator('.sabi-wipe').waitFor({ state: 'detached', timeout: 5000 }); await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(300); await shot('14-app-home');
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.ok(avg < 30, `scrolling stays smooth (average frame ${avg.toFixed(1)} ms)`);

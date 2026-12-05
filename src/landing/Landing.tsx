@@ -1,34 +1,32 @@
-// The Sabi landing page, flat ink. Black and white, lots of space, a few large parts. The colour of
-// the chosen field of study is the one accent. Sabi lives in the logo and inside the lesson card.
+// The Sabi landing page, flat ink: black and white, lots of space, colour only as flat blocks.
+// Laid out the way a product page is: the tagline in the middle, what to press, real screens of the product,
+// what it does, how it works, the desktop app, and where to get it for each kind of computer.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowRight, Menu, X } from 'lucide-react';
-import { FIELDS, type FieldId } from '../../shared/fields.mjs';
+import { ArrowRight, Menu, X } from 'lucide-react';
 import { Sabi } from '../app/Sabi';
-import { LessonCard } from './LessonCard';
-import { How } from './How';
-import { Bento } from './Bento';
 import { Closing } from './More';
-import { Ask, fromEl } from './Ask';
-import { FieldIcon } from './icons';
-import { reducedMotion } from './fx';
+import { fromEl } from './Ask';
 import { setupPage } from './motion';
+import { reducedMotion } from './fx';
 import { TraceHeading } from './Heading';
 import { Shots } from './Shots';
+import { Features, Flow } from './Parts';
 import { Desk, GetApp } from './Desk';
+import { OsIcon, OS_NAME } from './Os';
+import { RELEASE, detectOs, fileUrl, type Os } from './downloads';
 import './landing.css';
 
 type Props = { onOpenApp: () => void; onAsk: (topic: string) => void; onSignIn?: () => void };
-const LINKS: Array<[string, string]> = [['lp-how', 'How it works'], ['lp-desk', 'On your computer'], ['lp-get', 'Download']];
+const LINKS: Array<[string, string]> = [['lp-features', 'What it does'], ['lp-how', 'How it works'], ['lp-desk', 'On your computer'], ['lp-get', 'Download']];
 
 export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
   const root = useRef<HTMLDivElement>(null);
-  const [fi, setFi] = useState(0);
-  const [auto, setAuto] = useState(() => !reducedMotion());
   const [menu, setMenu] = useState(false);
-  const field = FIELDS[fi];
+  const [os, setOs] = useState<Os>('other');
   const signIn = onSignIn ?? onOpenApp;
 
   useEffect(() => setupPage(root.current!), []);
+  useEffect(() => setOs(detectOs()), []);
   useEffect(() => {
     if (!menu) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
@@ -37,18 +35,16 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
 
   const smooth = () => (reducedMotion() ? 'auto' : 'smooth') as ScrollBehavior;
   const jump = (id: string) => { setMenu(false); root.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: smooth(), block: 'start' }); };
-  // the lesson card plays each field once, then stops on the last one
-  const next = useCallback(() => setFi((i) => { if (i + 1 >= FIELDS.length) { setAuto(false); return i; } return i + 1; }), []);
   const open = (el: Element) => { fromEl(el); onOpenApp(); };
-
   const live = useRef({ signIn, onAsk });
   live.current = { signIn, onAsk };
-  const onPick = useCallback((id: FieldId) => { setAuto(false); setFi(FIELDS.findIndex((f) => f.id === id)); root.current?.querySelector('.lc')?.scrollIntoView({ behavior: smooth(), block: 'center' }); }, []);
   const onAskStable = useCallback((q: string) => live.current.onAsk(q), []);
   const onAccount = useCallback(() => live.current.signIn(), []);
+  // The one thing to press: the download for this computer when there is one, else Sabi in the browser.
+  const file = os === 'linux' ? 'appImage' : os === 'windows' ? 'windows' : null;
 
   return (
-    <div className="lp" ref={root} data-field={field.id}>
+    <div className="lp" ref={root} data-field="maths">
       <nav className="nv" aria-label="Page">
         <div className="nv-in">
           <button className="nv-logo" onClick={() => jump('lp-top')} aria-label="Sabi, back to the top">
@@ -60,7 +56,8 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
           </div>
           <div className="nv-end">
             <button className="nv-text" onClick={signIn}>Sign in</button>
-            <button className="ui-btn primary sm nv-open" onClick={(e) => open(e.currentTarget)}>Open Sabi</button>
+            <button className="nv-text nv-web" onClick={(e) => open(e.currentTarget)}>Open in browser</button>
+            <button className="ui-btn primary sm nv-open" onClick={() => jump('lp-get')}>Download</button>
             <button className="nv-menu" aria-label={menu ? 'Close menu' : 'Menu'} aria-expanded={menu} aria-controls="nv-sheet" onClick={() => setMenu((m) => !m)}>
               {menu ? <X size={22} aria-hidden /> : <Menu size={22} aria-hidden />}
             </button>
@@ -76,42 +73,36 @@ export default function Landing({ onOpenApp, onAsk, onSignIn }: Props) {
       </nav>
 
       <main>
-        <header id="lp-top" className="hx">
-          <div className="lp-wrap">
-            {/* one line on a wide screen so the picture of the app shows without scrolling; two lines on a narrow one */}
-            <TraceHeading as="h1" fill now className="hx-h1 wide" lines={[[['Learn '], ['anything', true], [' you want.']]]} size={0} />
-            <TraceHeading as="h1" fill now className="hx-h1 tall" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={0} />
-            <div className="g12 hx-row">
-              <div className="hx-sub">
-                <p>Sabi is a teacher. Ask it anything. It teaches a class out loud, draws it on a board and writes the key points.</p>
-                <p>On your computer, it shows you how to use your apps.</p>
-                <button type="button" className="hx-get" onClick={() => jump('lp-get')}>Get the app for your computer <ArrowDown size={16} aria-hidden /></button>
-              </div>
-              <div className="hx-act">
-                <Ask id="lp-ask-1" onAsk={onAsk} onFocus={() => setAuto(false)} placeholder={field.examples[0]} />
-                <div className="hx-fields" role="group" aria-label="Fields of study">
-                  {FIELDS.map((f, i) => (
-                    <button key={f.id} className="ui-field-chip" data-field={f.id} aria-pressed={i === fi} onClick={() => onPick(f.id)}>
-                      <i><FieldIcon id={f.id} size={15} /></i>{f.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
+        <header id="lp-top" className="hr">
+          <div className="lp-wrap hr-in">
+            <button type="button" className="hr-new" onClick={() => jump('lp-desk')}><b>New</b>Sabi for your computer<ArrowRight size={15} aria-hidden /></button>
+            <TraceHeading as="h1" now className="hr-h1 center" lines={[[['Learn '], ['anything', true]], [['you want.']]]} size={116} />
+            <p className="hr-sub">Sabi is a teacher. Ask it anything and it teaches a class out loud, on a board. On your computer, it shows you how to use your apps.</p>
+            <div className="hr-cta">
+              {file
+                ? <a className="ui-btn primary lg hr-main" href={fileUrl(file)} download><OsIcon os={os} size={20} />Download for {OS_NAME[os]}</a>
+                : <button type="button" className="ui-btn primary lg hr-main" onClick={(e) => open(e.currentTarget)}>Open Sabi in your browser <ArrowRight size={18} aria-hidden /></button>}
+              {file
+                ? <button type="button" className="ui-btn lg" onClick={(e) => open(e.currentTarget)}>Open in your browser</button>
+                : <button type="button" className="ui-btn lg" onClick={() => jump('lp-get')}>See the downloads</button>}
             </div>
+            <p className="hr-os">
+              <span>Free</span>
+              <span><OsIcon os="linux" size={16} />Linux</span>
+              <span><OsIcon os="windows" size={15} />Windows</span>
+              <span className="soon"><OsIcon os="mac" size={16} />Mac soon</span>
+              <span>Version {RELEASE.version}</span>
+            </p>
           </div>
-          <div className="lp-wrap hx-card">
+          <div className="lp-wrap hr-shots">
             <Shots />
           </div>
         </header>
 
-        <How />
-        <div className="lp-wrap hx-live">
-          <p className="hx-live-h">Watch a short class. Pick a field above to change it.</p>
-          <LessonCard fieldId={field.id} auto={auto} onNext={next} />
-        </div>
+        <Features />
+        <Flow />
         <Desk onGet={() => jump('lp-get')} />
-        <Bento onPick={onPick} />
-        <GetApp onOpenApp={onOpenApp} />
+        <GetApp onOpenApp={onOpenApp} os={os} />
         <Closing onAsk={onAskStable} onAccount={onAccount} />
       </main>
 
