@@ -20,6 +20,12 @@ A release is a version tag. GitHub builds the installers and attaches them.
    - on Windows: the desktop tests, then the installer;
    - creates the GitHub release for the tag (as a draft if it does not exist) and uploads the files.
 6. **Publish.** Open the release on GitHub, paste the changelog section, and publish.
+7. **Public downloads.** The website's download buttons point at a second, public repository, `oladapodev/sabi-releases`, which holds only installers under names that never change (`Sabi-linux-x86_64.AppImage`, `sabi-linux-amd64.deb`, `Sabi-Setup-windows-x64.exe`). Copy the new installers there and set the version shown on the website (`RELEASE.version` in `src/landing/downloads.ts`).
+
+   - **By itself:** when the repository secret `RELEASES_TOKEN` is set, the workflow does the copy after the builds. The token is a fine-grained GitHub token for `oladapodev/sabi-releases` only, with "Contents: read and write". Set it once: `gh secret set RELEASES_TOKEN -R oladapodev/sabi`.
+   - **By hand:** `scripts/publish-downloads.sh v0.3.0`. It downloads about 440 MB and uploads it again, so it is slow on a slow connection.
+
+   Either way the new release becomes "latest" only after every file is up, so the download links never point at a half-copied release.
 
 The workflow can also be run by hand (Actions → Release → Run workflow) to build installers without a tag; the files are then kept as workflow artifacts.
 

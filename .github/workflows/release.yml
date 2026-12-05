@@ -2,6 +2,8 @@ name: Release
 
 # Builds the desktop installers. On a version tag (v1.2.3) they are attached to the GitHub release for that tag
 # (made as a draft if it does not exist). Run by hand, they are kept as workflow artifacts only.
+# With the secret RELEASES_TOKEN set, a tag also copies them to the public downloads repository, where the
+# website's download links point (scripts/publish-downloads.sh).
 on:
   push:
     tags: ['v*']
@@ -84,3 +86,28 @@ jobs:
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Sabi $GITHUB_REF_NAME" --notes "See CHANGELOG.md." || true
           gh release upload "$GITHUB_REF_NAME" desktop/dist/*.exe --clobber
+
+  downloads:
+    name: Public downloads
+    needs: [linux, windows]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    env:
+      # A token that may write releases in the downloads repository. Without it this job does nothing.
+      RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+    steps:
+      - name: No token, nothing to copy
+        if: env.RELEASES_TOKEN == ''
+        run: echo "::notice::RELEASES_TOKEN is not set. Copy the installers by hand with scripts/publish-downloads.sh $GITHUB_REF_NAME"
+      - uses: actions/checkout@v4
+        if: env.RELEASES_TOKEN != ''
+      - uses: actions/download-artifact@v4
+        if: env.RELEASES_TOKEN != ''
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Copy to the downloads repository and make it the latest
+        if: env.RELEASES_TOKEN != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: scripts/publish-downloads.sh "$GITHUB_REF_NAME" installers
