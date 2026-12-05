@@ -27,7 +27,7 @@ const mock = http.createServer(async (req, res) => {
   res.end('data: [DONE]\n\n');
 });
 await new Promise(r => mock.listen(8816, '127.0.0.1', r));
-const child = spawn('node', ['server/index.mjs'], { env: { ...process.env, PORT: '8817', GROQ_API_KEY: 'mock-only', GROQ_BASE_URL: 'http://127.0.0.1:8816', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', SABI_PUBLIC_DEMO: '', SABI_MEDIA: 'off', SABI_PLAN_LIMIT: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const child = spawn('node', ['server/index.mjs'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: '8817', GROQ_API_KEY: 'mock-only', GROQ_BASE_URL: 'http://127.0.0.1:8816', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', SABI_PUBLIC_DEMO: '', SABI_MEDIA: 'off', SABI_PLAN_LIMIT: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
 try {
   await new Promise((ok, bad) => { child.stdout.once('data', ok); child.once('exit', () => bad(new Error('API failed to start'))); });
   const r = await fetch('http://127.0.0.1:8817/api/explore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: 'Excel for a beginner', level: 'easy', look: 'visual', way: 'howto', outline: ['What a cell is', 'Your turn'], note: 'Use a shop list', learner: { name: 'Tobi', age: '10-13', reads: 'little' } }) });

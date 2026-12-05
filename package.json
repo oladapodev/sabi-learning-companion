@@ -21,7 +21,8 @@
     "ai:live": "npm run build && node e2e/ai-live.mjs",
     "ai:fallback": "npm run build && BAD_GROQ=1 node e2e/ai-live.mjs",
     "yarn:live": "npm run build && node e2e/yarn-live.mjs",
-    "tts:pregen": "node scripts/pregen-yarn.mjs"
+    "tts:pregen": "node scripts/pregen-yarn.mjs",
+    "telemetry": "node scripts/telemetry-report.mjs"
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",

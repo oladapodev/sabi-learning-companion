@@ -22,7 +22,7 @@ await new Promise((r) => mock.listen(MOCK_PORT, '127.0.0.1', r));
 
 function startServer() {
   const child = spawn('node', ['server/index.mjs'], {
-    env: { ...process.env, PORT: String(API_PORT), SABI_DATA_DIR: dataDir, NODE_ENV: 'test', GROQ_API_KEY: 'mock-only', GROQ_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`, DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', SABI_PUBLIC_DEMO: '', VERCEL: '' },
+    env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(API_PORT), SABI_DATA_DIR: dataDir, NODE_ENV: 'test', GROQ_API_KEY: 'mock-only', GROQ_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`, DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', SABI_PUBLIC_DEMO: '', VERCEL: '' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let errors = '';

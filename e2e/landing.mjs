@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 const PORT = '8823', BASE = `http://127.0.0.1:${PORT}`, OUT = new URL('../design/screens/landing/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT, GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT, GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let browser;
 try {
   await new Promise((ok, bad) => { srv.stdout.once('data', ok); srv.once('exit', () => bad(new Error('server failed'))); });

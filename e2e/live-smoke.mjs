@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
 const port = 8819, base = `http://127.0.0.1:${port}`;
-const server = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(port) }, stdio: ['ignore', 'pipe', 'ignore'] });
+const server = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(port) }, stdio: ['ignore', 'pipe', 'ignore'] });
 await new Promise((resolve, reject) => { server.stdout.once('data', resolve); server.once('exit', () => reject(new Error('Live smoke server failed to start'))); });
 const result = { date: new Date().toISOString(), ai: null, voice: null };
 let browser;

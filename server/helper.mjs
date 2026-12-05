@@ -3,6 +3,7 @@
 // The always-ask rules (send, pay, delete, passwords...) are decided HERE, not left to the model: the model can
 // only make a step stricter. A new task spends one class credit; later steps of the same task are free.
 import { randomBytes } from 'node:crypto';
+import { track } from './telemetry.mjs';
 
 export const MAX_STEPS = 25;
 export const MAX_ELEMENTS = 150;
@@ -406,7 +407,11 @@ async function askModel(ctx, list, messages, timeoutMs, maxTokens = 600) {
     try {
       await ctx.streamProvider({ ...p, extra: { ...p.extra, max_tokens: maxTokens > 600 ? maxTokens : Math.min(p.extra?.max_tokens || 600, 600) } }, messages, ac.signal, (d) => { text += d; if (text.length > 6000 + (maxTokens > 600 ? maxTokens * 4 : 0)) ac.abort(); });
       return { text, provider: p.name, model: p.model };
-    } catch (e) { lastErr = e; if (/HTTP 429/.test(String(e?.message))) cooling.set(`${p.name}/${p.model}`, Date.now() + COOL_MS); console.log(`[helper] ${p.name} ${p.model} failed: ${ac.signal.aborted ? 'timeout' : String(e?.message || e).slice(0, 80)}`); } finally { clearTimeout(timer); }
+    } catch (e) {
+      lastErr = e;
+      const m = /HTTP (\d{3})/.exec(String(e?.message ?? ''));
+      track('provider_error', { provider: p.name, status: m ? Number(m[1]) : ac.signal.aborted ? 'timeout' : 'network', route: ctx.route });
+      if (/HTTP 429/.test(String(e?.message))) cooling.set(`${p.name}/${p.model}`, Date.now() + COOL_MS); console.log(`[helper] ${p.name} ${p.model} failed: ${ac.signal.aborted ? 'timeout' : String(e?.message || e).slice(0, 80)}`); } finally { clearTimeout(timer); }
   }
   throw lastErr || new Error('no provider');
 }
@@ -813,7 +818,9 @@ export async function helperRoutes(req, res, url, ctx) {
     const task = c.req.taskId && tasks.get(c.req.taskId);
     if (!task) { json(403, { error: 'Start a task first.' }); return true; }
     task.at = now;
+    const t0 = Date.now();
     const out = await locateOnce(ctx, c.req);
+    track('helper_locate', { ok: out.status === 200, ms: Date.now() - t0, provider: out.body.provider || 'none' });
     console.log(`[helper] locate pass ${c.req.pass} ${out.body.box ? 'found' : 'not found'} ${out.body.provider || '-'} ${out.body.ms ?? '-'} ms`);
     json(out.status, out.body);
     return true;
@@ -842,6 +849,7 @@ export async function helperRoutes(req, res, url, ctx) {
     const t0 = Date.now();
     const out = await decideLesson(ctx, c.req);
     if (out.status !== 200) task.steps--;
+    track('helper_lesson', { ok: out.status === 200, ms: Date.now() - t0, provider: out.body.provider || 'none', kind: c.req.kind });
     console.log(`[helper] lesson ${c.req.kind} ${out.status} ${out.body.provider || '-'} ${Date.now() - t0} ms`);
     json(out.status, { ...out.body, taskId, ms: Date.now() - t0 });
     return true;
@@ -871,6 +879,7 @@ export async function helperRoutes(req, res, url, ctx) {
   task.steps++;
   const t0 = Date.now();
   const out = await decideStep(ctx, r);
+  track('helper_step', { ok: out.status === 200, ms: Date.now() - t0, provider: out.body.provider || 'none', steps: task.steps });
   if (out.status !== 200) { task.steps--; json(out.status, out.body); return true; }
   console.log(`[helper] step ${task.steps} ${r.mode} ${r.surface} ${out.body.action.type}${out.body.confirm ? ' confirm' : ''} ${out.body.provider || '-'} ${Date.now() - t0} ms`);
   json(200, { ...out.body, taskId, step: task.steps, ms: Date.now() - t0 });

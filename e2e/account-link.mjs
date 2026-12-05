@@ -6,7 +6,7 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import assert from 'node:assert/strict';
 const PORT = 8834, base = `http://127.0.0.1:${PORT}`;
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sabi-link-check-'));
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), SABI_DATA_DIR: dataDir, NODE_ENV: 'test', SABI_PUBLIC_DEMO: '', VERCEL: '', SABI_PUBLIC_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(PORT), SABI_DATA_DIR: dataDir, NODE_ENV: 'test', SABI_PUBLIC_DEMO: '', VERCEL: '', SABI_PUBLIC_URL: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let browser;
 try {
   await new Promise((ok, bad) => { srv.stdout.once('data', ok); srv.once('exit', () => bad(Error('exit'))); });

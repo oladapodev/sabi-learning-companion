@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const port = 8809;
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(port), GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', YARNGPT_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(port), GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ELEVENLABS_API_KEY: '', AZURE_SPEECH_KEY: '', YARNGPT_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
 await new Promise((resolve, reject) => { srv.stdout.once('data', resolve); srv.once('exit', code => reject(new Error(`Server exited ${code}`))); });
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
 await fs.mkdir('design/screens', { recursive: true });

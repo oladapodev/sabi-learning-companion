@@ -13,6 +13,7 @@ Writes to `/api/account/*` must be JSON and same-origin (the Origin header must 
 | `POST /api/tutor` | a learner's question inside the guided lesson → a short answer |
 | `GET /api/status` | which voice and AI providers are set up (no keys) |
 | `GET /api/warm` | wakes the providers so the first class starts faster |
+| `POST /api/t` | usage and error reports from the apps. Always answers `204`. See [the telemetry reference](TELEMETRY.md) |
 
 See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a beat.
 

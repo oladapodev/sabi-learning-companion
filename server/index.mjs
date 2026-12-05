@@ -9,6 +9,7 @@ import { accountRoutes, chargeForClass, accountsOpen } from './accounts.mjs';
 import { mediaRoutes, findSummary, resolveBeatMedia, findImage, topicQuery } from './media.mjs';
 import { publicDemoLimit } from './publicLimits.mjs';
 import { helperRoutes } from './helper.mjs';
+import { telemetryRoutes, track, captureError, routePattern, flushForRequest, watchProcess } from './telemetry.mjs';
 import { buildVoiceMatrix, parseYarnVoices, AZURE_VOICES } from '../shared/languages.mjs';
 import { validateOps, actionToOps } from '../shared/ops.mjs';
 import { checkSentence, parseAction, takeSentences, systemPrompt, BLOCKED_REPLACEMENT } from '../shared/guard.mjs';
@@ -35,6 +36,13 @@ const PROVIDERS = [
 ].filter(Boolean);
 // Teaching quality comparison: Flash preserved the worked example and material inputs
 // better than the faster Groq output. Keep fast chat routing unchanged.
+watchProcess();
+track('server_start', { node: process.versions.node.split('.')[0], host: process.env.VERCEL ? 'vercel' : 'local', providers: PROVIDERS.length, accounts: accountsOpen() });
+/** An AI or voice provider failed before the fallback: status code, 'timeout' or 'network'. Never the message. */
+function providerError(provider, e, route, timedOut = false) {
+  const m = /HTTP (\d{3})/.exec(String(e?.message ?? e ?? ''));
+  track('provider_error', { provider, status: typeof e === 'number' || typeof e === 'string' ? e : m ? Number(m[1]) : timedOut || e?.name === 'AbortError' || e?.name === 'TimeoutError' ? 'timeout' : 'network', route });
+}
 const EXPLORE_PROVIDERS = [...PROVIDERS].sort((a,b) =>
   Number(b.name === (process.env.SABI_TEACHER_PROVIDER || 'DeepSeek')) - Number(a.name === (process.env.SABI_TEACHER_PROVIDER || 'DeepSeek'))
 ).map(p => p.name === 'DeepSeek' && ['deepseek-flash','deepseek-v4-pro'].includes(process.env.SABI_TEACHER_MODEL)
@@ -196,13 +204,14 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
       });
       if (!r.ok) {
         await r.body?.cancel().catch(() => {});
+        providerError('elevenlabs', r.status, '/api/tts');
         reason = r.status === 402 ? 'ElevenLabs needs a paid plan or more credits (402)' : r.status === 429 ? 'ElevenLabs is busy (429)' : `ElevenLabs error ${r.status}`;
         console.log(`[tts] elevenlabs HTTP ${r.status}`);
       } else {
         const it = r.body[Symbol.asyncIterator]();
         const firstChunk = await it.next(); // timeout still armed until the first byte arrives
         clearTimeout(timer);
-        if (firstChunk.done) reason = 'ElevenLabs returned no audio';
+        if (firstChunk.done) { reason = 'ElevenLabs returned no audio'; providerError('elevenlabs', 'empty', '/api/tts'); }
         else {
           const fb = Date.now() - t0;
           res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-voice': 'elevenlabs' });
@@ -212,27 +221,30 @@ async function primaryTts(req, res, { text, rate, gender, rid }) {
           try { for (let c = await it.next(); !c.done; c = await it.next()) { bytes += c.value.length; parts.push(Buffer.from(c.value)); res.write(c.value); } } catch { /* client stopped (barge-in) */ }
           keepAudio(rid, parts, !ac.signal.aborted);
           remember(rid, { provider: 'elevenlabs', voice: `${v.name} (${v.accent})`, firstByteMs: fb });
+          track('tts', { ok: true, provider: 'elevenlabs', fallback: false, firstMs: fb, chars: text.length });
           console.log(`[tts] elevenlabs ${v.name} ${text.length} chars, first byte ${fb} ms, ${bytes} bytes in ${Date.now() - t0} ms${ac.signal.aborted ? ' STOPPED' : ''}`);
           return res.end();
         }
       }
     } catch (e) {
       if (ac.signal.aborted) return res.end();
+      providerError('elevenlabs', tm.signal.aborted ? 'timeout' : e, '/api/tts', tm.signal.aborted);
       reason = tm.signal.aborted ? `ElevenLabs gave no audio within ${FIRST_BYTE_TIMEOUT / 1000} s` : 'ElevenLabs could not be reached';
     } finally { clearTimeout(timer); }
   } else reason = 'ElevenLabs is not configured';
   // Fallback: Azure Nigerian English.
-  if (!KEY || !REGION) { remember(rid, { provider: 'none', fallbackReason: reason }); res.writeHead(503); return res.end(`${reason}; Azure fallback not configured.`); }
+  if (!KEY || !REGION) { track('tts', { ok: false, provider: 'none', fallback: true, chars: text.length }); remember(rid, { provider: 'none', fallbackReason: reason }); res.writeHead(503); return res.end(`${reason}; Azure fallback not configured.`); }
   const pct = Math.round((Math.min(1.5, Math.max(0.5, rate)) - 1) * 100);
   const az = gender === 'male' ? 'en-NG-AbeoNeural' : 'en-NG-EzinneNeural';
   const ssml = `<speak version="1.0" xml:lang="en-NG"><voice name="${az}"><prosody rate="${pct >= 0 ? '+' : ''}${pct}%">${esc(text)}</prosody></voice></speak>`;
   const r = await fetch(AZURE_TTS_URL, { method: 'POST', signal: ac.signal, headers: { 'Ocp-Apim-Subscription-Key': KEY, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3', 'User-Agent': 'sabi-prototype' }, body: ssml }).catch(() => null);
-  if (!r?.ok) { remember(rid, { provider: 'none', fallbackReason: reason }); res.writeHead(502); return res.end(`${reason}; Azure fallback failed too.`); }
+  if (!r?.ok) { if (!ac.signal.aborted) providerError('azure', r ? r.status : 'network', '/api/tts'); track('tts', { ok: false, provider: 'azure', fallback: true, chars: text.length }); remember(rid, { provider: 'none', fallbackReason: reason }); res.writeHead(502); return res.end(`${reason}; Azure fallback failed too.`); }
   res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'no-store', 'x-sabi-voice': 'azure-fallback' });
   let fb = 0, bytes = 0;
   const parts = [];
   try { for await (const c of r.body) { parts.push(Buffer.from(c)); if (!fb) { fb = Date.now() - t0; remember(rid, { provider: 'azure', voice: `${az} (Nigerian English)`, firstByteMs: fb, fallbackReason: reason }); } bytes += c.length; res.write(c); } } catch { /* stopped */ }
   keepAudio(rid, parts, !ac.signal.aborted);
+  track('tts', { ok: bytes > 0, provider: 'azure', fallback: true, firstMs: fb, chars: text.length });
   console.log(`[tts] azure fallback (${reason}) ${text.length} chars, first byte ${fb} ms, ${bytes} bytes`);
   return res.end();
 }
@@ -241,13 +253,39 @@ const planWindows = new Map();
 const PLAN_LIMIT = Number(process.env.SABI_PLAN_LIMIT) || 30;
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.woff2': 'font/woff2', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
 
+// Every answer's status is watched: 5xx → http_error (500 also → $error with the route pattern), 429 → rate_limited.
+function watchResponse(res, url) {
+  try {
+    if (url.pathname === '/api/t') return;
+    const writeHead = res.writeHead;
+    res.writeHead = function (status, ...rest) {
+      try {
+        const code = Number(status);
+        const route = routePattern(url.pathname);
+        if (code === 429) track('rate_limited', { route });
+        else if (code >= 500) {
+          track('http_error', { route, status: code });
+          if (code === 500 && !res.sabiErrorSent) {
+            const err = res.sabiError || Object.assign(new Error(`HTTP 500 at ${route}`), { name: 'HttpError', stack: '' });
+            captureError(err, { source: 'route', props: { route } });
+            res.sabiErrorSent = true;
+          }
+        }
+      } catch { /* never */ }
+      return writeHead.call(this, status, ...rest);
+    };
+  } catch { /* never */ }
+}
+
 export async function requestHandler(req, res) {
   const url = new URL(req.url, 'http://local');
+  watchResponse(res, url);
   try {
+    if (await telemetryRoutes(req, res, url)) return;
     if (!publicDemoLimit(req, res, url)) return;
     if (url.pathname.startsWith('/api/account') && await accountRoutes(req, res, url)) return;
     if (url.pathname.startsWith('/api/media') && await mediaRoutes(req, res, url)) return;
-    if (url.pathname.startsWith('/api/helper') && await helperRoutes(req, res, url, { providers: PROVIDERS, streamProvider, readJson, chargeForClass })) return;
+    if (url.pathname.startsWith('/api/helper') && await helperRoutes(req, res, url, { providers: PROVIDERS, streamProvider, readJson, chargeForClass, route: url.pathname })) return;
     if (url.pathname === '/api/explore/plan' && req.method === 'POST') {
       // The plan step before a class: gather material (cached for the class that follows) and ask for a short outline.
       // No credit is spent. Same-origin only; a light limit per client.
@@ -268,16 +306,17 @@ export async function requestHandler(req, res) {
       const started = Date.now();
       // gather and plan at the same time
       const gather = findSummary(p.topic).catch(() => null);
-      let planned = null;
+      let planned = null, planProvider = 'none';
       for (const provider of EXPLORE_PROVIDERS) {
-        let text = '';
-        const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 15000);
+        let text = '', tooLong = false, timedOut = false;
+        const ac = new AbortController(); const timer = setTimeout(() => { timedOut = true; ac.abort(); }, 15000);
         try {
-          await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 400 } }, p.messages, ac.signal, (d) => { text += d; if (text.length > 4000) ac.abort(); });
+          await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 400 } }, p.messages, ac.signal, (d) => { text += d; if (text.length > 4000) { tooLong = true; ac.abort(); } });
           planned = parsePlan(text);
-        } catch { planned = null; } finally { clearTimeout(timer); }
-        if (planned) break;
+        } catch (e) { planned = null; if (!tooLong) providerError(provider.name, e, '/api/explore/plan', timedOut); } finally { clearTimeout(timer); }
+        if (planned) { planProvider = provider.name; break; }
       }
+      track('explore_plan', { ok: Boolean(planned), ms: Date.now() - started, provider: planProvider });
       const summary = await gather;
       if (!planned) return json(502, { error: 'Sabi could not plan this class right now. Try again, or start the class without a plan.' });
       // warm a few likely pictures so the class finds them at once (best effort, bounded wait)
@@ -302,7 +341,7 @@ export async function requestHandler(req, res) {
       const send = (type, data) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify({ type, ...data }) + '\n'); };
       const ac = new AbortController();
       res.on('close', () => ac.abort());
-      const started = Date.now(); let emitted = 0; let firstSent = false;
+      const started = Date.now(); let emitted = 0; let firstSent = false; let firstMs; let fellBack = false; let lastProvider = 'none';
       // Grounding: a short source summary for a new class. Best effort; the class never waits more than ~2.5 s.
       const reference = followUp ? null : await findSummary(topic).catch(() => null);
       if (reference) send('sources', { sources: [{ title: `Wikipedia: ${reference.title}`, url: reference.url }] });
@@ -326,10 +365,11 @@ export async function requestHandler(req, res) {
           chain = chain.then(async () => {
             const { credits } = await resolving;
             if (credits.length) send('sources', { sources: credits });
-            if (!firstSent) { firstSent = true; send('first', { ms: Date.now() - started }); }
+            if (!firstSent) { firstSent = true; firstMs = Date.now() - started; send('first', { ms: firstMs }); }
             send('beat', beat);
           });
         };
+        lastProvider = provider.name;
         try {
           send('provider', { name: provider.name, model: provider.model });
           await streamProvider({ ...provider, extra: { ...provider.extra, max_tokens: 8000 } }, messages, pc.signal, (delta) => {
@@ -344,14 +384,18 @@ export async function requestHandler(req, res) {
           if (!emitted) throw new Error('No valid teaching beats received');
           send('done', { provider: provider.name, model: provider.model, ms: Date.now() - started, blocked: 0, chapters: state.chapterCount, checks: state.checks });
           console.log(`[explore] ${provider.name} ${emitted} beats, ${state.chapterCount} chapters, ${state.checks} checks in ${Date.now() - started} ms`);
+          track('explore_class', { ok: true, firstMs, ms: Date.now() - started, provider: provider.name, fallback: fellBack, beats: emitted });
           return res.end();
         } catch (e) {
           await chain.catch(() => {});
+          if (!ac.signal.aborted && !/exceeded its limit|No valid teaching beats/.test(String(e?.message))) providerError(provider.name, e, '/api/explore', pc.signal.aborted);
           console.log(`[explore] ${provider.name} ${ac.signal.aborted ? 'stopped by learner' : `failed: ${String(e?.message ?? e).slice(0, 120)}`}`);
           if (emitted || ac.signal.aborted) break;
+          fellBack = true;
           send('fallback', { from: provider.name, reason: 'The teacher is busy. Trying the backup.' });
         } finally { clearTimeout(idle); clearTimeout(hardStop); ac.signal.removeEventListener('abort', abort); }
       }
+      track('explore_class', { ok: ac.signal.aborted && emitted > 0, firstMs, ms: Date.now() - started, provider: lastProvider, fallback: fellBack, beats: emitted });
       if (!res.destroyed && !res.writableEnded) { send('error', { message: emitted ? 'The explanation was interrupted. Ask Sabi to continue.' : 'The teacher could not answer right now. Try again, or open the practice lesson.' }); res.end(); }
       return;
     }
@@ -417,6 +461,7 @@ export async function requestHandler(req, res) {
         } catch (e) {
           clearTimeout(timer);
           console.log(ac.signal.aborted ? `[tutor] ${p.name} stopped by learner` : `[tutor] ${p.name} failed: ${e.message}`);
+          if (!ac.signal.aborted) providerError(p.name, e, '/api/tutor', pc.signal.aborted);
           if (emitted || ac.signal.aborted) break;
           send('fallback', { from: p.name, reason: String(e.message).slice(0, 120) });
         }
@@ -571,6 +616,7 @@ export async function requestHandler(req, res) {
     }
     if (SERVE_DIST) {
       const dist = path.join(root, 'dist');
+      if (/\.map$/i.test(url.pathname)) { res.writeHead(404); return res.end('not found'); } // source maps stay on the server
       let f = path.normalize(path.join(dist, url.pathname));
       if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'index.html');
       res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
@@ -579,8 +625,15 @@ export async function requestHandler(req, res) {
     res.writeHead(404); res.end('not found');
   } catch (e) {
     console.error('[server]', e.message);
+    if (e?.message !== 'too large' && !(e instanceof SyntaxError)) {
+      res.sabiError = e;
+      // an answer already under way cannot become a 500: report it here instead
+      if (res.headersSent) { captureError(e, { source: 'route', props: { route: routePattern(url.pathname) } }); res.sabiErrorSent = true; }
+    }
     if (!res.headersSent) { res.writeHead(e.message === 'too large' ? 413 : e instanceof SyntaxError ? 400 : 500); res.end(e.message === 'too large' ? 'Request is too large.' : e instanceof SyntaxError ? 'Invalid request.' : 'server error'); }
     else if (!res.writableEnded) res.end();
+  } finally {
+    await flushForRequest();
   }
 }
 export const server = http.createServer(requestHandler);

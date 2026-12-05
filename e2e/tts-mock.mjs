@@ -31,7 +31,7 @@ const mock = http.createServer(async (req, res) => {
 await new Promise((r) => mock.listen(0, '127.0.0.1', r));
 const M = `http://127.0.0.1:${mock.address().port}`;
 const start = (port, extra = {}) => new Promise((resolve) => {
-  const p = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(port), ELEVENLABS_API_KEY: 'mock-el', ELEVENLABS_BASE_URL: M, AZURE_SPEECH_KEY: 'mock-az', AZURE_SPEECH_REGION: 'mock', AZURE_TTS_BASE_URL: M, ELEVENLABS_VOICE_FEMALE: '', ELEVENLABS_VOICE_MALE: '', YARNGPT_API_KEY: '', GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ...extra } });
+  const p = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(port), ELEVENLABS_API_KEY: 'mock-el', ELEVENLABS_BASE_URL: M, AZURE_SPEECH_KEY: 'mock-az', AZURE_SPEECH_REGION: 'mock', AZURE_TTS_BASE_URL: M, ELEVENLABS_VOICE_FEMALE: '', ELEVENLABS_VOICE_MALE: '', YARNGPT_API_KEY: '', GROQ_API_KEY: '', DEEPSEEK_API_KEY: '', ...extra } });
   p.out = []; p.stdout.on('data', (d) => p.out.push(String(d))); p.stderr.on('data', (d) => p.out.push(String(d)));
   p.stdout.once('data', () => resolve(p)); p.once('exit', (c) => { if (p.killed) return; console.error('server exited', c, p.out.join('')); srv?.kill?.(); srv2?.kill?.(); process.exit(1); });
 });

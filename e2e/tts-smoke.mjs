@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 const PORT = 8813;
-const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, PORT: String(PORT), YARNGPT_API_KEY: '' } });
+const srv = spawn('node', ['server/index.mjs', '--serve-dist'], { env: { ...process.env, SABI_TELEMETRY: 'off', PORT: String(PORT), YARNGPT_API_KEY: '' } });
 const out = []; srv.stdout.on('data', (d) => out.push(String(d)));
 await new Promise((r) => srv.stdout.once('data', r));
 const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });

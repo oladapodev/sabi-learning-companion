@@ -45,6 +45,19 @@ With no voice key the app falls back to the browser's own speech.
 | `SABI_ACCOUNTS` | open, except on Vercel | `off` closes sign-up and sign-in with a plain message (for a host without storage that lasts); `on` opens them |
 | `SABI_DEBUG` | off | more server logging |
 
+### Usage and error reports
+
+See [the analytics guide](../guides/ANALYTICS.md).
+
+| Name | Default | What it is for |
+|---|---|---|
+| `POSTHOG_KEY` | none | the PostHog project API key. With it, reports are forwarded to PostHog. Without it they are written to a local file (and nothing is recorded on a host with a read-only disk) |
+| `POSTHOG_HOST` | `https://us.i.posthog.com` | use `https://eu.i.posthog.com` for the EU cloud |
+| `SABI_TELEMETRY` | on | `off` records nothing; `/api/t` still answers |
+| `SABI_TELEMETRY_FILE` | `data/telemetry.jsonl` | where the local file goes |
+
+The build writes the web app's source maps to `maps/` (git-ignored, never served). The server reads them to turn a crash in minified code into real file names and lines, so `maps/` must be deployed with the server.
+
 Start the server with `--serve-dist` to also serve the built web app (the desktop app needs this).
 
 ## Desktop app

@@ -436,7 +436,7 @@ export async function accountRoutes(req, res, url) {
     await handle(req, res, sub);
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
-    if (status === 500) console.error('[accounts]', e?.message || e);
+    if (status === 500) { console.error('[accounts]', e?.message || e); res.sabiError = e; } // reported as $error by the server's status watch
     if (!res.headersSent) sendJson(res, status, { error: status === 500 ? MSG.server : e.message });
     else if (!res.writableEnded) res.end();
   }

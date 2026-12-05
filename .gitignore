@@ -8,6 +8,8 @@
 # dependencies and build output
 node_modules/
 dist/
+# the web build's source maps: read by the server for error reports, never published
+maps/
 coverage/
 *.log
 *.tsbuildinfo
