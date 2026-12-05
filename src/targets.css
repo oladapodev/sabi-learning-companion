@@ -1,0 +1,2 @@
+/* Laptop interaction targets stay comfortable, including compact chrome. */
+@media(min-width:1001px){.tb-btn{width:40px}.chat-actions .icon-btn{width:40px;height:40px}.chip{min-height:40px}.seg button,.seg.sm button{min-height:40px}.mic-btn{width:40px}.talk-btn{height:40px;min-width:40px}.zoom-ctl button{width:40px;height:40px}.zoom-ctl .zoom-val{width:48px}.map-btn{height:40px}.lang{height:40px}}

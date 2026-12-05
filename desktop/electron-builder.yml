@@ -1,0 +1,89 @@
+# Sabi desktop app installers (electron-builder). Run from desktop/: npm run pack | dist:linux | dist:win
+# Output goes to desktop/dist/ (git-ignored). See README.md "Install and build".
+appId: dev.sabi.app
+productName: Sabi
+copyright: Sabi
+directories:
+  output: dist
+  buildResources: build
+
+# Plain files, no app.asar: the app starts Python helpers (native/*.py) by path, and Python cannot read inside an asar.
+asar: false
+
+# Only what the app runs. Never .env, data/, tests, proofs, screenshots or reports.
+files:
+  - package.json
+  - main.cjs
+  - preload.cjs
+  - browserbar-preload.cjs
+  - replay.cjs
+  - lib/**
+  - native/*.py
+  - native/win_control.ps1
+  - native/win_uia.ps1
+  - ring.html
+  - offline.html
+  - browserbar.html
+  - sabi.css
+  - icons.js
+  - fonts/**
+  - README.md
+  - build/icons/256x256.png
+  - build/tray.png
+  - build/tray@2x.png
+  - "!**/__pycache__/**"
+  - "!**/*.test.cjs"
+  - "!**/.env*"
+
+# main.cjs reads the shared Sabi character from <app>/../shared; packaged, <app> is resources/app, so it lands in
+# resources/shared. Only the two files the pointer layer loads.
+extraResources:
+  - from: ../shared
+    to: shared
+    filter:
+      - persona.css
+      - persona.mjs
+
+# Window match: Electron takes the windows' WM_CLASS / app id from package.json "desktopName" (dev.sabi.app.desktop),
+# so StartupWMClass is dev.sabi.app (checked with xwininfo under Xvfb).
+linux:
+  target: [AppImage, deb]
+  executableName: sabi
+  icon: build/icons
+  category: Education;Utility
+  maintainer: Sabi
+  synopsis: Sabi teaches you anything and helps you use your computer.
+  description: Sabi teaches you anything and helps you use your computer.
+  executableArgs: ["--ozone-platform=x11"]
+  desktop:
+    entry:
+      Name: Sabi
+      StartupWMClass: dev.sabi.app
+
+# No "Small bar" launcher action in the installers: electron-builder 26.18.1 copies a deb-only `desktop` into the
+# AppImage too, where /opt/Sabi does not exist. The dev launcher (scripts/install-desktop-entry.sh) has it;
+# `sabi --bar` works from a terminal after the deb is installed.
+# The deb also needs a homepage: npm run dist:linux -- -c.extraMetadata.homepage=<url>
+deb:
+  packageCategory: education
+  depends: [python3, python3-gi, gir1.2-glib-2.0, gir1.2-atspi-2.0, gir1.2-gstreamer-1.0, libnotify4, libxtst6, libnss3, libgtk-3-0, libasound2 | libasound2t64]
+
+appImage:
+  artifactName: Sabi-${version}-${arch}.AppImage
+
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: build/icon.ico
+  executableName: Sabi
+
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  shortcutName: Sabi
+  uninstallDisplayName: Sabi
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  artifactName: Sabi-Setup-${version}.exe

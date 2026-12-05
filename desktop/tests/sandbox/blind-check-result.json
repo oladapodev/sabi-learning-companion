@@ -1,0 +1,363 @@
+{
+ "loFilled": false,
+ "calc-tabbed": {
+  "app": "soffice",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "mode": "notebookbar.ui",
+  "now": {
+   "count": 32,
+   "hidden": 6,
+   "covered": 66,
+   "bands": [
+    {
+     "x": 0,
+     "y": 32,
+     "w": 1280,
+     "h": 168
+    }
+   ],
+   "regions": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 1280,
+     "h": 664,
+     "share": 0.342
+    }
+   ],
+   "poor": true,
+   "why": "nothing is listed in a band 168 px tall across the window (y 32 to 200)"
+  },
+  "before": {
+   "count": 32,
+   "covered": 66,
+   "bands": [
+    {
+     "x": 0,
+     "y": 32,
+     "w": 1280,
+     "h": 168
+    }
+   ],
+   "poor": true
+  },
+  "phantoms": [],
+  "roles": "button 14, label 6, grid 1, tablist 1, switch 1, toolbar 6, textbox 1, combobox 1, statusbar 1",
+  "picture": "design/screens/map-v1/blind-calc-tabbed.png"
+ },
+ "size": "1280x720",
+ "at": "2026-12-03T20:27:34.688Z",
+ "calc-standard": {
+  "app": "soffice",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "mode": "Default",
+  "now": {
+   "count": 108,
+   "hidden": 8,
+   "covered": 89,
+   "bands": [],
+   "regions": [
+    {
+     "x": 0,
+     "y": 144,
+     "w": 1280,
+     "h": 520,
+     "share": 0.069
+    }
+   ],
+   "poor": false,
+   "why": "the list covers 89% of the window"
+  },
+  "before": {
+   "count": 108,
+   "covered": 89,
+   "bands": [],
+   "poor": false
+  },
+  "phantoms": [],
+  "roles": "button 64, label 6, menubar 1, menu 11, grid 1, tablist 1, switch 9, toolbar 8, textbox 3, combobox 3, statusbar 1",
+  "picture": "design/screens/map-v1/blind-calc-standard.png"
+ },
+ "calc-single": {
+  "app": "soffice",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "mode": "Single",
+  "now": {
+   "count": 68,
+   "hidden": 11,
+   "covered": 91,
+   "bands": [],
+   "regions": [],
+   "poor": false,
+   "why": "the list covers 91% of the window"
+  },
+  "before": {
+   "count": 68,
+   "covered": 91,
+   "bands": [],
+   "poor": false
+  },
+  "phantoms": [],
+  "roles": "button 28, label 6, menubar 1, menu 11, grid 1, tablist 1, toolbar 2, textbox 3, combobox 3, switch 11, statusbar 1",
+  "picture": "design/screens/map-v1/blind-calc-single.png"
+ },
+ "calc-sidebar": {
+  "app": "soffice",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "mode": "Sidebar",
+  "now": {
+   "count": 144,
+   "hidden": 8,
+   "covered": 90,
+   "bands": [],
+   "regions": [],
+   "poor": false,
+   "why": "the list covers 90% of the window"
+  },
+  "before": {
+   "count": 144,
+   "covered": 88,
+   "bands": [],
+   "poor": false
+  },
+  "phantoms": [],
+  "roles": "button 53, label 10, menubar 1, menu 11, grid 1, tablist 1, switch 31, toolbar 22, textbox 4, combobox 5, checkbox 2, spinbutton 2, statusbar 1",
+  "picture": "design/screens/map-v1/blind-calc-sidebar.png"
+ },
+ "calc-groupedbar": {
+  "app": "soffice",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "mode": "notebookbar_groupedbar_compact.ui",
+  "now": {
+   "count": 26,
+   "hidden": 6,
+   "covered": 80,
+   "bands": [
+    {
+     "x": 0,
+     "y": 32,
+     "w": 1280,
+     "h": 80
+    }
+   ],
+   "regions": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 1280,
+     "h": 664,
+     "share": 0.198
+    }
+   ],
+   "poor": true,
+   "why": "nothing is listed in a band 80 px tall across the window (y 32 to 112)"
+  },
+  "before": {
+   "count": 26,
+   "covered": 80,
+   "bands": [
+    {
+     "x": 0,
+     "y": 32,
+     "w": 1280,
+     "h": 80
+    }
+   ],
+   "poor": true
+  },
+  "phantoms": [],
+  "roles": "button 14, label 6, grid 1, tablist 1, toolbar 1, textbox 1, combobox 1, statusbar 1",
+  "picture": "design/screens/map-v1/blind-calc-groupedbar.png"
+ },
+ "text-editor": {
+  "app": "gnome-text-editor",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "maximized": true,
+  "now": {
+   "count": 9,
+   "hidden": 9,
+   "covered": 96,
+   "bands": [],
+   "regions": [],
+   "poor": false,
+   "why": "the list covers 96% of the window"
+  },
+  "before": {
+   "count": 9,
+   "covered": 96,
+   "bands": [],
+   "poor": false
+  },
+  "phantoms": [],
+  "roles": "textbox 1, switch 3, button 4, label 1",
+  "picture": "design/screens/map-v1/blind-text-editor.png"
+ },
+ "calculator": {
+  "app": "gnome-calculator",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "maximized": true,
+  "now": {
+   "count": 34,
+   "hidden": 2,
+   "covered": 93,
+   "bands": [],
+   "regions": [],
+   "poor": false,
+   "why": "the list covers 93% of the window"
+  },
+  "before": {
+   "count": 34,
+   "covered": 69,
+   "bands": [
+    {
+     "x": 296,
+     "y": 32,
+     "w": 688,
+     "h": 328
+    }
+   ],
+   "poor": true
+  },
+  "phantoms": [],
+  "roles": "textbox 2, button 26, switch 6",
+  "picture": "design/screens/map-v1/blind-calculator.png"
+ },
+ "firefox": {
+  "app": "Firefox",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   1280,
+   688
+  ],
+  "filled": true,
+  "maximized": false,
+  "now": {
+   "count": 16,
+   "hidden": 3,
+   "covered": 100,
+   "bands": [],
+   "regions": [],
+   "poor": false,
+   "why": "the list covers 100% of the window"
+  },
+  "before": {
+   "count": 19,
+   "covered": 13,
+   "bands": [
+    {
+     "x": 0,
+     "y": 88,
+     "w": 1280,
+     "h": 600
+    }
+   ],
+   "poor": true
+  },
+  "phantoms": [],
+  "roles": "toolbar 2, tablist 1, button 12, combobox 1",
+  "picture": "design/screens/map-v1/blind-firefox.png"
+ },
+ "electron": {
+  "app": "electron",
+  "coords": "window",
+  "frame": [
+   0,
+   0,
+   954,
+   654
+  ],
+  "filled": false,
+  "maximized": false,
+  "now": {
+   "count": 0,
+   "hidden": 0,
+   "covered": 0,
+   "bands": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 954,
+     "h": 654
+    }
+   ],
+   "regions": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 960,
+     "h": 656,
+     "share": 1
+    }
+   ],
+   "poor": true,
+   "why": "nothing is listed in a band 654 px tall across the window (y 0 to 654)"
+  },
+  "before": {
+   "count": 0,
+   "covered": 0,
+   "bands": [
+    {
+     "x": 0,
+     "y": 0,
+     "w": 954,
+     "h": 654
+    }
+   ],
+   "poor": true
+  },
+  "phantoms": [],
+  "roles": "",
+  "picture": "design/screens/map-v1/blind-electron.png"
+ }
+}

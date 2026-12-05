@@ -1,0 +1,194 @@
+/* The live class screen. Flat ink: solid fills, no outlines around things unless they are controls,
+   no shadows, no gradients. The board is the stage; everything else stays small and out of the way. */
+
+.cx { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--bg); color: var(--text); font-family: var(--font-text); overflow: hidden; }
+.cx h1, .cx h2, .cx h3, .cx p, .cx ol { margin: 0; }
+.cx button { font-family: inherit; }
+.cx .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cx em { font-style: normal; color: var(--field); }
+.cx-stage { position: relative; min-width: 0; min-height: 0; }
+
+/* round flat buttons: the only chrome on the board */
+.cx-round { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--text); background: var(--s2); transition: background .15s, transform .12s var(--ease-out); pointer-events: auto; }
+.cx-round:hover:not(:disabled) { background: var(--s3); }
+.cx-round:active:not(:disabled) { transform: scale(.94); }
+.cx-round:disabled { opacity: .4; cursor: default; }
+.cx-round.sm { width: 36px; height: 36px; background: transparent; color: var(--text-2); }
+.cx-round.sm:hover { background: var(--s2); color: var(--text); }
+.cx-round.solid { background: var(--inverse); color: var(--on-inverse); }
+.cx-round.solid:hover:not(:disabled) { background: color-mix(in srgb, var(--inverse) 86%, var(--bg)); }
+
+/* top: back, the title, a few buttons. It floats on the board and takes no row of its own. */
+.cx-top { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+.cx-top > * { pointer-events: auto; }
+.cx-gap { flex: 1; pointer-events: none; }
+.cx-title { min-width: 0; max-width: min(46vw, 520px); display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 14px; border-radius: 22px; background: var(--s2); font: 650 15.5px/1 var(--font-display); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx-title i { flex-shrink: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--field); }
+.cx-menu-wrap { position: relative; }
+.cx-menu.cs-pop { width: 320px; padding: 10px; }
+.cx-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: 550 15px var(--font-text); text-align: left; cursor: pointer; }
+.cx-menu-item:hover:not(:disabled) { background: var(--s2); }
+.cx-menu-item:disabled { opacity: .4; cursor: default; }
+.cx-menu-label { padding: 14px 12px 8px; font: 650 12.5px var(--font-text); color: var(--text-3); }
+.cx-menu .cx-level, .cx-menu .cs-bgpick { margin: 0 8px; }
+.cx-switch input { width: 20px; height: 20px; accent-color: var(--field); }
+.cx-level { display: flex; }
+.cx-level > button { flex: 1; padding: 0 16px; white-space: nowrap; }
+
+/* centre of the board: start, getting ready, no classes left, error. One Sabi, one big line. */
+.cx-center { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 72px 20px 24px; overflow: auto; background: var(--bg); }
+.cx-start, .cx-plan { position: relative; width: min(680px, 100%); display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.cx-start h2, .cx-plan h2 { font-size: clamp(32px, 5vw, 56px); text-wrap: balance; }
+.cx-start > p { color: var(--text-2); font-size: 17px; max-width: 46ch; }
+.cx-start-x { position: absolute; top: -8px; right: 0; }
+.cx-fields { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cx-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cx-plan ol { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 10px; width: min(460px, 100%); text-align: left; }
+.cx-plan li { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 20px 0 8px; border-radius: 28px; background: var(--s1); font: 650 17px var(--font-display); letter-spacing: -.01em; animation: cx-write .45s var(--ease-out) backwards; }
+.cx-plan li b { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--field); color: #0A0A0B; font-size: 16px; }
+@keyframes cx-write { from { clip-path: inset(0 100% 0 0 round 28px); } to { clip-path: inset(0 0 0 0 round 28px); } }
+
+/* what Sabi is saying: one line at the bottom of the board, with pause */
+.cx-line { position: absolute; left: 50%; bottom: 20px; z-index: 6; transform: translateX(-50%); width: max-content; max-width: min(760px, calc(100% - 32px)); display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 30px; background: var(--s2); }
+.cx-line p { min-width: 0; padding: 4px 8px 4px 2px; font-size: 16.5px; line-height: 1.45; color: var(--text); }
+.cx-line p:empty::before { content: '…'; color: var(--text-3); }
+.cx-line.turn { background: var(--c-yellow); }
+.cx-line.turn p { color: #0A0A0B; font-weight: 600; }
+.cx-line.turn .ui-btn { --b-line: #0A0A0B; --b-fg: #0A0A0B; }
+.cx-line.bad p { color: var(--c-red); }
+.cx-line .ui-btn { flex-shrink: 0; }
+
+/* side: the chat, like a messaging app. Sabi's words are plain text; yours are in a bubble. */
+.cx-side { width: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); border-left: 1px solid transparent; transition: width .32s var(--ease-out); }
+.cx-side.open { width: min(400px, 34vw); border-left-color: var(--hair); }
+.cx-side > * { width: min(400px, 34vw); flex-shrink: 0; }
+.cx-tabs { display: flex; align-items: center; gap: 4px; height: 68px; padding: 0 12px 0 20px; }
+.cx-tabs > button[role='tab'] { position: relative; height: 40px; padding: 0 12px; border: 0; background: none; color: var(--text-3); font: 650 15.5px var(--font-display); letter-spacing: -.01em; cursor: pointer; transition: color .15s; }
+.cx-tabs > button[role='tab']:hover { color: var(--text); }
+.cx-tabs > button[role='tab'][aria-selected='true'] { color: var(--text); }
+.cx-tabs > button[role='tab'][aria-selected='true']::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--field); }
+.cx-tabs .cx-round { margin-left: auto; }
+.cx-side-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px 20px 20px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
+.cx-chat { display: flex; flex-direction: column; gap: 18px; }
+.cx-msg p { font-size: 15.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.cx-msg.learner { align-self: flex-end; max-width: 86%; padding: 10px 16px; border-radius: 22px 22px 6px 22px; background: var(--s2); }
+.cx-msg.learner p { line-height: 1.45; }
+.cx-typing { display: flex; gap: 5px; padding: 6px 0; }
+.cx-typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); animation: cx-dot 1.1s ease-in-out infinite; }
+.cx-typing i:nth-child(2) { animation-delay: .15s; } .cx-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes cx-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
+.cx-none { padding: 24px 0; color: var(--text-3); font-size: 15px; }
+.cx-notes { display: flex; flex-direction: column; gap: 26px; }
+.cx-notes h3 { font: 700 17px var(--font-display); letter-spacing: -.015em; margin-bottom: 8px; }
+.cx-notes button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 10px 12px; margin-left: -12px; border: 0; border-radius: 14px; background: none; color: var(--text); font: 15.5px/1.5 var(--font-text); text-align: left; cursor: pointer; }
+.cx-notes button:hover { background: var(--s1); }
+.cx-notes button i { flex-shrink: 0; width: 9px; height: 9px; margin-top: 8px; border-radius: 50%; background: var(--field); }
+.cx-compose { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
+.cx-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cx-quick .ui-chip { min-height: 34px; font-size: 13.5px; }
+
+/* phones: the board on top, the ask box docked at the bottom, the chat as a sheet */
+.cx.phone { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.cx.phone .cx-title { max-width: none; flex: 1; font-size: 14.5px; }
+.cx.phone .cx-title + .cx-gap { display: none; }
+.cx.phone .cx-line { bottom: 12px; width: calc(100% - 24px); max-width: none; }
+.cx.phone .cx-line p { font-size: 15px; }
+.cx-dock { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: var(--bg); }
+.cx.phone .cx-side { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; width: 100%; height: 78dvh; border: 0; border-radius: 28px 28px 0 0; background: var(--s1); transform: translateY(100%); transition: transform .34s var(--ease-out); padding-bottom: env(safe-area-inset-bottom); }
+.cx.phone .cx-side.open { transform: none; }
+.cx.phone .cx-side > * { width: 100%; }
+.cx-scrim { position: fixed; inset: 0; z-index: 45; border: 0; background: rgba(0, 0, 0, .5); }
+.cx.phone .cx-center { padding-top: 68px; }
+
+@media (prefers-reduced-motion: reduce) { .cx-side, .cx-plan li, .cx-typing i { transition: none !important; animation: none !important; } }
+
+/* Older rules still style .explore-message as a boxed card; in the chat it is plain text. */
+.cx .explore-message.cx-msg { margin: 0; padding: 0; background: none; border-radius: 0; }
+.cx .explore-message.cx-msg.learner { align-self: flex-end; max-width: 86%; margin: 0; padding: 10px 16px; border-radius: 22px 22px 6px 22px; background: var(--s2); }
+.cx .explore-message.cx-msg > p { margin: 0; font-size: 15.5px; line-height: 1.65; }
+.cx-menu .cx-level { margin: 0 8px; }
+.cx-menu .cx-level > button { padding: 0 8px; font-size: 13px; }
+.cx-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cx-menu .cx-way { margin: 0 8px; width: calc(100% - 16px); min-height: 44px; }
+.cx-menu-fine { padding: 10px 12px 4px; font-size: 13px; color: var(--text-3); }
+.cx-menu.cs-pop { max-height: calc(100dvh - 90px); overflow-y: auto; }
+
+/* before a class: Sabi's plan, the learner's choices, and what Sabi is doing in the background */
+.cx-setup { position: relative; width: min(880px, 100%); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.cx-setup h2 { font-size: clamp(28px, 4vw, 46px); text-wrap: balance; }
+.cx-about { max-width: 56ch; font-size: 17px; line-height: 1.5; color: var(--text-2); }
+.cx-work { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.cx-work li { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; border-radius: 17px; background: var(--s1); color: var(--text-3); font: 600 13.5px var(--font-text); }
+.cx-work li::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--s3); }
+.cx-work li.busy { color: var(--text-2); } .cx-work li.busy::before { background: var(--c-yellow); animation: cx-dot 1.1s ease-in-out infinite; }
+.cx-work li.done { color: var(--text); } .cx-work li.done::before { background: var(--c-green); }
+.cx-setup-grid { width: 100%; display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; text-align: left; margin-top: 6px; }
+.cx-setup-grid h3 { font: 700 15px var(--font-display); letter-spacing: -.01em; margin: 0 0 10px; }
+.cx-setup-grid section:last-child h3:not(:first-child) { margin-top: 20px; }
+.cx-setup-grid .cx-level { display: flex; } .cx-setup-grid .cx-way { min-height: 44px; }
+.cx-outline { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cx-outline li { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px 0 7px; border-radius: 25px; background: var(--s1); font: 650 15.5px var(--font-display); letter-spacing: -.01em; animation: cx-write .4s var(--ease-out) backwards; }
+.cx-outline li b { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--inverse); color: var(--on-inverse); font-size: 14.5px; }
+.cx-outline.wait li { animation: cx-wait 1.2s ease-in-out infinite; } .cx-outline.wait li:nth-child(2) { animation-delay: .15s; width: 82%; } .cx-outline.wait li:nth-child(3) { animation-delay: .3s; width: 64%; }
+@keyframes cx-wait { 50% { opacity: .45; } }
+.cx-skip { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--text-3); cursor: pointer; }
+.cx-skip input { width: 18px; height: 18px; accent-color: var(--text); }
+.cx.phone .cx-setup-grid { grid-template-columns: 1fr; gap: 22px; }
+
+/* going from Learn into a class: the ask box travels to its new place and the class wipes in from below */
+.ax-hero-ask .ui-ask, .cx-setup-ask .ui-ask { view-transition-name: sabi-ask; }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: cx-screen .46s cubic-bezier(.2, .7, .2, 1); }
+::view-transition-group(sabi-ask) { animation-duration: .46s; animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+@keyframes cx-screen { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+.cx-setup-grid > section { min-width: 0; }
+.cx-setup-ask { margin-top: 14px; }
+.cx.phone .cx-setup-grid { grid-template-columns: minmax(0, 1fr); }
+.cx.phone .cx-setup-grid .ui-seg { flex-direction: column; border-radius: 22px; }
+.cx.phone .cx-setup-grid .ui-seg > button { width: 100%; min-height: 42px; }
+.cx.phone .cx-choices .ui-seg { flex-direction: column; border-radius: 22px; width: 100%; }
+.cx.phone .cx-choices { width: 100%; }
+
+/* ---------- the plan screen, second design: one composed screen, no form ---------- */
+.cx-briefwrap { position: absolute; inset: 0; z-index: 4; overflow-y: auto; background: var(--bg); display: flex; }
+.cx-brief { margin: auto; width: min(1120px, 100%); padding: 96px 40px 40px; display: flex; flex-direction: column; gap: 56px; }
+.cx-brief-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 72px; align-items: center; }
+.cx-brief-who { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+.cx-brief-who h2 { font-size: clamp(34px, 4.6vw, 64px); line-height: 1.02; text-wrap: balance; }
+.cx-brief-about { font-size: 19px; line-height: 1.5; color: var(--text-2); max-width: 34ch; }
+.cx-brief-status { display: inline-flex; align-items: center; gap: 10px; font: 600 14.5px var(--font-text); color: var(--text-3); }
+.cx-brief-status i { width: 10px; height: 10px; border-radius: 50%; background: var(--s3); }
+.cx-brief-status.busy i { background: var(--c-yellow); animation: cx-dot 1.1s ease-in-out infinite; }
+.cx-brief-status.done { color: var(--text-2); } .cx-brief-status.done i { background: var(--c-green); }
+.cx-brief-plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.cx-brief-plan li { display: flex; align-items: baseline; gap: 22px; padding: 18px 0; border-bottom: 1px solid var(--hair); animation: cx-row .45s var(--ease-out) backwards; }
+.cx-brief-plan li:last-child { border-bottom: 0; }
+.cx-brief-plan b { flex-shrink: 0; width: 44px; font: 700 34px/1 var(--font-display); letter-spacing: -.03em; color: var(--field); font-variant-numeric: tabular-nums; }
+.cx-brief-plan span { font: 650 clamp(20px, 2.1vw, 28px)/1.2 var(--font-display); letter-spacing: -.02em; }
+.cx-brief-plan.wait b { color: var(--s3); }
+.cx-brief-plan.wait span { display: block; height: 22px; width: 70%; border-radius: 11px; background: var(--s1); animation: cx-wait 1.2s ease-in-out infinite; }
+.cx-brief-plan.wait li:nth-child(2) span { width: 52%; animation-delay: .15s; } .cx-brief-plan.wait li:nth-child(3) span { width: 62%; animation-delay: .3s; } .cx-brief-plan.wait li:nth-child(4) span { width: 40%; animation-delay: .45s; }
+@keyframes cx-row { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.cx-brief-bar { display: flex; align-items: center; gap: 12px; }
+.cx-brief-picks { display: flex; gap: 8px; }
+.cx-pick { appearance: none; -webkit-appearance: none; height: 52px; max-width: 220px; padding: 0 40px 0 20px; border: 0; border-radius: 26px; cursor: pointer; color: var(--text); font: 600 14.5px var(--font-text); background: var(--s2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center; text-overflow: ellipsis; transition: background-color .15s; }
+.cx-pick:hover { background-color: var(--s3); }
+.cx-brief-bar .cx-setup-ask { flex: 1; min-width: 0; margin: 0; }
+.cx-brief-go { flex-shrink: 0; }
+.cx-brief-other { align-self: flex-start; margin-top: -32px; padding: 6px 0; border: 0; background: none; color: var(--text-3); font: 600 14px var(--font-text); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.cx-brief-other:hover { color: var(--text); }
+/* phones: one column, the start button stays at the bottom of the screen */
+.cx.phone .cx-brief { padding: 76px 20px 0; gap: 28px; margin: 0; min-height: 100%; }
+.cx.phone .cx-brief-top { grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.cx.phone .cx-brief-who { gap: 12px; }
+.cx.phone .cx-brief-about { font-size: 16.5px; max-width: none; }
+.cx.phone .cx-brief-plan li { padding: 13px 0; gap: 14px; } .cx.phone .cx-brief-plan b { width: 30px; font-size: 26px; }
+.cx.phone .cx-brief-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+.cx.phone .cx-brief-picks { display: grid; grid-template-columns: 1fr 1fr; }
+.cx.phone .cx-brief-picks .cx-pick { max-width: none; width: 100%; height: 48px; }
+.cx.phone .cx-brief-picks .cx-pick:last-child { grid-column: 1 / -1; }
+.cx.phone .cx-brief-other { margin-top: -12px; order: 3; }
+.cx.phone .cx-brief-go { position: sticky; bottom: 0; order: 4; margin: 0 -20px; width: calc(100% + 40px); border-radius: 0; min-height: 60px; padding-bottom: env(safe-area-inset-bottom); }
+.cx.phone .cx-brief { padding-bottom: 16px; }
+.cx.phone .cx-brief-go { bottom: 12px; margin: 0; width: 100%; border-radius: 999px; min-height: 56px; padding-bottom: 0; }
+.cx.phone .cx-brief-other { order: 3; margin-top: -8px; }

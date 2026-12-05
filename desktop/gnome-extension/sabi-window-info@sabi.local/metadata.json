@@ -1,0 +1,6 @@
+{
+  "uuid": "sabi-window-info@sabi.local",
+  "name": "Sabi Window Info",
+  "description": "Gives Sabi the position of open windows so it can point at controls.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

@@ -1,0 +1,147 @@
+/* Sabi design system: FLAT INK (docs/design/OVERHAUL_PLAN.md, "Art direction v7").
+   Black and white. Flat solid fills. One hairline to separate things. Lots of empty space.
+   NO shadows, NO gradients on surfaces, NO gloss, NO glass or blur. Colour is a flat block that pops.
+   Dark is the default; [data-theme='light'] flips the neutrals. */
+@import '@fontsource-variable/plus-jakarta-sans/wght.css';
+
+:root {
+  /* neutrals */
+  --bg: #0A0A0B; --bg-2: #111113;
+  --s1: #141416; --s2: #1B1B1E; --s3: #242428;
+  --text: #FAFAFA; --text-2: #A1A1AA; --text-3: #6F6F78;
+  --hair: rgba(255, 255, 255, .09); --hair-2: rgba(255, 255, 255, .16); --hair-3: rgba(255, 255, 255, .3);
+  --inverse: #FAFAFA; --on-inverse: #0A0A0B;
+
+  /* colours that pop: used as flat blocks, dots and lines */
+  --c-blue: #4D8DFF; --c-green: #1FD67A; --c-yellow: #FFC83D; --c-red: #FF5C4D;
+  --c-violet: #9A7CFF; --c-pink: #FF6FB5; --c-cyan: #27C8E8; --c-orange: #FF8A3D;
+  --accent: var(--c-blue);
+  --ok: var(--c-green); --turn: var(--c-yellow); --bad: var(--c-red);
+  /* the field of study in view; set on any container to recolour what is inside */
+  --field: var(--c-blue);
+  --field-tint: color-mix(in srgb, var(--field) 14%, var(--bg));
+  --field-glow: transparent;
+  /* ink: the one line weight used for every drawing, the same as Sabi's outline */
+  --ink-w: 2.5px;
+
+  /* Retired. Kept as harmless values so older rules that still mention them stay valid. Do not use. */
+  --gloss-top: transparent; --gloss-edge: 0 0 #0000; --shadow-1: 0 0 #0000; --shadow-2: 0 0 #0000; --sheen: none;
+
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter', system-ui, sans-serif;
+  --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r-ctl: 12px; --r-card: 20px; --r-panel: 28px;
+  /* spacing scale: be generous. Sections breathe at --space-section. */
+  --space-1: 8px; --space-2: 16px; --space-3: 24px; --space-4: 40px; --space-5: 64px; --space-section: clamp(88px, 12vw, 168px);
+  --ease-out: cubic-bezier(.2, .7, .2, 1); --ease-spring: cubic-bezier(.3, 1.4, .5, 1);
+}
+:root[data-theme='light'] {
+  --bg: #FFFFFF; --bg-2: #F6F6F7;
+  --s1: #F6F6F7; --s2: #EFEFF1; --s3: #E4E4E7;
+  --text: #0A0A0B; --text-2: #55555E; --text-3: #8C8C95;
+  --hair: rgba(10, 10, 11, .09); --hair-2: rgba(10, 10, 11, .16); --hair-3: rgba(10, 10, 11, .34);
+  --inverse: #0A0A0B; --on-inverse: #FFFFFF;
+  --c-blue: #2B6BF3; --c-green: #0FA958; --c-yellow: #F2B200; --c-red: #E5392B;
+  --c-violet: #7453F0; --c-pink: #E0408F; --c-cyan: #0B9FC0; --c-orange: #E86A12;
+  --field-tint: color-mix(in srgb, var(--field) 10%, #fff);
+}
+
+/* fields of study: put data-field on any element to recolour its children */
+[data-field='maths'] { --field: var(--c-blue); }
+[data-field='science'] { --field: var(--c-green); }
+[data-field='business'] { --field: var(--c-yellow); }
+[data-field='computer'] { --field: var(--c-violet); }
+[data-field='language'] { --field: var(--c-pink); }
+[data-field='health'] { --field: var(--c-red); }
+[data-field='history'] { --field: var(--c-orange); }
+[data-field='life'] { --field: var(--c-cyan); }
+/* the tint follows whichever field colour is set here */
+[data-field] { --field-tint: color-mix(in srgb, var(--field) 14%, var(--bg)); }
+:root[data-theme='light'] [data-field] { --field-tint: color-mix(in srgb, var(--field) 10%, #fff); }
+
+.ui-display { font-family: var(--font-display); font-weight: 700; letter-spacing: -.035em; line-height: 1.04; }
+
+/* ---------- buttons: flat pills. Primary is pure contrast. ---------- */
+.ui-btn {
+  --b-bg: transparent; --b-fg: var(--text); --b-line: var(--hair-2);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font: 600 14.5px/1 var(--font-text); letter-spacing: -.01em; color: var(--b-fg); text-decoration: none;
+  background: var(--b-bg); box-shadow: inset 0 0 0 1.5px var(--b-line);
+  transition: background .18s, color .18s, box-shadow .18s, transform .12s var(--ease-out);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.ui-btn:hover:not(:disabled) { --b-line: var(--text); }
+.ui-btn:active:not(:disabled) { transform: scale(.97); }
+.ui-btn:disabled { opacity: .4; cursor: not-allowed; }
+.ui-btn.primary { --b-bg: var(--inverse); --b-fg: var(--on-inverse); --b-line: transparent; font-weight: 650; }
+.ui-btn.primary:hover:not(:disabled) { --b-bg: color-mix(in srgb, var(--inverse) 86%, var(--bg)); --b-line: transparent; }
+/* a colour button: the field colour (or --tone) as a flat fill */
+.ui-btn.tone { --b-bg: var(--tone, var(--field)); --b-fg: #0A0A0B; --b-line: transparent; font-weight: 650; }
+.ui-btn.tone:hover:not(:disabled) { --b-bg: color-mix(in srgb, var(--tone, var(--field)) 86%, #fff); --b-line: transparent; }
+.ui-btn.glass { --b-bg: var(--s1); --b-line: var(--hair); } /* old name; now a quiet filled button */
+.ui-btn.quiet { --b-line: transparent; color: var(--text-2); }
+.ui-btn.quiet:hover:not(:disabled) { --b-bg: var(--s1); --b-line: transparent; color: var(--text); }
+.ui-btn.sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+.ui-btn.lg { min-height: 54px; padding: 0 28px; font-size: 16px; }
+.ui-btn.icon { width: 44px; padding: 0; } .ui-btn.icon.sm { width: 36px; } .ui-btn.icon.lg { width: 54px; }
+.ui-btn.wide { width: 100%; }
+
+/* ---------- surfaces: a flat fill and one hairline ---------- */
+.ui-card { position: relative; border-radius: var(--r-card); color: var(--text); background: var(--s1); border: 1px solid var(--hair); }
+.ui-card.raised { background: var(--s2); }
+.ui-card.outline { background: transparent; border-color: var(--hair-2); }
+.ui-card.hover { transition: border-color .2s, background .2s; }
+.ui-card.hover:hover { border-color: var(--hair-3); }
+/* a card filled with its field colour tint */
+.ui-card.field { background: var(--field-tint); border-color: color-mix(in srgb, var(--field) 30%, transparent); }
+/* a solid block of the field colour, for the few places that should really pop */
+.ui-card.solid { background: var(--field); border-color: transparent; color: #0A0A0B; }
+.ui-sheen { display: none; }
+
+/* ---------- inputs ---------- */
+.ui-input { width: 100%; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--hair-2); border-radius: var(--r-ctl); color: var(--text); font: 15px var(--font-text); background: transparent; outline: 0; transition: border-color .15s; }
+.ui-input::placeholder { color: var(--text-3); }
+.ui-input:hover { border-color: var(--hair-3); }
+.ui-input:focus-visible { border-color: var(--text); }
+.ui-label { display: block; font: 600 13px var(--font-text); color: var(--text-2); margin-bottom: 8px; }
+
+/* ask box: one flat field with a round send button. The same component on landing, home and class. */
+.ui-ask { position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 64px; padding: 8px 8px 8px 24px; border-radius: 999px; background: var(--s1); border: 1.5px solid var(--hair-2); transition: border-color .18s, background .18s; }
+.ui-ask:hover { border-color: var(--hair-3); }
+.ui-ask:focus-within { border-color: var(--text); background: var(--bg); }
+.ui-ask input, .ui-ask textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: 500 17px var(--font-text); resize: none; }
+.ui-ask input::placeholder, .ui-ask textarea::placeholder { color: var(--text-3); font-weight: 400; }
+.ui-ask .ui-ask-mic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text-2); background: none; border: 0; cursor: pointer; transition: color .2s, background .2s; }
+.ui-ask .ui-ask-mic:hover { color: var(--text); background: var(--s2); }
+.ui-ask .ui-ask-send { flex-shrink: 0; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: var(--on-inverse); background: var(--inverse); transition: transform .18s var(--ease-spring), background .2s, opacity .2s; }
+.ui-ask .ui-ask-send:hover:not(:disabled) { transform: scale(1.06); }
+.ui-ask .ui-ask-send:active:not(:disabled) { transform: scale(.94); }
+.ui-ask .ui-ask-send:disabled { opacity: .3; cursor: default; }
+.ui-ask.compact { min-height: 52px; padding: 5px 5px 5px 18px; } .ui-ask.compact .ui-ask-send { width: 40px; height: 40px; } .ui-ask.compact input { font-size: 15px; }
+
+/* ---------- chips, badges, tabs ---------- */
+.ui-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border: 1px solid var(--hair-2); border-radius: 999px; cursor: pointer; font: 500 13.5px var(--font-text); color: var(--text-2); background: transparent; transition: color .18s, border-color .18s, background .18s; }
+.ui-chip:hover { color: var(--text); border-color: var(--hair-3); }
+.ui-chip[aria-pressed='true'], .ui-chip.on { color: var(--on-inverse); background: var(--inverse); border-color: transparent; font-weight: 600; }
+/* a field of study: a flat colour dot with its icon, then its name */
+.ui-field-chip { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 16px 0 6px; border: 1px solid var(--hair-2); border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-text); color: var(--text-2); background: transparent; transition: color .18s, background .2s, border-color .2s; }
+.ui-field-chip > i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #0A0A0B; font-style: normal; background: var(--field); transition: transform .3s var(--ease-spring); }
+.ui-field-chip:hover { color: var(--text); border-color: var(--hair-3); } .ui-field-chip:hover > i { transform: rotate(-10deg); }
+.ui-field-chip[aria-pressed='true'], .ui-field-chip.on { color: var(--text); background: var(--field-tint); border-color: var(--field); }
+.ui-badge { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font: 650 11.5px var(--font-text); letter-spacing: .01em; color: var(--tone, var(--field)); background: color-mix(in srgb, var(--tone, var(--field)) 14%, transparent); }
+.ui-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--s1); border: 1px solid var(--hair); }
+.ui-seg > button { min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; font: 600 13.5px var(--font-text); color: var(--text-2); background: none; transition: color .18s, background .18s; }
+.ui-seg > button:hover { color: var(--text); }
+.ui-seg > button[aria-checked='true'], .ui-seg > button[aria-selected='true'], .ui-seg > button.on { color: var(--on-inverse); background: var(--inverse); }
+.ui-avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #F4F4F5; }
+/* Sabi's face on a flat light chip, so it reads on any background (logo, tab bar) */
+.ui-sabi-chip { display: inline-grid; place-items: center; border-radius: 30%; background: #F4F4F5; }
+:root[data-theme='light'] .ui-sabi-chip, :root[data-theme='light'] .ui-avatar { background: var(--s2); }
+.ui-sabi-chip .sabi-persona { --sp-outline: #24282D; }
+
+/* ---------- empty state and sheet ---------- */
+.ui-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 48px 24px; color: var(--text-2); }
+.ui-empty b { font: 650 18px var(--font-display); color: var(--text); letter-spacing: -.02em; }
+.ui-sheet { background: var(--s1); border: 1px solid var(--hair-2); border-radius: var(--r-panel); }
+
+@media (prefers-reduced-motion: reduce) { .ui-btn, .ui-card, .ui-chip, .ui-field-chip, .ui-ask-send { transition: none !important; } }

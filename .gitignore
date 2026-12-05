@@ -1,0 +1,43 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+.secrets/
+.vercel
+
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+__pycache__/
+
+# run-time data (accounts database, audio cache)
+data/
+cache/
+
+# pictures and recordings made by test and design runs (kept on the machine, not in the repo)
+design/
+demo/
+submission/
+
+# desktop app: reports written by its checks, and the first prototype screens (kept locally only)
+desktop/selftest-report.json
+desktop/live-check-report.json
+desktop/contract-check-report.json
+desktop/proofs/
+desktop/vendor/
+desktop/app.html
+desktop/app.js
+desktop/app.css
+desktop/app-mock.js
+desktop/overlay.html
+desktop/overlay.js
+desktop/panel.html
+desktop/panel.js
+desktop/scripts/e2e.cjs
+desktop/scripts/peek.cjs
+desktop/scripts/cpu.cjs
+desktop/scripts/screenshot.mjs
+desktop/scripts/dbg-click.cjs

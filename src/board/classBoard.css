@@ -1,0 +1,37 @@
+/* Open board blocks, flat ink (docs/design/OVERHAUL_PLAN.md v7): flat fills, no outlines, no shadows, no gradients.
+   Colours come from the ui.css tokens and the board's own --board / --board-ink, so every theme and board
+   background works. */
+:root {
+  --cb-tint-blue: color-mix(in srgb, var(--c-blue) 18%, var(--s1));
+  --cb-tint-green: color-mix(in srgb, var(--c-green) 18%, var(--s1));
+  --cb-tint-yellow: color-mix(in srgb, var(--c-yellow) 20%, var(--s1));
+  --cb-gray: color-mix(in srgb, var(--text) 55%, var(--bg));
+  --cb-line: color-mix(in srgb, var(--board-ink, var(--text)) 34%, transparent);
+  /* diagram arrows: clearly visible on every board */
+  --cb-arrow: color-mix(in srgb, var(--board-ink, var(--text)) 70%, transparent);
+}
+.sb-board { --cb-gray: color-mix(in srgb, var(--board-ink, var(--text)) 55%, var(--board)); --cb-line: color-mix(in srgb, var(--board-ink, var(--text)) 34%, transparent); --cb-arrow: color-mix(in srgb, var(--board-ink, var(--text)) 70%, transparent); }
+
+.cb { transition: transform .55s var(--ease-out, cubic-bezier(.2, .7, .2, 1)); }
+.cb text { font-kerning: normal; }
+
+/* Draw-in: a flat fill wipes in from the left, then its text; headings are written left to right; lines draw. */
+.cb-wipe { animation: cb-wipe .5s cubic-bezier(.3, .7, .3, 1) both; }
+@keyframes cb-wipe { from { clip-path: inset(-30px 100% -30px -30px); } to { clip-path: inset(-30px -30px -30px -30px); } }
+.cb-write { animation: cb-wipe 1s linear both; }
+.cb-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: cb-draw .6s ease-out forwards; }
+@keyframes cb-draw { to { stroke-dashoffset: 0; } }
+.cb-pop { animation: cb-pop .3s var(--ease-out, ease-out) both; transform-box: fill-box; transform-origin: center; }
+@keyframes cb-pop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+
+/* Check options: flat pills; hover darkens the line of the pill a little, press shrinks */
+.cb-opt.live { cursor: pointer; }
+.cb-opt.live .cb-opt-bg { transition: opacity .15s; }
+.cb-opt.live:hover .cb-opt-bg, .cb-opt.live:focus-visible .cb-opt-bg { opacity: .82; }
+.cb-opt:focus { outline: none; }
+
+.lesson-paused .board-svg .cb * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .cb { transition: none; }
+  .cb-wipe, .cb-write, .cb-draw, .cb-pop { animation: none !important; stroke-dashoffset: 0; clip-path: none; }
+}

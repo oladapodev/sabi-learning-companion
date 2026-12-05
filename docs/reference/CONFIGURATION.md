@@ -1,0 +1,68 @@
+# Configuration
+
+## Server (`.env` in the repo root)
+
+Copy `.env.example` to `.env`. The file is git-ignored. Keys stay on the server and never reach the browser or the desktop app. Sabi starts without any key; features that need one say so plainly.
+
+### AI
+
+| Name | What it is for |
+|---|---|
+| `GROQ_API_KEY` | first AI provider (classes, plans, the helper's planner and vision) |
+| `DEEPSEEK_API_KEY` | backup provider, used when the first fails or is rate limited |
+| `GROQ_BASE_URL` | another address for the first provider (tests) |
+| `SABI_TEACHER_PROVIDER`, `SABI_TEACHER_MODEL` | force one provider or model for classes |
+| `SABI_PLAN_LIMIT` | how many class plans one person may ask for in a short time (default 30) |
+
+At least one of the two keys is needed for classes and for the desktop helper.
+
+### Voices
+
+| Name | What it is for |
+|---|---|
+| `ELEVENLABS_API_KEY` | first choice voice |
+| `ELEVENLABS_VOICE_FEMALE`, `ELEVENLABS_VOICE_MALE`, `ELEVENLABS_MODEL`, `ELEVENLABS_EN_MODEL`, `ELEVENLABS_MULTI_MODEL` | which voices and models |
+| `ELEVENLABS_NG_FEMALE_VOICE_ID`, `ELEVENLABS_NG_MALE_VOICE_ID` (and `_NAME`) | Nigerian library voices, when unlocked on a paid plan |
+| `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, `AZURE_SPEECH_VOICE` | fallback: Azure AI Speech, Nigerian English voices |
+| `YARNGPT_API_KEY`, `YARNGPT_BASE_URL`, `YARNGPT_FEMALE_VOICE`, `YARNGPT_MALE_VOICE`, `SABI_YARNGPT` | optional: Nigerian languages |
+| `SABI_TTS_FIRST_BYTE_MS` | how long to wait for the first sound before falling back |
+| `SABI_TTS_CACHE`, `SABI_AUDIO_DIR` | the audio cache |
+
+With no voice key the app falls back to the browser's own speech.
+
+### Server and data
+
+| Name | Default | What it is for |
+|---|---|---|
+| `PORT`, `HOST` | `8787`, `127.0.0.1` | where the server listens |
+| `SABI_DATA_DIR` | `data/` | where the accounts database lives |
+| `SABI_GUEST_CLASSES` | `5` | classes a guest may start each day |
+| `SABI_ACCOUNT_CLASSES` | `20` | classes an account may start each day |
+| `SABI_PUBLIC_URL` | the request's own origin | the address the "sign in with your browser" link uses |
+| `SABI_MEDIA` | on | set to `off` to turn off fetching facts and pictures (offline tests) |
+| `SABI_HELPER_RATE` | `60` | helper calls allowed per minute |
+| `SABI_PUBLIC_DEMO` | off | `1` turns on extra limits for a public demo deployment (`server/publicLimits.mjs`) |
+| `SABI_DEBUG` | off | more server logging |
+
+Start the server with `--serve-dist` to also serve the built web app (the desktop app needs this).
+
+## Desktop app
+
+Settings the person changes are in the app (Computer → Settings) and saved to `<userData>/helper-settings.json`. See [Desktop app](../architecture/DESKTOP_APP.md).
+
+Environment (mostly for testing):
+
+| Name | What it does |
+|---|---|
+| `SABI_SERVER` | the Sabi server to load, overriding the setting (default `http://127.0.0.1:8787`) |
+| `SABI_DRY=1` | input is logged, never sent; pictures come from a file. For tests on a throwaway display |
+| `SABI_SIM=1` | a pretend desktop inside the app, for tests without any real app |
+| `SABI_HELPER_HOME` | another folder for settings, history and the log |
+| `SABI_OCR_DATA` | which data set the local text reader uses |
+| `SABI_LOCATE_FORMAT` | coordinate format asked of the vision model |
+
+Flags: `--bar` starts as the small bar; `--self-test` runs the built-in check; `--drive=<script>` runs a test script inside the app; `--native-wayland` skips XWayland (not recommended: the pointer layer needs it).
+
+## Secrets
+
+Never commit `.env`. Never put a key in `src/` or `desktop/`: both ship to the person's machine. The packaged desktop app contains no keys, which is why it needs a server.

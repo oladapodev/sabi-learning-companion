@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sabi test desktop</title>
+<style>
+/* A pretend desktop for tests only (dry runs and locate accuracy). Its apps behave like small real apps, and
+   window.simList() reads them like the accessibility service would: role, name, value and screen rectangle. */
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; font: 15px/1.3 Cantarell, 'DejaVu Sans', sans-serif; color: #eee; }
+body { background: linear-gradient(135deg, #24345a, #3f2a4f); }
+.win { position: absolute; background: #242424; border-radius: 12px; overflow: hidden; display: none; flex-direction: column; border: 1px solid #111; }
+.win.on { display: flex; }
+.head { height: 46px; background: #303030; display: flex; align-items: center; gap: 6px; padding: 0 8px; flex-shrink: 0; }
+.head .title { flex: 1; text-align: center; font-weight: 700; }
+button { font: inherit; color: #eee; background: #3a3a3a; border: 0; border-radius: 8px; padding: 0 12px; height: 34px; cursor: default; }
+button.flat { background: transparent; }
+button.blue { background: #3584e4; color: #fff; }
+button.red { background: #c01c28; color: #fff; }
+input, textarea { font: inherit; color: #eee; background: #1e1e1e; border: 1px solid #444; border-radius: 6px; padding: 6px 8px; }
+/* calculator */
+#calc { left: 420px; top: 90px; width: 360px; height: 520px; }
+#calc .disp { margin: 12px; height: 70px; background: #1a1a1a; border-radius: 8px; padding: 8px 12px; text-align: right; font-size: 30px; display: flex; align-items: flex-end; justify-content: flex-end; }
+#calc .keys { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 12px 12px; }
+#calc .keys button { height: auto; font-size: 20px; }
+#calc .keys .eq { background: #e66100; color: #fff; }
+/* editor */
+#editor { left: 200px; top: 60px; width: 760px; height: 560px; }
+#editor textarea { flex: 1; margin: 0; border: 0; border-radius: 0; resize: none; font: 16px/1.5 monospace; padding: 16px; }
+/* files */
+#files { left: 160px; top: 70px; width: 820px; height: 540px; }
+#files .body { flex: 1; display: flex; }
+#files nav { width: 190px; background: #2b2b2b; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+#files nav button { text-align: left; }
+#files .grid { flex: 1; padding: 16px; display: flex; flex-wrap: wrap; gap: 16px; align-content: flex-start; }
+#files .grid button { width: 104px; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 8px; }
+#files .grid button::before { content: ''; width: 54px; height: 40px; background: #62a0ea; border-radius: 6px; margin-bottom: 8px; }
+.menu { position: absolute; background: #383838; border-radius: 10px; padding: 6px; display: none; flex-direction: column; gap: 2px; min-width: 200px; border: 1px solid #111; }
+.menu.on { display: flex; }
+.menu button { text-align: left; background: transparent; }
+.dialog { position: absolute; display: none; background: #303030; border-radius: 12px; padding: 18px; width: 360px; flex-direction: column; gap: 12px; border: 1px solid #111; }
+.dialog.on { display: flex; }
+.dialog .row { display: flex; gap: 8px; justify-content: flex-end; }
+/* mail */
+#mail { left: 260px; top: 80px; width: 700px; height: 520px; }
+#mail form { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+#mail label { display: flex; flex-direction: column; gap: 4px; }
+#mail textarea { flex: 1; resize: none; }
+#sent { padding: 16px; color: #8ff0a4; display: none; }
+</style></head><body>
+
+<section class="win" id="calc" data-app="gnome-calculator" data-title="Calculator">
+  <div class="head"><span class="title">Calculator</span><button class="flat" aria-label="Main Menu">☰</button><button class="flat" aria-label="Close">✕</button></div>
+  <div class="disp" data-role="textbox" data-name="Result" id="disp">0</div>
+  <div class="keys">
+    <button>C</button><button aria-label="Backspace">⌫</button><button>%</button><button>÷</button>
+    <button>7</button><button>8</button><button>9</button><button>×</button>
+    <button>4</button><button>5</button><button>6</button><button>−</button>
+    <button>1</button><button>2</button><button>3</button><button>+</button>
+    <button>0</button><button>.</button><button aria-label="Square root">√</button><button class="eq">=</button>
+  </div>
+</section>
+
+<section class="win" id="editor" data-app="gnome-text-editor" data-title="Untitled Document 1 (Draft) - Text Editor">
+  <div class="head"><button>Open</button><button class="flat" aria-label="New Tab">＋</button><span class="title">Untitled Document 1</span><button class="flat" aria-label="Save">💾</button><button class="flat" aria-label="Main Menu">☰</button><button class="flat" aria-label="Close">✕</button></div>
+  <textarea aria-label="Document text" id="doc"></textarea>
+</section>
+
+<section class="win" id="files" data-app="nautilus" data-title="sabi-test - Files">
+  <div class="head"><button class="flat" aria-label="Back">‹</button><button class="flat" aria-label="Forward">›</button><span class="title">sabi-test</span><button class="flat" aria-label="Current Folder Menu" id="fmenu">⋮</button><button class="flat" aria-label="Search">⌕</button><button class="flat" aria-label="Close">✕</button></div>
+  <div class="body"><nav><button>Home</button><button>Documents</button><button>Downloads</button><button>Pictures</button><button>Trash</button></nav>
+    <div class="grid" id="grid"><button data-role="cell">Photos</button><button data-role="cell">Letters</button></div></div>
+  <div class="menu" id="fm" style="right:60px;top:44px"><button data-role="menuitem">New Folder…</button><button data-role="menuitem">Select All</button><button data-role="menuitem">Properties</button></div>
+  <div class="dialog" id="fd" style="left:230px;top:150px"><b data-role="label">New Folder</b><label>Folder name <input aria-label="Folder name" id="fname"></label><div class="row"><button id="fcancel">Cancel</button><button class="blue" id="fcreate">Create</button></div></div>
+</section>
+
+<section class="win" id="mail" data-app="sabi-mail" data-title="New Message - Mail">
+  <div class="head"><span class="title">New Message</span><button class="blue" id="send">Send</button><button class="flat" aria-label="Close">✕</button></div>
+  <form onsubmit="return false"><label>To <input aria-label="To" id="to"></label><label>Subject <input aria-label="Subject" id="subj"></label><textarea aria-label="Message" id="msg"></textarea></form>
+  <div id="sent" data-role="status">Message sent</div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const APPS = { 'org.gnome.Calculator.desktop': 'calc', 'org.gnome.TextEditor.desktop': 'editor', 'org.gnome.Nautilus.desktop': 'files', 'sabi-mail.desktop': 'mail' };
+let active = null;
+window.simLaunch = (id) => { const w = $(APPS[id] || id); if (!w) return false; w.classList.add('on'); active = w; return true; };
+window.simShow = (name) => window.simLaunch(name);
+
+// calculator
+let expr = '';
+const show = () => { $('disp').textContent = expr || '0'; };
+document.querySelectorAll('#calc .keys button').forEach((b) => b.addEventListener('click', () => {
+  const k = b.textContent;
+  if (k === 'C') expr = '';
+  else if (k === '⌫') expr = expr.slice(0, -1);
+  else if (k === '=') { try { const v = Function(`return (${expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-')})`)(); expr = String(Math.round(v * 1e9) / 1e9); } catch { expr = 'Error'; } }
+  else expr += k;
+  show();
+}));
+document.addEventListener('keydown', (e) => {
+  if (!$('calc').classList.contains('on') || document.activeElement?.tagName === 'TEXTAREA' || document.activeElement?.tagName === 'INPUT') return;
+  const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C' };
+  const k = map[e.key] || e.key;
+  const b = [...document.querySelectorAll('#calc .keys button')].find((x) => x.textContent === k);
+  if (b) { b.click(); e.preventDefault(); }
+});
+// files
+$('fmenu').onclick = () => $('fm').classList.toggle('on');
+$('fm').querySelector('button').onclick = () => { $('fm').classList.remove('on'); $('fd').classList.add('on'); $('fname').value = ''; $('fname').focus(); };
+$('fcancel').onclick = () => $('fd').classList.remove('on');
+$('fcreate').onclick = () => { const n = $('fname').value.trim(); if (n) { const b = document.createElement('button'); b.dataset.role = 'cell'; b.textContent = n; $('grid').append(b); } $('fd').classList.remove('on'); };
+// mail
+$('send').onclick = () => { $('sent').style.display = 'block'; };
+
+// ---- the pretend accessibility service ----
+function roleOf(el) {
+  if (el.dataset.role) return el.dataset.role;
+  if (el.tagName === 'BUTTON') return 'button';
+  if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return 'textbox';
+  return null;
+}
+function visible(el) { const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) return false; for (let p = el; p; p = p.parentElement) { const s = getComputedStyle(p); if (s.display === 'none' || s.visibility === 'hidden') return false; } return true; }
+window.simList = () => {
+  const w = active; if (!w) return { ok: false, error: 'no window' };
+  const els = [];
+  for (const el of w.querySelectorAll('button,input,textarea,[data-role]')) {
+    const role = roleOf(el); if (!role || !visible(el)) continue;
+    const r = el.getBoundingClientRect();
+    const name = (el.getAttribute('aria-label') || el.dataset.name || (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' ? '' : el.textContent) || '').trim();
+    const e = { id: 'a' + els.length, role, name, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), actions: role === 'button' || role === 'menuitem' || role === 'cell' ? ['click'] : [] };
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { if (el.value) e.value = el.value.slice(0, 120); }
+    else if (role === 'textbox') e.value = el.textContent.trim();
+    if (document.activeElement === el) e.focused = true;
+    els.push(e); el.dataset.sim = e.id;
+  }
+  const popup = $('fd').classList.contains('on') && w.id === 'files';
+  const r = w.getBoundingClientRect();
+  return { ok: true, window: `sim:${w.id}`, app: w.dataset.app, pid: 4242, title: popup ? 'New Folder' : w.dataset.title, coords: 'screen', popup, frame: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], elements: els };
+};
+window.simAct = (id, action, text) => {
+  const el = document.querySelector(`[data-sim="${id}"]`); if (!el) return { ok: false, error: 'stale' };
+  if (action === 'set_text') { el.focus(); el.value = text; return { ok: true }; }
+  el.click(); return { ok: true, did: 'click' };
+};
+window.simTruth = () => [...document.querySelectorAll('.win.on button, .win.on input, .win.on textarea, .win.on [data-role]')].filter(visible).map((el) => { const r = el.getBoundingClientRect(); return { name: (el.getAttribute('aria-label') || el.dataset.name || el.textContent || '').trim(), x: r.left, y: r.top, w: r.width, h: r.height }; });
+const q = new URLSearchParams(location.search);
+for (const a of (q.get('show') || '').split(',').filter(Boolean)) window.simShow(a);
+</script></body></html>

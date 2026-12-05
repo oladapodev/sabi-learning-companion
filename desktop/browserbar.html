@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Sabi's browser</title>
+<link rel="stylesheet" href="sabi.css">
+<style>
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 6px; height: 60px; padding: 0 12px; border-bottom: 1px solid var(--hair); }
+  .whose { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 4px; font: 700 14px var(--font-display); letter-spacing: -.01em; white-space: nowrap; }
+  .whose i { width: 10px; height: 10px; border-radius: 50%; background: var(--field); }
+  form { flex: 1; min-width: 0; }
+  #addr { width: 100%; height: 40px; padding: 0 18px; border-radius: 20px; border: 1.5px solid transparent; background: var(--s1); color: var(--text); font: 500 14px var(--font-text); outline: 0; text-overflow: ellipsis; }
+  #addr:hover { border-color: var(--hair-2); }
+  #addr:focus { border-color: var(--text); background: var(--bg); }
+  .busy #reload svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style></head>
+<body>
+<div class="bar" id="bar">
+  <span class="whose"><i></i>Sabi's browser</span>
+  <button class="round quiet" id="back" aria-label="Back" title="Back"></button>
+  <button class="round quiet" id="fwd" aria-label="Forward" title="Forward"></button>
+  <button class="round quiet" id="reload" aria-label="Load again" title="Load again"></button>
+  <form id="f"><input id="addr" aria-label="Web address" placeholder="Type a web address or search" spellcheck="false"></form>
+</div>
+<script src="icons.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('back').innerHTML = icon('arrow-left', 18); $('fwd').innerHTML = icon('arrow-right', 18); $('reload').innerHTML = icon('rotate-cw', 18);
+  $('back').onclick = () => sabi.nav('back'); $('fwd').onclick = () => sabi.nav('forward'); $('reload').onclick = () => sabi.nav('reload');
+  $('f').onsubmit = (e) => { e.preventDefault(); sabi.nav('go', $('addr').value); $('addr').blur(); };
+  function show(i) {
+    if (!i) return;
+    if (document.activeElement !== $('addr')) $('addr').value = i.url === 'about:blank' ? '' : i.url;
+    $('back').disabled = !i.back; $('fwd').disabled = !i.forward;
+    $('bar').classList.toggle('busy', !!i.loading);
+  }
+  sabi.on('browser', show);
+  sabi.on('theme', (t) => { document.documentElement.dataset.theme = t; });
+  sabi.getState().then((s) => { document.documentElement.dataset.theme = s.settings.theme; });
+  sabi.browserInfo().then(show);
+</script>
+</body></html>

@@ -1,0 +1,84 @@
+name: Release
+
+# Builds the desktop installers. On a version tag (v1.2.3) they are attached to the GitHub release for that tag
+# (made as a draft if it does not exist). Run by hand, they are kept as workflow artifacts only.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    name: Linux (AppImage, deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Web and server checks
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+      - name: Desktop tests
+        working-directory: desktop
+        run: |
+          npm ci
+          npm test
+      - name: Build installers
+        working-directory: desktop
+        run: |
+          node node_modules/electron/install.js   # Electron's program is fetched on first use; the build needs it now
+          npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sabi-linux
+          path: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+          if-no-files-found: error
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Sabi $GITHUB_REF_NAME" --notes "See CHANGELOG.md." || true
+          gh release upload "$GITHUB_REF_NAME" desktop/dist/*.AppImage desktop/dist/*.deb --clobber
+
+  windows:
+    name: Windows (installer)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+      # The desktop engine has never run on Windows. The tests are run to show what fails there,
+      # but they do not stop the installer from being built.
+      - name: Desktop tests (allowed to fail on Windows for now)
+        working-directory: desktop
+        continue-on-error: true
+        run: npm test
+      - name: Build installer
+        working-directory: desktop
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sabi-windows
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Sabi $GITHUB_REF_NAME" --notes "See CHANGELOG.md." || true
+          gh release upload "$GITHUB_REF_NAME" desktop/dist/*.exe --clobber

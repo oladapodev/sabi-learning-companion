@@ -1,0 +1,112 @@
+/* Sabi helper look: FLAT INK, the same tokens as src/ui.css (copied values; the helper has no build step).
+   Flat fills, one hairline where needed, no shadows, no gradients, no glass. Dark by default; data-theme="light" flips it.
+   Outlines only on controls. Colour is a flat block that pops. */
+@font-face { font-family: 'Plus Jakarta Sans Variable'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('fonts/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('fonts/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('fonts/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('fonts/inter-latin-700-normal.woff2') format('woff2'); }
+
+:root {
+  --bg: #0A0A0B; --s1: #141416; --s2: #1B1B1E; --s3: #242428;
+  --text: #FAFAFA; --text-2: #A1A1AA; --text-3: #6F6F78;
+  --hair: rgba(255, 255, 255, .09); --hair-2: rgba(255, 255, 255, .16); --hair-3: rgba(255, 255, 255, .3);
+  --inverse: #FAFAFA; --on-inverse: #0A0A0B;
+  --c-blue: #4D8DFF; --c-green: #1FD67A; --c-yellow: #FFC83D; --c-red: #FF5C4D;
+  --c-violet: #9A7CFF; --c-pink: #FF6FB5; --c-cyan: #27C8E8; --c-orange: #FF8A3D;
+  --field: var(--c-violet); /* the "computer" field colour */
+  --pop: var(--c-yellow);   /* Sabi's cursor colour; set from settings */
+  --font-display: 'Plus Jakarta Sans Variable', 'Inter', system-ui, sans-serif;
+  --font-text: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r-ctl: 12px; --r-card: 20px;
+  --ease-out: cubic-bezier(.2, .7, .2, 1); --ease-spring: cubic-bezier(.3, 1.4, .5, 1);
+  color-scheme: dark;
+}
+:root[data-theme='light'] {
+  --bg: #FFFFFF; --s1: #F6F6F7; --s2: #EFEFF1; --s3: #E4E4E7;
+  --text: #0A0A0B; --text-2: #55555E; --text-3: #8C8C95;
+  --hair: rgba(10, 10, 11, .09); --hair-2: rgba(10, 10, 11, .16); --hair-3: rgba(10, 10, 11, .34);
+  --inverse: #0A0A0B; --on-inverse: #FFFFFF;
+  --c-blue: #2B6BF3; --c-green: #0FA958; --c-yellow: #F2B200; --c-red: #E5392B;
+  --c-violet: #7453F0; --c-pink: #E0408F; --c-cyan: #0B9FC0; --c-orange: #E86A12;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 400 15px/1.5 var(--font-text); color: var(--text); -webkit-font-smoothing: antialiased; }
+button, input, textarea, select { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.display { font-family: var(--font-display); font-weight: 700; letter-spacing: -.035em; line-height: 1.04; }
+.display em { font-style: normal; color: var(--field); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* buttons: flat pills. Primary is pure contrast. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  font: 600 14.5px/1 var(--font-text); letter-spacing: -.01em; color: var(--text); background: transparent; box-shadow: inset 0 0 0 1.5px var(--hair-2);
+  transition: background .18s, color .18s, box-shadow .18s, transform .12s var(--ease-out); }
+.btn:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px var(--text); }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.primary { background: var(--inverse); color: var(--on-inverse); box-shadow: none; font-weight: 650; }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--inverse) 86%, var(--bg)); box-shadow: none; }
+.btn.dark { background: #0A0A0B; color: #FAFAFA; box-shadow: none; }
+.btn.dark:hover:not(:disabled) { background: #26262b; box-shadow: none; }
+.btn.line-dark { color: #0A0A0B; box-shadow: inset 0 0 0 1.5px rgba(10, 10, 11, .35); }
+.btn.line-dark:hover:not(:disabled) { box-shadow: inset 0 0 0 1.5px #0A0A0B; }
+.btn.stop { background: var(--c-red); color: #0A0A0B; box-shadow: none; font-weight: 700; }
+.btn.stop:hover:not(:disabled) { background: color-mix(in srgb, var(--c-red) 86%, #fff); box-shadow: none; }
+.btn.wide { width: 100%; }
+.btn.lg { min-height: 54px; font-size: 16px; }
+.btn.sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+
+/* round flat buttons, as on the class screen */
+.round { flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--text); background: var(--s2); transition: background .15s, transform .12s var(--ease-out); }
+.round:hover:not(:disabled) { background: var(--s3); }
+.round:active:not(:disabled) { transform: scale(.94); }
+.round:disabled { opacity: .4; cursor: default; }
+.round.quiet { background: transparent; color: var(--text-2); }
+.round.quiet:hover:not(:disabled) { background: var(--s2); color: var(--text); }
+.round.solid { background: var(--inverse); color: var(--on-inverse); }
+
+/* segmented control: a filled track, the chosen one is solid contrast */
+.seg { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--s1); }
+.seg > button { flex: 1; min-height: 38px; padding: 0 10px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; font: 600 13.5px var(--font-text); color: var(--text-2); background: none; transition: color .18s, background .18s; }
+.seg > button:hover { color: var(--text); }
+.seg > button[aria-checked='true'] { color: var(--on-inverse); background: var(--inverse); }
+.seg > button:disabled { opacity: .4; cursor: default; }
+
+/* the ask box: one flat filled pill with a round send button (the same shape as the app's) */
+.ask { display: flex; align-items: flex-end; gap: 6px; width: 100%; min-height: 60px; padding: 8px 8px 8px 20px; border-radius: 30px; background: var(--s1); border: 1.5px solid var(--hair-2); transition: border-color .18s, background .18s; }
+.ask:hover { border-color: var(--hair-3); }
+.ask:focus-within { border-color: var(--text); background: var(--bg); }
+.ask textarea { flex: 1; min-width: 0; align-self: center; border: 0; outline: 0; background: none; color: var(--text); font: 500 16px/1.4 var(--font-text); resize: none; padding: 8px 0; max-height: 120px; }
+.ask textarea::placeholder { color: var(--text-3); font-weight: 400; }
+.ask .send { flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; color: var(--on-inverse); background: var(--inverse); transition: transform .18s var(--ease-spring), opacity .2s; }
+.ask .send:hover:not(:disabled) { transform: scale(1.06); }
+.ask .send:disabled { opacity: .3; cursor: default; }
+.ask.compact { min-height: 52px; padding: 5px 5px 5px 18px; border-radius: 26px; }
+.ask.compact .send { width: 40px; height: 40px; }
+.ask.compact textarea { font-size: 15px; padding: 6px 0; }
+
+/* chips */
+.chip { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border: 1px solid var(--hair-2); border-radius: 999px; cursor: pointer; font: 500 13.5px var(--font-text); color: var(--text-2); background: transparent; transition: color .18s, border-color .18s; }
+.chip:hover { color: var(--text); border-color: var(--hair-3); }
+.chip .x { display: grid; place-items: center; margin-right: -6px; color: var(--text-3); }
+
+/* a filled select, as on the plan screen */
+.pick { appearance: none; -webkit-appearance: none; width: 100%; height: 48px; padding: 0 40px 0 18px; border: 0; border-radius: 24px; cursor: pointer; color: var(--text); font: 600 14px var(--font-text); background: var(--s2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A1A1AA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 16px center; text-overflow: ellipsis; transition: background-color .15s; }
+.pick:hover { background-color: var(--s3); }
+.pick option { background: var(--s2); color: var(--text); }
+
+/* Sabi's light outline on dark surfaces */
+.sabi-persona { --sp-outline: #F4F4F5; --sp-point: var(--pop); }
+:root[data-theme='light'] .sabi-persona { --sp-outline: #24282D; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+
+.app-list { display: grid; gap: 8px; width: 100%; }
+.app-row { display: grid; gap: 4px; width: 100%; padding: 14px 18px; border: 0; border-radius: 16px; background: var(--s1); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.app-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875em; }
+.app-row:hover, .app-row:focus-visible { background: var(--pop); color: #171717; }
+.map img { display: block; width: 100%; height: 100%; }
+.recap { max-height: 180px; overflow: auto; padding-left: 22px; }

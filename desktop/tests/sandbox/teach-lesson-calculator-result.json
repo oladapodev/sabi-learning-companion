@@ -1,0 +1,504 @@
+{
+ "variant": "calculator",
+ "text": "teach me how to use the calculator to add numbers",
+ "started": "2026-12-03T20:28:55.834Z",
+ "parts": [
+  {
+   "n": 1,
+   "kind": "part",
+   "name": "Display",
+   "say": "This is the display. It is the long box that shows the numbers you type and the answer. You look here to see what you are doing. It is in the middle of the window, just left of \"Backspace\".",
+   "ring": {
+    "x": 302,
+    "y": 472,
+    "w": 630,
+    "h": 46
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-01-display.png"
+  },
+  {
+   "n": 2,
+   "kind": "part",
+   "name": "Backspace button",
+   "say": "This is the backspace button. It removes the last number you typed. You use it when you made a small mistake and want to take one number back. It is on the right of the window, just right of \"Display\".",
+   "ring": {
+    "x": 938,
+    "y": 478,
+    "w": 34,
+    "h": 34
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-02-backspace-button.png"
+  },
+  {
+   "n": 3,
+   "kind": "part",
+   "name": "Clear button",
+   "say": "This is the C button, which means clear. You press it to wipe the display and start a new sum. You use it when you want to begin again. It is at the bottom left of the window, just left of \"↑n\".",
+   "ring": {
+    "x": 302,
+    "y": 552,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-03-clear-button.png"
+  },
+  {
+   "n": 4,
+   "kind": "part",
+   "name": "Multiply and divide buttons",
+   "say": "These are the times button and the divide button. They multiply and share numbers. You will use them later when you know adding well. It is at the bottom of the window, between \"↓n\" and \"mod\".",
+   "ring": {
+    "x": 710,
+    "y": 552,
+    "w": 132,
+    "h": 92
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-04-multiply-and-divide-buttons.png"
+  },
+  {
+   "n": 5,
+   "kind": "part",
+   "name": "Number buttons",
+   "say": "These are the number buttons, from 0 to 9. You press them to put a number into the display. You use them every time you want to type a number. It is at the bottom of the window, just left of \"=\".",
+   "ring": {
+    "x": 302,
+    "y": 600,
+    "w": 404,
+    "h": 188
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-05-number-buttons.png"
+  },
+  {
+   "n": 6,
+   "kind": "part",
+   "name": "−",
+   "say": "This is the minus button. It means take away. You press. It is at the bottom of the window, between \"6\" and \"‎( )\".",
+   "ring": {
+    "x": 710,
+    "y": 648,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-06--.png"
+  },
+  {
+   "n": 7,
+   "kind": "part",
+   "name": "+",
+   "say": "This is the plus button. It means add. You press. It is at the bottom of the window, between \"3\" and \"=\".",
+   "ring": {
+    "x": 710,
+    "y": 696,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-07--.png"
+  },
+  {
+   "n": 8,
+   "kind": "part",
+   "name": "=",
+   "say": "This is the equals button. You press it when you have finished typing your sum. It shows the answer in the display. It is at the bottom right of the window, just right of \"f(x)\".",
+   "ring": {
+    "x": 846,
+    "y": 696,
+    "w": 132,
+    "h": 92
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-08--.png"
+  }
+ ],
+ "asks": [
+  {
+   "question": "how do I add two numbers here?",
+   "answer": "To add two numbers, you type the first number, then press the plus button, then type the second number, then press the equals button. The plus button is the one with the + sign, and it tells the calculator you want to add. The equals button is the one with the = sign, and it shows you the answer in the display. It is at the bottom of the window, just right of \"3\".",
+   "ms": 2787,
+   "ring": {
+    "x": 710,
+    "y": 696,
+    "w": 268,
+    "h": 92,
+    "label": "Answer"
+   },
+   "lessonAt": 0,
+   "picture": "design/screens/teach-v1/calculator/calculator-ask.png"
+  }
+ ],
+ "points": [
+  {
+   "clicked": "button \"7\"",
+   "at": {
+    "x": 368,
+    "y": 622
+   },
+   "found": "7",
+   "how": "7 (accessibility hit test)",
+   "say": "This is the number seven button. You press it to put the digit 7 into the display, which is the long box that shows your numbers. For adding, you press it when the number you want to type has a 7 in it, like 7, 17 or 70. Try pressing it now and watch the display.",
+   "status": "done",
+   "saw": null,
+   "ms": 2712,
+   "ring": {
+    "x": 302,
+    "y": 600,
+    "w": 132,
+    "h": 44
+   },
+   "picture": "design/screens/teach-v1/calculator/calculator-point-button-7-.png"
+  },
+  {
+   "clicked": "button \"Undo\"",
+   "at": {
+    "x": 17,
+    "y": 49
+   },
+   "found": "Undo",
+   "how": "Undo (accessibility list)",
+   "say": "This is the Undo button. It takes back the last thing you did, like when you press a wrong number. You use it when you make a mistake and want to go back one step. It does not clear everything, it only removes the last action.",
+   "status": "done",
+   "saw": null,
+   "ms": 2494,
+   "ring": {
+    "x": 0,
+    "y": 32,
+    "w": 33,
+    "h": 34
+   },
+   "picture": "design/screens/teach-v1/calculator/calculator-point-button-undo-.png"
+  }
+ ],
+ "practice": [
+  {
+   "n": 9,
+   "kind": "do",
+   "name": "Clear the display",
+   "say": "Press the C button to make sure the display is empty. It is at the bottom left of the window, just left of \"↑n\".",
+   "ring": {
+    "x": 302,
+    "y": 552,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-09-clear-the-display.png",
+   "person": "pressed C (label): ok",
+   "didButton": true,
+   "detected": false,
+   "result": "Press the 1 button. The display should now show 1. It is at the bottom left of the window, just left of \"2\".",
+   "ms": 16323
+  },
+  {
+   "n": 10,
+   "kind": "do",
+   "name": "Type the first number",
+   "say": "Press the 1 button. The display should now show 1. It is at the bottom left of the window, just left of \"2\".",
+   "ring": {
+    "x": 302,
+    "y": 696,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-10-type-the-first-number.png",
+   "person": "pressed 1 (label): ok",
+   "detected": true,
+   "result": "Press the 2 button. The display should now show 12. It is at the bottom of the window, between \"1\" and \"3\".",
+   "ms": 2235
+  },
+  {
+   "n": 11,
+   "kind": "do",
+   "name": "Type the second number",
+   "say": "Press the 2 button. The display should now show 12. It is at the bottom of the window, between \"1\" and \"3\".",
+   "ring": {
+    "x": 438,
+    "y": 696,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-11-type-the-second-number.png",
+   "person": "pressed 2 (label): ok",
+   "detected": true,
+   "result": "Press the plus button. This tells the calculator you want to add. It is at the bottom of the window, between \"3\" and \"=\".",
+   "ms": 1447
+  },
+  {
+   "n": 12,
+   "kind": "do",
+   "name": "Press plus",
+   "say": "Press the plus button. This tells the calculator you want to add. It is at the bottom of the window, between \"3\" and \"=\".",
+   "ring": {
+    "x": 710,
+    "y": 696,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-12-press-plus.png",
+   "person": "pressed + (label): ok",
+   "detected": true,
+   "result": "Press the 3 button. The display should now show 12 + 3. It is at the bottom of the window, between \"2\" and \"+\".",
+   "ms": 2270
+  },
+  {
+   "n": 13,
+   "kind": "do",
+   "name": "Type the number to add",
+   "say": "Press the 3 button. The display should now show 12 + 3. It is at the bottom of the window, between \"2\" and \"+\".",
+   "ring": {
+    "x": 574,
+    "y": 696,
+    "w": 132,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-13-type-the-number-to-add.png",
+   "person": "pressed 3 (label): ok",
+   "detected": true,
+   "result": "Press the equals button. The display will show the answer, 15. It is at the bottom right of the window, just right of \"f(x)\".",
+   "ms": 2454
+  },
+  {
+   "n": 14,
+   "kind": "do",
+   "name": "Get the answer",
+   "say": "Press the equals button. The display will show the answer, 15. It is at the bottom right of the window, just right of \"f(x)\".",
+   "ring": {
+    "x": 846,
+    "y": 696,
+    "w": 132,
+    "h": 92
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calculator/calculator-14-get-the-answer.png",
+   "person": "pressed = (label): ok",
+   "detected": true,
+   "result": "Press the equals button. The display will show the answer, 15. It is at the bottom right of the window, just right of \"f(x)\". You did it: Display now has the expected value.",
+   "ms": 1960
+  }
+ ],
+ "logs": [
+  "9564 the app fills the screen (its Maximize button) in 1260 ms",
+  "14532 lesson: 8 parts, 6 practice steps, planned in 4649 ms, map 33 parts (list only)",
+  "14532 lesson part 1 Display: {\"x\":302,\"y\":472,\"w\":630,\"h\":46} (accessibility (window places + fit window) conf 1)",
+  "21694 what is this: 7 (accessibility hit test)",
+  "24222 what is this: Undo (accessibility list)",
+  "25601 lesson part 2 Backspace button: {\"x\":938,\"y\":478,\"w\":34,\"h\":34} (accessibility (window places + fit window) conf 1)",
+  "27510 lesson part 3 Clear button: {\"x\":302,\"y\":552,\"w\":132,\"h\":44} (accessibility (window places + fit window) conf 1)",
+  "29332 lesson part 4 Multiply and divide buttons: {\"x\":710,\"y\":552,\"w\":132,\"h\":92} (accessibility (window places + fit window) conf 1)",
+  "31301 lesson part 5 Number buttons: {\"x\":302,\"y\":600,\"w\":404,\"h\":188} (accessibility (window places + fit window) conf 1)",
+  "33105 lesson part 6 −: {\"x\":710,\"y\":648,\"w\":132,\"h\":44} (accessibility (window places + fit window) conf 1)",
+  "34906 lesson part 7 +: {\"x\":710,\"y\":696,\"w\":132,\"h\":44} (accessibility (window places + fit window) conf 1)",
+  "37058 lesson part 8 =: {\"x\":846,\"y\":696,\"w\":132,\"h\":92} (accessibility (window places + fit window) conf 1)",
+  "39533 lesson part 9 Clear the display: {\"x\":302,\"y\":552,\"w\":132,\"h\":44} expects value (accessibility (window places + fit window) conf 1)",
+  "57579 lesson part 10 Type the first number: {\"x\":302,\"y\":696,\"w\":132,\"h\":44} expects value (accessibility (window places + fit window) conf 1)",
+  "61454 lesson part 11 Type the second number: {\"x\":438,\"y\":696,\"w\":132,\"h\":44} expects value (accessibility (window places + fit window) conf 1)",
+  "64578 lesson part 12 Press plus: {\"x\":710,\"y\":696,\"w\":132,\"h\":44} expects value (accessibility (window places + fit window) conf 1)",
+  "68484 lesson part 13 Type the number to add: {\"x\":574,\"y\":696,\"w\":132,\"h\":44} expects value (accessibility (window places + fit window) conf 1)",
+  "72742 lesson part 14 Get the answer: {\"x\":846,\"y\":696,\"w\":132,\"h\":92} expects value (accessibility (window places + fit window) conf 1)"
+ ],
+ "questions": [
+  "To draw around the parts of Calculator, Calculator must fill the screen. May Sabi make it fill the screen now? Sabi will not click or type in Calculator."
+ ],
+ "firstPartMs": 11978,
+ "title": "Calculator: adding numbers",
+ "mode": "teach",
+ "app": "Calculator",
+ "answer": "You learned to type numbers with the number buttons.\nYou learned to press plus to add and equals to see the answer.\nYou learned to press C to clear and start a new sum.",
+ "status": "done",
+ "error": null,
+ "steps": [
+  {
+   "kind": "open",
+   "target": "Calculator",
+   "status": "done",
+   "ms": 5397,
+   "saw": null,
+   "say": "I am opening Calculator for your lesson."
+  },
+  {
+   "kind": "explain",
+   "target": "Display",
+   "status": "done",
+   "ms": 11069,
+   "saw": "list",
+   "say": "This is the display. It is the long box that shows the numbers you type and the answer. You look here to see what you are doing. It is in the middle of the window, just left of \"Backspace\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Display",
+   "status": "done",
+   "ms": 1438,
+   "saw": null,
+   "say": "To add two numbers, you type the first number, then press the plus button, then type the second number, then press the equals button. The plus button is the one with the + sign, and it tells the calculator you want to add. The equals button is the one with the = sign, and it shows you the answer in the display. It is at the bottom of the window, just right of \"3\"."
+  },
+  {
+   "kind": "explain",
+   "target": "7",
+   "status": "done",
+   "ms": 1598,
+   "saw": null,
+   "say": "This is the number seven button. You press it to put the digit 7 into the display, which is the long box that shows your numbers. For adding, you press it when the number you want to type has a 7 in it, like 7, 17 or 70. Try pressing it now and watch the display."
+  },
+  {
+   "kind": "explain",
+   "target": "Undo",
+   "status": "done",
+   "ms": 1414,
+   "saw": null,
+   "say": "This is the Undo button. It takes back the last thing you did, like when you press a wrong number. You use it when you make a mistake and want to go back one step. It does not clear everything, it only removes the last action."
+  },
+  {
+   "kind": "explain",
+   "target": "Backspace button",
+   "status": "done",
+   "ms": 1909,
+   "saw": "list",
+   "say": "This is the backspace button. It removes the last number you typed. You use it when you made a small mistake and want to take one number back. It is on the right of the window, just right of \"Display\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Clear button",
+   "status": "done",
+   "ms": 1822,
+   "saw": "list",
+   "say": "This is the C button, which means clear. You press it to wipe the display and start a new sum. You use it when you want to begin again. It is at the bottom left of the window, just left of \"↑n\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Multiply and divide buttons",
+   "status": "done",
+   "ms": 1969,
+   "saw": "list",
+   "say": "These are the times button and the divide button. They multiply and share numbers. You will use them later when you know adding well. It is at the bottom of the window, between \"↓n\" and \"mod\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Number buttons",
+   "status": "done",
+   "ms": 1804,
+   "saw": "list",
+   "say": "These are the number buttons, from 0 to 9. You press them to put a number into the display. You use them every time you want to type a number. It is at the bottom of the window, just left of \"=\"."
+  },
+  {
+   "kind": "explain",
+   "target": "−",
+   "status": "done",
+   "ms": 1800,
+   "saw": "list",
+   "say": "This is the minus button. It means take away. You press. It is at the bottom of the window, between \"6\" and \"‎( )\"."
+  },
+  {
+   "kind": "explain",
+   "target": "+",
+   "status": "done",
+   "ms": 2151,
+   "saw": "list",
+   "say": "This is the plus button. It means add. You press. It is at the bottom of the window, between \"3\" and \"=\"."
+  },
+  {
+   "kind": "explain",
+   "target": "=",
+   "status": "done",
+   "ms": 1926,
+   "saw": "list",
+   "say": "This is the equals button. You press it when you have finished typing your sum. It shows the answer in the display. It is at the bottom right of the window, just right of \"f(x)\"."
+  },
+  {
+   "kind": "do",
+   "target": "Clear the display",
+   "status": "done",
+   "ms": 18225,
+   "saw": "list",
+   "say": "Press the C button to make sure the display is empty. It is at the bottom left of the window, just left of \"↑n\". You said you did it."
+  },
+  {
+   "kind": "do",
+   "target": "Type the first number",
+   "status": "done",
+   "ms": 3953,
+   "saw": "list",
+   "say": "Press the 1 button. The display should now show 1. It is at the bottom left of the window, just left of \"2\". You did it: Display now has the expected value."
+  },
+  {
+   "kind": "do",
+   "target": "Type the second number",
+   "status": "done",
+   "ms": 3086,
+   "saw": "list",
+   "say": "Press the 2 button. The display should now show 12. It is at the bottom of the window, between \"1\" and \"3\". You did it: Display now has the expected value."
+  },
+  {
+   "kind": "do",
+   "target": "Press plus",
+   "status": "done",
+   "ms": 3919,
+   "saw": "list",
+   "say": "Press the plus button. This tells the calculator you want to add. It is at the bottom of the window, between \"3\" and \"=\". You did it: Display shows 12+."
+  },
+  {
+   "kind": "do",
+   "target": "Type the number to add",
+   "status": "done",
+   "ms": 4221,
+   "saw": "list",
+   "say": "Press the 3 button. The display should now show 12 + 3. It is at the bottom of the window, between \"2\" and \"+\". You did it: Display shows 12+3."
+  },
+  {
+   "kind": "do",
+   "target": "Get the answer",
+   "status": "done",
+   "ms": 4090,
+   "saw": "list",
+   "say": "Press the equals button. The display will show the answer, 15. It is at the bottom right of the window, just right of \"f(x)\". You did it: Display now has the expected value."
+  },
+  {
+   "kind": "done",
+   "target": null,
+   "status": "done",
+   "ms": null,
+   "saw": null,
+   "say": "The lesson is finished. You did 6 of 6 practice steps."
+  }
+ ],
+ "planner": [
+  {
+   "kind": "plan",
+   "ms": 4625,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "ask",
+   "ms": 1095,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 1270,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 1089,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  }
+ ],
+ "totalMs": 73923,
+ "handsOn": []
+}

@@ -1,0 +1,74 @@
+{
+ "variant": "calendar",
+ "started": "2026-12-03T16:03:53.261Z",
+ "tasks": [
+  {
+   "task": "Open Calendar and make an event called Test tomorrow at 3 pm",
+   "status": "done",
+   "error": null,
+   "answer": null,
+   "ms": 33515,
+   "launchMs": 11878,
+   "asked": [],
+   "steps": [
+    {
+     "kind": "open",
+     "target": "Calendar",
+     "status": "done",
+     "ms": 15346,
+     "saw": null,
+     "say": "Calendar is open, but it does not let Sabi read it."
+    },
+    {
+     "kind": "done",
+     "target": null,
+     "status": "done",
+     "ms": null,
+     "saw": null,
+     "say": "I cannot see or read the Calendar window, so I cannot make the event. Please close Calendar and open it again so I can read it."
+    }
+   ],
+   "planner": [
+    {
+     "ms": 3295,
+     "type": "ask",
+     "then": 0,
+     "provider": "DeepSeek"
+    },
+    {
+     "ms": 1276,
+     "type": "done",
+     "then": 0,
+     "provider": "DeepSeek"
+    }
+   ],
+   "timings": [
+    {
+     "n": 1,
+     "observe": 12423,
+     "saw": null,
+     "think": 4790,
+     "total": 17215
+    }
+   ]
+  }
+ ],
+ "windowsAfter": [
+  {
+   "app": "gnome-shell",
+   "active": false
+  },
+  {
+   "app": "gnome-shell",
+   "active": false
+  }
+ ],
+ "dryInput": [
+  {
+   "type": "launch",
+   "id": "org.gnome.Calendar.desktop",
+   "t": 1796313838353
+  }
+ ],
+ "savedEvents": "no store: ENOENT"
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- The fallback when the Sabi server cannot be reached (APP_CONTRACT.md v2). Engine-owned and deliberately plain:
+     the design lead may restyle it. Uses only the shared tokens in sabi.css. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sabi</title>
+<link rel="stylesheet" href="sabi.css">
+<style>
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font-text); }
+  body { display: grid; place-items: center; -webkit-app-region: drag; }
+  main { max-width: 560px; padding: 32px; display: grid; gap: 16px; }
+  h1 { font: 800 44px/1 var(--font-display); letter-spacing: -.04em; margin: 0 0 4px; }
+  p { margin: 0; color: var(--text-2); line-height: 1.5; }
+  code { color: var(--text); }
+  .row { display: flex; gap: 10px; -webkit-app-region: no-drag; }
+  button { font: 650 15px var(--font-text); border: 0; border-radius: 999px; min-height: 46px; padding: 0 22px; cursor: pointer; background: var(--inverse); color: var(--on-inverse); }
+  button.quiet { background: var(--s2); color: var(--text); }
+  body.bar { background: transparent; }
+  body.bar main { max-width: none; width: 100%; box-sizing: border-box; height: 72px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--s1); border-radius: 36px; }
+  body.bar h1, body.bar .why { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sabi cannot reach the Sabi server</h1>
+  <p id="msg">Check that it is running, then press Try again.</p>
+  <p class="why" id="why"></p>
+  <div class="row"><button id="again" type="button">Try again</button><button id="close" type="button" class="quiet">Close</button></div>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const server = q.get('server') || '';
+  if (q.get('which') === 'bar') { document.body.classList.add('bar'); document.getElementById('msg').textContent = 'Sabi cannot reach its server.'; }
+  else document.getElementById('msg').textContent = `Sabi looked for it at ${server}. Check that it is running, then press Try again.`;
+  const why = q.get('why'); if (why) document.getElementById('why').textContent = `What happened: ${why}.`;
+  const call = (n, p) => (window.sabi ? window.sabi.call(n, p).catch(() => {}) : Promise.resolve());
+  document.getElementById('again').addEventListener('click', () => call('app.retry'));
+  document.getElementById('close').addEventListener('click', () => call('window.close'));
+</script>
+</body>
+</html>

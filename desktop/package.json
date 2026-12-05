@@ -1,0 +1,33 @@
+{
+  "name": "sabi-desktop",
+  "productName": "Sabi",
+  "private": true,
+  "version": "0.2.0",
+  "description": "Sabi teaches you anything and helps you use your computer.",
+  "author": "Sabi",
+  "homepage": "https://github.com/oladapodev/sabi",
+  "desktopName": "dev.sabi.app.desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron --ozone-platform=x11 .",
+    "self-test": "electron --ozone-platform=x11 . --self-test",
+    "helper:extension": "node scripts/extension.cjs",
+    "test": "node --test calc-check.test.cjs replay.test.cjs tests/*.test.cjs",
+    "helper:selftest": "node scripts/helper-selftest.cjs",
+    "icons": "node scripts/icons.mjs",
+    "helper:live-check": "env -u ELECTRON_RUN_AS_NODE electron --ozone-platform=x11 . --drive=scripts/live-check.cjs",
+    "pack": "electron-builder --dir --linux --config electron-builder.yml -c.electronDist=node_modules/electron/dist",
+    "dist:linux": "electron-builder --linux AppImage deb --config electron-builder.yml -c.electronDist=node_modules/electron/dist",
+    "dist:win": "electron-builder --win nsis --x64 --config electron-builder.yml",
+    "desktop-entry:install": "bash scripts/install-desktop-entry.sh",
+    "desktop-entry:uninstall": "bash scripts/uninstall-desktop-entry.sh"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "26.18.1"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "tesseract.js": "7.0.0"
+  }
+}

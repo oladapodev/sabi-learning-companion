@@ -1,0 +1,572 @@
+{
+ "variant": "calc",
+ "text": "teach me how to use libre office calc to do some calculation",
+ "started": "2026-12-03T20:30:17.971Z",
+ "parts": [
+  {
+   "n": 1,
+   "kind": "part",
+   "name": "Menu bar",
+   "say": "This row of words holds the main commands of the app. You use it when you need to save, format or change your sheet. It is across the top of the window, just left of \"Close Document\".",
+   "ring": {
+    "x": 0,
+    "y": 69,
+    "w": 1256,
+    "h": 27
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-01-menu-bar.png"
+  },
+  {
+   "n": 2,
+   "kind": "part",
+   "name": "Standard toolbar",
+   "say": "These buttons do common jobs like saving and printing. You use Save often so your work is not lost. It is across the top of the window.",
+   "ring": {
+    "x": 0,
+    "y": 96,
+    "w": 1262,
+    "h": 40
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-02-standard-toolbar.png"
+  },
+  {
+   "n": 3,
+   "kind": "part",
+   "name": "Formula Tool Bar",
+   "say": "This bar is where you type what goes into a cell. It shows the same thing the cell holds. You use it when you want to type a number or a sum. It is across the top of the window, just left of \"Menu\".",
+   "ring": {
+    "x": 0,
+    "y": 176,
+    "w": 1223,
+    "h": 44
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-03-formula-tool-bar.png"
+  },
+  {
+   "n": 4,
+   "kind": "part",
+   "name": "Name Box",
+   "say": "This small box shows the address of the cell you are in. A cell is one small box in the grid. You use it to see and jump to a cell, like A1. It is at the top left of the window, just left of \"Function Wizard\", in the Formula Tool Bar.",
+   "ring": {
+    "x": 4,
+    "y": 178,
+    "w": 148,
+    "h": 36
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-04-name-box.png"
+  },
+  {
+   "n": 5,
+   "kind": "part",
+   "name": "Input line",
+   "say": "This long line is where the words or numbers you type appear. You use it to type a number or a formula, then press Enter. It is across the top of the window, between \"Formula\" and \"Menu\", in the Formula Tool Bar.",
+   "ring": {
+    "x": 280,
+    "y": 183,
+    "w": 938,
+    "h": 26
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-05-input-line.png"
+  },
+  {
+   "n": 6,
+   "kind": "part",
+   "name": "Sheet grid",
+   "say": "This big grid is the sheet where you work. Each small box is a cell, and cells hold your numbers. You click a cell to start typing in it. It is across the middle of the window.",
+   "ring": {
+    "x": 48,
+    "y": 242,
+    "w": 1161,
+    "h": 495
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-06-sheet-grid.png"
+  },
+  {
+   "n": 7,
+   "kind": "part",
+   "name": "Sheet tabs",
+   "say": "These tabs are the pages of your sheet. You use them to move. For now you only have one page. It is across the bottom of the window, just right of \"Add\".",
+   "ring": {
+    "x": 143,
+    "y": 751,
+    "w": 1066,
+    "h": 25
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-07-sheet-tabs.png"
+  },
+  {
+   "n": 8,
+   "kind": "part",
+   "name": "Status bar",
+   "say": "You use it to check your numbers quickly. It is across the bottom of the window, under the sheet tabs.",
+   "ring": {
+    "x": 0,
+    "y": 776,
+    "w": 1280,
+    "h": 24
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/teach-v1/calc/calc-08-status-bar.png"
+  }
+ ],
+ "asks": [
+  {
+   "question": "how do I add two numbers here?",
+   "answer": "Good question. You type the numbers into two cells, then in a third cell you type an equals sign and the two cell names joined by a plus sign, like =A1+B2. A cell is one small box in the grid. Press Enter and the answer shows in that cell. It is over most of the window.",
+   "ms": 2710,
+   "ring": {
+    "x": 48,
+    "y": 183,
+    "w": 1170,
+    "h": 554,
+    "label": "Answer"
+   },
+   "lessonAt": 0,
+   "picture": "design/screens/teach-v1/calc/calc-ask.png"
+  }
+ ],
+ "points": [
+  {
+   "clicked": "switch \"Bold\"",
+   "at": {
+    "x": 374,
+    "y": 156
+   },
+   "found": "Bold",
+   "how": "Bold (accessibility hit test)",
+   "say": "This is the Bold button. It makes the writing in a cell thick and dark so it stands out. You use it for titles or for the answer you want people to see first. Click it once to turn it on, click it again to turn it off.",
+   "status": "done",
+   "saw": null,
+   "ms": 2553,
+   "ring": {
+    "x": 357,
+    "y": 138,
+    "w": 33,
+    "h": 35
+   },
+   "picture": "design/screens/teach-v1/calc/calc-point-switch-bold-.png"
+  },
+  {
+   "clicked": "cell C5",
+   "at": {
+    "x": 253,
+    "y": 319
+   },
+   "found": "C5",
+   "how": "C5 (accessibility hit test)",
+   "say": "This is one cell, one small box in the grid. Each cell has its own address, and this one is C5, meaning column C and row 5. You use a cell to hold one number, one word, or one formula. To do a calculation, click a cell like this one and type your numbers or your formula into it.",
+   "status": "done",
+   "saw": null,
+   "ms": 2700,
+   "ring": {
+    "x": 212,
+    "y": 310,
+    "w": 82,
+    "h": 17
+   },
+   "picture": "design/screens/teach-v1/calc/calc-point-cell-c5.png"
+  },
+  {
+   "clicked": "a sidebar icon (no name in the list)",
+   "at": {
+    "x": 1253,
+    "y": 272
+   },
+   "found": "Styles button",
+   "how": "Styles button (picture of the app window)",
+   "say": "This is the Styles button. It opens a list of ready-made looks, like a title look or a normal text look, that you can put on a cell. You use it when you want a cell to look neat without changing each part by hand. For your calculation, you can leave it for now and focus on typing your numbers and formula.",
+   "status": "done",
+   "saw": "picture",
+   "ms": 4223,
+   "ring": {
+    "x": 1231,
+    "y": 250,
+    "w": 44,
+    "h": 44
+   },
+   "picture": "design/screens/teach-v1/calc/calc-point-a-sidebar-icon-no-name-in-the-list-.png"
+  }
+ ],
+ "practice": [
+  {
+   "n": 9,
+   "kind": "do",
+   "name": "Click a cell",
+   "say": "Click the cell A1 in the grid. (It is already so: press \"I did it\" when you have done it.)",
+   "ring": {
+    "x": 48,
+    "y": 242,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-09-click-a-cell.png",
+   "wrong": {
+    "clicked": "D7",
+    "said": "You clicked D7. That is a different cell. Click A1.",
+    "stayed": true
+   },
+   "person": "clicked A1: ok",
+   "detected": true,
+   "result": "Type the number 10 and press Enter. The number will sit in cell A1.",
+   "ms": 2165
+  },
+  {
+   "n": 10,
+   "kind": "do",
+   "name": "Type a number",
+   "say": "Type the number 10 and press Enter. The number will sit in cell A1.",
+   "ring": {
+    "x": 48,
+    "y": 242,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-10-type-a-number.png",
+   "person": "typed 10 in A1 + Enter: ok",
+   "detected": true,
+   "result": "Click the cell A2, the box just below A1.",
+   "ms": 1689
+  },
+  {
+   "n": 11,
+   "kind": "do",
+   "name": "Click the next cell",
+   "say": "Click the cell A2, the box just below A1.",
+   "ring": {
+    "x": 48,
+    "y": 259,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-11-click-the-next-cell.png",
+   "person": "clicked A2: ok",
+   "detected": true,
+   "result": "Type the number 5 and press Enter. The number will sit in cell A2.",
+   "ms": 1363
+  },
+  {
+   "n": 12,
+   "kind": "do",
+   "name": "Type another number",
+   "say": "Type the number 5 and press Enter. The number will sit in cell A2.",
+   "ring": {
+    "x": 48,
+    "y": 259,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-12-type-another-number.png",
+   "person": "typed 5 in A2 + Enter: ok",
+   "detected": true,
+   "result": "Click the cell A3, the box below A2.",
+   "ms": 1592
+  },
+  {
+   "n": 13,
+   "kind": "do",
+   "name": "Click a third cell",
+   "say": "Click the cell A3, the box below A2.",
+   "ring": {
+    "x": 48,
+    "y": 276,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-13-click-a-third-cell.png",
+   "person": "clicked A3: ok",
+   "detected": true,
+   "result": "Type =A1+A2 and press Enter. The equals sign tells Calc to do a calculation, not to write words.",
+   "ms": 1326
+  },
+  {
+   "n": 14,
+   "kind": "do",
+   "name": "Type a sum",
+   "say": "Type =A1+A2 and press Enter. The equals sign tells Calc to do a calculation, not to write words.",
+   "ring": {
+    "x": 48,
+    "y": 276,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-14-type-a-sum.png",
+   "person": "typed =A1+A2 in A3 + Enter: ok",
+   "detected": true,
+   "result": "Look at cell A3. It now shows 15, the answer to 10 plus 5.",
+   "ms": 1585
+  },
+  {
+   "n": 15,
+   "kind": "do",
+   "name": "See the answer",
+   "say": "Look at cell A3. It now shows 15, the answer to 10 plus 5. (It is already so: press \"I did it\" when you have done it.)",
+   "ring": {
+    "x": 48,
+    "y": 276,
+    "w": 82,
+    "h": 17
+   },
+   "how": "accessibility (spreadsheet cell)",
+   "picture": "design/screens/teach-v1/calc/calc-15-see-the-answer.png",
+   "person": "nothing",
+   "didButton": true,
+   "detected": false,
+   "result": "Look at cell A3. It now shows 15, the answer to 10 plus 5. You said you did it.",
+   "ms": 15342
+  }
+ ],
+ "logs": [
+  "24511 the app already fills the screen",
+  "30018 lesson: 8 parts, 7 practice steps, planned in 5201 ms, map 102 parts (list only)",
+  "30019 lesson part 1 Menu bar: {\"x\":0,\"y\":69,\"w\":1256,\"h\":27} (accessibility (window places + fit window) conf 1)",
+  "37013 what is this: Bold (accessibility hit test)",
+  "39696 what is this: C5 (accessibility hit test)",
+  "43915 what is this: Styles button (picture of the app window)",
+  "45327 lesson part 2 Standard toolbar: {\"x\":0,\"y\":96,\"w\":1262,\"h\":40} (accessibility (window places + fit window) conf 1)",
+  "47059 lesson part 3 Formula Tool Bar: {\"x\":0,\"y\":176,\"w\":1223,\"h\":44} (accessibility (window places + fit window) conf 1)",
+  "48759 lesson part 4 Name Box: {\"x\":4,\"y\":178,\"w\":148,\"h\":36} (accessibility (window places + fit window) conf 1)",
+  "50482 lesson part 5 Input line: {\"x\":280,\"y\":183,\"w\":938,\"h\":26} (accessibility (window places + fit window) conf 1)",
+  "52203 lesson part 6 Sheet grid: {\"x\":48,\"y\":242,\"w\":1161,\"h\":495} (accessibility (window places + fit window) conf 1)",
+  "54022 lesson part 7 Sheet tabs: {\"x\":143,\"y\":751,\"w\":1066,\"h\":25} (accessibility (window places + fit window) conf 1)",
+  "55967 lesson part 8 Status bar: {\"x\":0,\"y\":776,\"w\":1280,\"h\":24} (accessibility (window places + fit window) conf 1)",
+  "58066 lesson part 9 Click a cell: {\"x\":48,\"y\":242,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "61950 lesson part 10 Type a number: {\"x\":48,\"y\":242,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "65301 lesson part 11 Click the next cell: {\"x\":48,\"y\":259,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "68401 lesson part 12 Type another number: {\"x\":48,\"y\":259,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "71719 lesson part 13 Click a third cell: {\"x\":48,\"y\":276,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "74665 lesson part 14 Type a sum: {\"x\":48,\"y\":276,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "77914 lesson part 15 See the answer: {\"x\":48,\"y\":276,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))"
+ ],
+ "loPid": 933003,
+ "questions": [],
+ "firstPartMs": 6205,
+ "title": "LibreOffice Calc: doing a simple calculation",
+ "mode": "teach",
+ "app": "LibreOffice Calc",
+ "wrongDone": true,
+ "answer": "You clicked a cell, typed a number and pressed Enter.\nYou typed =A1+A2 to add two cells.\nThe answer showed in the cell where you typed the formula.",
+ "status": "done",
+ "error": null,
+ "steps": [
+  {
+   "kind": "open",
+   "target": "LibreOffice Calc",
+   "status": "done",
+   "ms": 17,
+   "saw": null,
+   "say": "LibreOffice Calc is already open."
+  },
+  {
+   "kind": "explain",
+   "target": "Menu bar",
+   "status": "done",
+   "ms": 15307,
+   "saw": "list",
+   "say": "This row of words holds the main commands of the app. You use it when you need to save, format or change your sheet. It is across the top of the window, just left of \"Close Document\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Menu bar",
+   "status": "done",
+   "ms": 1648,
+   "saw": null,
+   "say": "Good question. You type the numbers into two cells, then in a third cell you type an equals sign and the two cell names joined by a plus sign, like =A1+B2. A cell is one small box in the grid. Press Enter and the answer shows in that cell. It is over most of the window."
+  },
+  {
+   "kind": "explain",
+   "target": "Bold",
+   "status": "done",
+   "ms": 1468,
+   "saw": null,
+   "say": "This is the Bold button. It makes the writing in a cell thick and dark so it stands out. You use it for titles or for the answer you want people to see first. Click it once to turn it on, click it again to turn it off."
+  },
+  {
+   "kind": "explain",
+   "target": "C5",
+   "status": "done",
+   "ms": 1594,
+   "saw": null,
+   "say": "This is one cell, one small box in the grid. Each cell has its own address, and this one is C5, meaning column C and row 5. You use a cell to hold one number, one word, or one formula. To do a calculation, click a cell like this one and type your numbers or your formula into it."
+  },
+  {
+   "kind": "explain",
+   "target": "Styles button",
+   "status": "done",
+   "ms": 3113,
+   "saw": "picture",
+   "say": "This is the Styles button. It opens a list of ready-made looks, like a title look or a normal text look, that you can put on a cell. You use it when you want a cell to look neat without changing each part by hand. For your calculation, you can leave it for now and focus on typing your numbers and formula."
+  },
+  {
+   "kind": "explain",
+   "target": "Standard toolbar",
+   "status": "done",
+   "ms": 1732,
+   "saw": "list",
+   "say": "These buttons do common jobs like saving and printing. You use Save often so your work is not lost. It is across the top of the window."
+  },
+  {
+   "kind": "explain",
+   "target": "Formula Tool Bar",
+   "status": "done",
+   "ms": 1700,
+   "saw": "list",
+   "say": "This bar is where you type what goes into a cell. It shows the same thing the cell holds. You use it when you want to type a number or a sum. It is across the top of the window, just left of \"Menu\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Name Box",
+   "status": "done",
+   "ms": 1722,
+   "saw": "list",
+   "say": "This small box shows the address of the cell you are in. A cell is one small box in the grid. You use it to see and jump to a cell, like A1. It is at the top left of the window, just left of \"Function Wizard\", in the Formula Tool Bar."
+  },
+  {
+   "kind": "explain",
+   "target": "Input line",
+   "status": "done",
+   "ms": 1722,
+   "saw": "list",
+   "say": "This long line is where the words or numbers you type appear. You use it to type a number or a formula, then press Enter. It is across the top of the window, between \"Formula\" and \"Menu\", in the Formula Tool Bar."
+  },
+  {
+   "kind": "explain",
+   "target": "Sheet grid",
+   "status": "done",
+   "ms": 1819,
+   "saw": "list",
+   "say": "This big grid is the sheet where you work. Each small box is a cell, and cells hold your numbers. You click a cell to start typing in it. It is across the middle of the window."
+  },
+  {
+   "kind": "explain",
+   "target": "Sheet tabs",
+   "status": "done",
+   "ms": 1944,
+   "saw": "list",
+   "say": "These tabs are the pages of your sheet. You use them to move. For now you only have one page. It is across the bottom of the window, just right of \"Add\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Status bar",
+   "status": "done",
+   "ms": 1771,
+   "saw": "list",
+   "say": "You use it to check your numbers quickly. It is across the bottom of the window, under the sheet tabs."
+  },
+  {
+   "kind": "do",
+   "target": "Click a cell",
+   "status": "done",
+   "ms": 3922,
+   "saw": "list",
+   "say": "Click the cell A1 in the grid. You did it: the cursor is in A1."
+  },
+  {
+   "kind": "do",
+   "target": "Type a number",
+   "status": "done",
+   "ms": 3381,
+   "saw": "list",
+   "say": "Type the number 10 and press Enter. The number will sit in cell A1. You did it: A1 shows 10."
+  },
+  {
+   "kind": "do",
+   "target": "Click the next cell",
+   "status": "done",
+   "ms": 3085,
+   "saw": "list",
+   "say": "Click the cell A2, the box just below A1. You did it: the cursor is in A2."
+  },
+  {
+   "kind": "do",
+   "target": "Type another number",
+   "status": "done",
+   "ms": 3336,
+   "saw": "list",
+   "say": "Type the number 5 and press Enter. The number will sit in cell A2. You did it: A2 shows 5."
+  },
+  {
+   "kind": "do",
+   "target": "Click a third cell",
+   "status": "done",
+   "ms": 2959,
+   "saw": "list",
+   "say": "Click the cell A3, the box below A2. You did it: the cursor is in A3."
+  },
+  {
+   "kind": "do",
+   "target": "Type a sum",
+   "status": "done",
+   "ms": 3218,
+   "saw": "list",
+   "say": "Type =A1+A2 and press Enter. The equals sign tells Calc to do a calculation, not to write words. You did it: A3 shows 15."
+  },
+  {
+   "kind": "do",
+   "target": "See the answer",
+   "status": "done",
+   "ms": 17243,
+   "saw": "list",
+   "say": "Look at cell A3. It now shows 15, the answer to 10 plus 5. You said you did it."
+  },
+  {
+   "kind": "done",
+   "target": null,
+   "status": "done",
+   "ms": null,
+   "saw": null,
+   "say": "The lesson is finished. You did 7 of 7 practice steps."
+  }
+ ],
+ "planner": [
+  {
+   "kind": "plan",
+   "ms": 5062,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "ask",
+   "ms": 1364,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 1213,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 1269,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 1868,
+   "provider": "Groq",
+   "error": null,
+   "picture": true
+  }
+ ],
+ "totalMs": 71116,
+ "handsOn": []
+}

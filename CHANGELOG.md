@@ -1,0 +1,42 @@
+# Changelog
+
+What changed for the person using Sabi. Newest first.
+
+## 0.2.0 — December 2026
+
+The first version of Sabi as a product: a teacher for any topic, and a desktop app that teaches you your own computer.
+
+### Web
+
+- Ask for any topic and get a class: Sabi plans it, shows the plan, then teaches it out loud on an open board with diagrams, pictures, charts and sums.
+- Choose the level, the look and the way of teaching. Change the plan before the class starts.
+- First-time questions (name, age, school, how you learn, fields, voice), all skippable.
+- A library of every class, to read as notes or replay.
+- Accounts, sessions on other devices, daily class credits.
+- Classes and settings are the same on every device you sign in on.
+- New landing page and a new flat look everywhere.
+
+### Desktop app (Linux)
+
+- The whole web app in a desktop window, with a Computer page.
+- **Teach me:** Sabi rings each part of an app, answers "What is this?" for anything you click, then checks while you do the steps. It never clicks for you in a lesson.
+- **Do it for me**, **Do one step**, **Show me.**
+- A small bar that floats over your apps: click Sabi to close it into a circle, hold and drag to move it.
+- Sabi sees only the app it is helping with, takes a picture only when it must, and reads the words in it on your computer.
+- Sign in with your browser.
+- App icon, launcher, AppImage and `.deb`.
+- A log file for finding out what went wrong.
+
+### Known not to work yet
+
+- Rings and Teach me are verified in test desktops; confirmation on a real desktop with scaled text is pending.
+- Icon-only buttons are named but not ringed.
+- Calendar events do not keep their times.
+- Windows: the installer builds, the app has not been run there.
+- No hosted server: the desktop app needs a Sabi server on the same machine.
+
+Full detail: [docs/STATUS.md](docs/STATUS.md).
+
+## 0.1.0 — November 2026
+
+The first build: one guided lesson, "Record your sales", with a practice ledger, a tutor that answers questions, Nigerian voices, and a first desktop overlay. Papers from that time are in [docs/history/](docs/history/).

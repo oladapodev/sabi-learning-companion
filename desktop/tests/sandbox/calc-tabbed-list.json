@@ -1,0 +1,406 @@
+{
+ "ok": true,
+ "window": "924236:0",
+ "app": "soffice",
+ "pid": 924236,
+ "title": "Untitled 1 — LibreOffice Calc",
+ "coords": "window",
+ "popup": false,
+ "frame": [
+  0,
+  0,
+  1280,
+  688
+ ],
+ "elements": [
+  {
+   "id": "a0",
+   "role": "button",
+   "name": "Minimize",
+   "x": 1166,
+   "y": 6,
+   "w": 32,
+   "h": 24,
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a1",
+   "role": "button",
+   "name": "Restore",
+   "x": 1204,
+   "y": 6,
+   "w": 32,
+   "h": 24,
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a2",
+   "role": "button",
+   "name": "Close",
+   "x": 1242,
+   "y": 6,
+   "w": 32,
+   "h": 24,
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a3",
+   "role": "label",
+   "name": "Untitled 1 — LibreOffice Calc",
+   "x": 527,
+   "y": 8,
+   "w": 226,
+   "h": 19
+  },
+  {
+   "id": "a4",
+   "role": "grid",
+   "name": "Sheet grid",
+   "x": 48,
+   "y": 269,
+   "w": 1161,
+   "h": 356,
+   "value": "A1:O21"
+  },
+  {
+   "id": "a5",
+   "role": "button",
+   "name": "Move To Home",
+   "x": 6,
+   "y": 639,
+   "w": 25,
+   "h": 25,
+   "enabled": false,
+   "desc": "Scroll to first sheet",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a6",
+   "role": "button",
+   "name": "Move Left",
+   "x": 31,
+   "y": 639,
+   "w": 25,
+   "h": 25,
+   "enabled": false,
+   "desc": "Scroll to previous sheet",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a7",
+   "role": "button",
+   "name": "Move Right",
+   "x": 56,
+   "y": 639,
+   "w": 25,
+   "h": 25,
+   "enabled": false,
+   "desc": "Scroll to next sheet",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a8",
+   "role": "button",
+   "name": "Move To End",
+   "x": 81,
+   "y": 639,
+   "w": 25,
+   "h": 25,
+   "enabled": false,
+   "desc": "Scroll to last sheet",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a9",
+   "role": "button",
+   "name": "Add",
+   "x": 112,
+   "y": 639,
+   "w": 25,
+   "h": 25,
+   "desc": "Add new sheet (right click to see all non-hidden sheets)",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a10",
+   "role": "tablist",
+   "name": "1",
+   "x": 143,
+   "y": 639,
+   "w": 1066,
+   "h": 25
+  },
+  {
+   "id": "a11",
+   "role": "switch",
+   "name": "Menu",
+   "x": 1236,
+   "y": 207,
+   "w": 34,
+   "h": 34,
+   "desc": "Sidebar Settings",
+   "actions": [
+    "click"
+   ],
+   "value": "not checked"
+  },
+  {
+   "id": "a12",
+   "role": "toolbar",
+   "name": "Toolbar",
+   "x": 1232,
+   "y": 246,
+   "w": 42,
+   "h": 42
+  },
+  {
+   "id": "a13",
+   "role": "toolbar",
+   "name": "Toolbar",
+   "x": 1232,
+   "y": 288,
+   "w": 42,
+   "h": 42
+  },
+  {
+   "id": "a14",
+   "role": "toolbar",
+   "name": "Toolbar",
+   "x": 1232,
+   "y": 330,
+   "w": 42,
+   "h": 42
+  },
+  {
+   "id": "a15",
+   "role": "toolbar",
+   "name": "Toolbar",
+   "x": 1232,
+   "y": 372,
+   "w": 42,
+   "h": 42
+  },
+  {
+   "id": "a16",
+   "role": "toolbar",
+   "name": "Toolbar",
+   "x": 1232,
+   "y": 414,
+   "w": 42,
+   "h": 42
+  },
+  {
+   "id": "a17",
+   "role": "toolbar",
+   "name": "Formula Tool Bar",
+   "x": 0,
+   "y": 203,
+   "w": 1223,
+   "h": 44
+  },
+  {
+   "id": "a18",
+   "role": "button",
+   "name": "Please press enter to go into child control for more operations",
+   "x": 4,
+   "y": 205,
+   "w": 182,
+   "h": 36,
+   "in": "toolbar",
+   "actions": [
+    "press"
+   ]
+  },
+  {
+   "id": "a19",
+   "role": "textbox",
+   "name": "",
+   "x": 4,
+   "y": 205,
+   "w": 148,
+   "h": 36,
+   "in": "toolbar",
+   "actions": [
+    "activate"
+   ],
+   "value": "A1"
+  },
+  {
+   "id": "a20",
+   "role": "combobox",
+   "name": "",
+   "x": 152,
+   "y": 205,
+   "w": 34,
+   "h": 36,
+   "in": "toolbar",
+   "actions": [
+    "click"
+   ],
+   "value": ""
+  },
+  {
+   "id": "a21",
+   "role": "button",
+   "name": "Function Wizard",
+   "x": 194,
+   "y": 210,
+   "w": 25,
+   "h": 27,
+   "in": "toolbar",
+   "actions": [
+    "press"
+   ]
+  },
+  {
+   "id": "a22",
+   "role": "button",
+   "name": "Select Function",
+   "x": 219,
+   "y": 210,
+   "w": 36,
+   "h": 27,
+   "in": "toolbar",
+   "actions": [
+    "press",
+    "push"
+   ]
+  },
+  {
+   "id": "a23",
+   "role": "button",
+   "name": "Formula",
+   "x": 255,
+   "y": 210,
+   "w": 25,
+   "h": 27,
+   "in": "toolbar",
+   "actions": [
+    "press"
+   ]
+  },
+  {
+   "id": "a24",
+   "role": "button",
+   "name": "Please press enter to go into child control for more operations",
+   "x": 280,
+   "y": 210,
+   "w": 938,
+   "h": 26,
+   "in": "toolbar",
+   "actions": [
+    "press"
+   ]
+  },
+  {
+   "id": "a25",
+   "role": "button",
+   "name": "Expand Formula Bar",
+   "x": 1202,
+   "y": 210,
+   "w": 16,
+   "h": 26,
+   "in": "toolbar",
+   "actions": [
+    "click"
+   ]
+  },
+  {
+   "id": "a26",
+   "role": "statusbar",
+   "name": "Status bar",
+   "x": 0,
+   "y": 664,
+   "w": 1280,
+   "h": 24
+  },
+  {
+   "id": "a27",
+   "role": "label",
+   "name": "Sheet 1 of 1",
+   "x": 35,
+   "y": 666,
+   "w": 157,
+   "h": 21
+  },
+  {
+   "id": "a28",
+   "role": "label",
+   "name": "Default",
+   "x": 361,
+   "y": 666,
+   "w": 141,
+   "h": 21
+  },
+  {
+   "id": "a29",
+   "role": "label",
+   "name": "English (Nigeria)",
+   "x": 508,
+   "y": 666,
+   "w": 197,
+   "h": 21
+  },
+  {
+   "id": "a30",
+   "role": "label",
+   "name": "Average: ; Sum: 0",
+   "x": 882,
+   "y": 666,
+   "w": 203,
+   "h": 21
+  },
+  {
+   "id": "a31",
+   "role": "label",
+   "name": "100%",
+   "x": 1234,
+   "y": 666,
+   "w": 40,
+   "h": 21
+  }
+ ],
+ "visited": 153,
+ "hidden": 6,
+ "areas": [
+  {
+   "role": "document",
+   "x": 48,
+   "y": 269,
+   "w": 1161,
+   "h": 356
+  },
+  {
+   "role": "table",
+   "x": 48,
+   "y": 269,
+   "w": 1161,
+   "h": 356
+  },
+  {
+   "role": "scroll",
+   "x": 280,
+   "y": 210,
+   "w": 921,
+   "h": 26
+  }
+ ],
+ "ms": 89,
+ "id": 11
+}

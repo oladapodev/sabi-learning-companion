@@ -1,0 +1,78 @@
+/* The board: flat backgrounds, flat floating controls, Sabi's pointer and the light on the thing being
+   explained. Flat ink (docs/design/OVERHAUL_PLAN.md v7): no shadows, no gloss, no blur. */
+.sb-board { --board: var(--bg); --l1: color-mix(in srgb, var(--text) 5%, transparent); --l2: color-mix(in srgb, var(--text) 9%, transparent); --board-ink: var(--text);
+  position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; isolation: isolate; background: var(--board); color: var(--text); }
+.sb-board .board-svg { display: block; position: absolute; inset: 0; user-select: none; -webkit-user-select: none; }
+.sb-bg-pattern { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; z-index: 0; }
+
+/* Plain: one flat colour */
+.board-bg-plain { --board: var(--bg); }
+/* Grid: thin squares, every fourth line a step darker */
+.board-bg-grid .sb-bg-pattern, .board-bg-blueprint .sb-bg-pattern, .board-bg-chalkboard .sb-bg-pattern, .board-bg-paper .sb-bg-pattern {
+  background-image: linear-gradient(to right, var(--l2) 1px, transparent 1px), linear-gradient(to bottom, var(--l2) 1px, transparent 1px),
+    linear-gradient(to right, var(--l1) 1px, transparent 1px), linear-gradient(to bottom, var(--l1) 1px, transparent 1px);
+  background-size: calc(var(--s) * 4) calc(var(--s) * 4), calc(var(--s) * 4) calc(var(--s) * 4), var(--s) var(--s), var(--s) var(--s); }
+/* Lines: ruled like an exercise book */
+.board-bg-lines { --l1: color-mix(in srgb, var(--c-blue) 16%, transparent); }
+.board-bg-lines .sb-bg-pattern { background-image: linear-gradient(to bottom, var(--l1) 1px, transparent 1px); background-size: 100% var(--s); }
+/* Dots: small flat dots */
+.board-bg-dots .sb-bg-pattern { background-image: radial-gradient(circle at 1.5px 1.5px, color-mix(in srgb, var(--text) 20%, transparent) 1.3px, transparent 1.6px); background-size: var(--s) var(--s); }
+/* Blueprint: flat blue, white lines */
+.board-bg-blueprint { --board: #0F2C5E; --l1: rgba(255, 255, 255, .07); --l2: rgba(255, 255, 255, .15); --board-ink: #FFFFFF; }
+:root[data-theme='light'] .board-bg-blueprint { --board: #1F4FA3; --l1: rgba(255, 255, 255, .1); --l2: rgba(255, 255, 255, .2); }
+/* Chalkboard: flat slate green, a faint large grid */
+.board-bg-chalkboard { --board: #1A2B23; --l1: transparent; --l2: rgba(255, 255, 255, .05); --board-ink: #F2F2EE; }
+:root[data-theme='light'] .board-bg-chalkboard { --board: #23382D; }
+/* Paper: flat warm paper with faint graph squares. Paper is light in both themes, so the board uses light ink. */
+.board-bg-paper { --board: #F2ECE0; --l1: rgba(120, 88, 40, .06); --l2: rgba(120, 88, 40, .11); --board-ink: #1C1A16;
+  --bg: #FFFFFF; --bg-2: #F7F5F0; --s1: #FFFDF9; --s2: #F4F1EA; --s3: #E8E3D8; --cb-surface: #FFFDF9;
+  --text: #0A0A0B; --text-2: #55555E; --text-3: #8C8C95; --hair: rgba(10, 10, 11, .09); --hair-2: rgba(10, 10, 11, .16); --hair-3: rgba(10, 10, 11, .34);
+  --inverse: #0A0A0B; --on-inverse: #FFFFFF;
+  --c-blue: #2B6BF3; --c-green: #0FA958; --c-yellow: #F2B200; --c-red: #E5392B; --c-violet: #7453F0; --c-pink: #E0408F; --c-cyan: #0B9FC0; --c-orange: #E86A12; }
+
+/* ---------- floating controls: flat surface, one hairline ---------- */
+/* Board tools: separate filled round buttons like the class screen's (.cx-round). No container, no outline, no shadow. */
+.sb-zoom { position: absolute; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; background: none; border: 0; }
+.sb-zoom.solo button { border-radius: 50%; }
+.sb-zoom-sep { height: 6px; width: 0; margin: 0; background: none; }
+.sb-zoom button { width: 40px; height: 40px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--s2); color: var(--text); cursor: pointer; font: 600 11px var(--font-text); font-variant-numeric: tabular-nums; transition: background .15s, transform .12s var(--ease-out); }
+.sb-zoom button svg { width: 17px; height: 17px; }
+.sb-zoom button:hover, .sb-zoom button.on { background: var(--s3); }
+.sb-zoom button:active { transform: scale(.94); }
+.sb-zoom button[aria-pressed='true'] { background: var(--inverse); color: var(--on-inverse); }
+/* the zoom level is plain small text between the two zoom buttons */
+.sb-zoom .sb-zoom-val { width: auto; height: 22px; padding: 0 4px; border-radius: 8px; background: none; color: var(--text-2); }
+.sb-zoom .sb-zoom-val:hover { background: none; color: var(--text); }
+.sb-map { position: absolute; z-index: 6; border-radius: 14px; background: var(--s1); border: 1px solid var(--hair-2); cursor: pointer; }
+.sb-mm-obj { fill: var(--s3); }
+.sb-mm-obj.frame { fill: color-mix(in srgb, var(--text) 7%, transparent); }
+.sb-mm-view { fill: none; stroke: var(--field); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sb-askchip { position: absolute; z-index: 7; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hair-2); background: var(--s1); color: var(--text); font: 600 13px var(--font-text); cursor: pointer; }
+.sb-askchip:hover { border-color: var(--text); }
+.sb-text-input { width: 100%; border: 1.5px solid var(--field); border-radius: 8px; background: var(--s1); color: var(--text); padding: 4px 8px; font: 500 20px var(--font-text); outline: 0; }
+.sb-target { fill: color-mix(in srgb, var(--c-yellow) 7%, transparent); stroke: var(--c-yellow); stroke-width: 2; stroke-dasharray: 6 5; }
+
+/* ---------- a light behind a block (picked from the notes): a flat tint, no outline ---------- */
+.sb-spot { fill: color-mix(in srgb, var(--field) 16%, transparent); pointer-events: none; animation: sb-spot .32s var(--ease-out) both; }
+@keyframes sb-spot { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Sabi's pointer ---------- */
+.sb-ptr { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; will-change: transform; --sp-point: var(--field); }
+.sb-ptr-show { position: absolute; left: 0; top: 0; opacity: 0; transform: scale(.3); transform-origin: 0 0; transition: opacity .18s, transform .32s var(--ease-spring); }
+.sb-ptr.on .sb-ptr-show { opacity: 1; transform: none; }
+.sb-ptr-rig { position: absolute; transition: transform .28s var(--ease-out); }
+.sb-ptr-rig .sabi-persona { display: block; --sp-outline: var(--text); }
+:root[data-theme='light'] .sb-ptr-rig .sabi-persona { --sp-outline: #24282D; }
+/* the pointer holds still so the tip stays exactly on the target: no breathing, no aim loop */
+.sb-ptr .sp-rig, .sb-ptr .sp-point, .sb-ptr .sp-pen { animation: none !important; }
+.sb-ptr .sp-rig .sp-stick { stroke: var(--text); stroke-width: 3; }
+.sb-ptr .sp-rig .sp-tip { stroke: var(--s1); stroke-width: 1.6; }
+.sb-ptr .sp-tip-halo { animation: none !important; opacity: .3; }
+.sb-ptr .sp-ring { display: none; }
+
+/* older boards (guided lesson): clean type instead of handwriting; notes are flat surfaces with a tone line */
+.sb-board { --amber-fill: var(--s1); --primary-tint: color-mix(in srgb, var(--c-blue) 12%, var(--s1)); --red-tint: color-mix(in srgb, var(--c-red) 14%, var(--s1)); }
+.sb-board .hand { font-family: var(--font-text); font-weight: 500; letter-spacing: -.01em; }
+.sb-board .rs { fill: none; }
+
+@media (prefers-reduced-motion: reduce) { .sb-ptr-show, .sb-ptr-rig { transition: none; } .sb-spot { animation: none; } }

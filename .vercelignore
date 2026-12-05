@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.git
+node_modules
+cache
+design/screens
+design/reference
+demo
+coverage
+desktop/node_modules
+*.log
+
+submission

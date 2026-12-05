@@ -1,0 +1,1595 @@
+{
+ "text": "Teach me how to use LibreOffice Calc to do sums",
+ "size": "1280x720",
+ "started": "2026-12-03T20:27:39.350Z",
+ "parts": [
+  {
+   "n": 1,
+   "name": "Tabs",
+   "say": "These are the tabs. Each tab holds a set of tools. You use them when you want to do something more than just type numbers. It is across the top of the window.",
+   "ring": {
+    "x": 234,
+    "y": 83,
+    "w": 943,
+    "h": 23
+   },
+   "how": "words read on the picture conf 0.95",
+   "picture": "design/screens/map-v1/tour-01-tabs.png"
+  },
+  {
+   "n": 2,
+   "name": "Clipboard group",
+   "say": "This group holds the copy and paste tools. You use them when you want to move words or numbers from one place to another. It is at the top left of the window, just left of \"Font\".",
+   "ring": {
+    "x": 14,
+    "y": 120,
+    "w": 121,
+    "h": 112
+   },
+   "how": "vision model box conf 0.85",
+   "picture": "design/screens/map-v1/tour-02-clipboard-group.png"
+  },
+  {
+   "n": 3,
+   "name": "Font group",
+   "say": "This group changes how your letters and numbers look. You use it when you want your work to be bold, bigger or a different style. It is at the top left of the window, between \"Clipboard\" and \"Alignment\".",
+   "ring": {
+    "x": 137,
+    "y": 120,
+    "w": 545,
+    "h": 112
+   },
+   "how": "vision model box conf 0.85",
+   "picture": "design/screens/map-v1/tour-03-font-group.png"
+  },
+  {
+   "n": 4,
+   "name": "Alignment group",
+   "say": "A cell is one small box in the grid. You use it when you want your work to sit neatly. It is at the top of the window, between \"Font\" and \"Number\".",
+   "ring": {
+    "x": 684,
+    "y": 120,
+    "w": 139,
+    "h": 112
+   },
+   "how": "vision model box conf 0.85",
+   "picture": "design/screens/map-v1/tour-04-alignment-group.png"
+  },
+  {
+   "n": 5,
+   "name": "Number group",
+   "say": "This group decides how numbers show, like with naira signs or decimals. You use it when you want your sums to look like money or proper numbers. It is at the top right of the window, just right of \"Alignment\".",
+   "ring": {
+    "x": 825,
+    "y": 120,
+    "w": 248,
+    "h": 112
+   },
+   "how": "vision model box conf 0.85",
+   "picture": "design/screens/map-v1/tour-05-number-group.png"
+  },
+  {
+   "n": 6,
+   "name": "Name Box",
+   "say": "This small box shows the address of the cell you are standing on. A cell is one small box in the grid. You use it to know where you are before you type. It is at the top left of the window, just left of \"Function Wizard\", in the Formula Tool Bar.",
+   "ring": {
+    "x": 4,
+    "y": 237,
+    "w": 148,
+    "h": 36
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/map-v1/tour-06-name-box.png"
+  },
+  {
+   "n": 7,
+   "name": "Input line",
+   "say": "This long line shows what you are typing into the cell. You use it to see and change your number or your sum before you press Enter. It is across the top of the window, between \"Formula\" and \"Menu\", in the Formula Tool Bar.",
+   "ring": {
+    "x": 280,
+    "y": 242,
+    "w": 938,
+    "h": 26
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/map-v1/tour-07-input-line.png"
+  },
+  {
+   "n": 8,
+   "name": "Sheet grid",
+   "say": "This is the grid where all the work happens. Each small box is a cell, and you type your numbers and sums inside the cells. It is across the middle of the window.",
+   "ring": {
+    "x": 48,
+    "y": 301,
+    "w": 1161,
+    "h": 356
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/map-v1/tour-08-sheet-grid.png"
+  },
+  {
+   "n": 9,
+   "name": "Status bar",
+   "say": "You use it to check your answer quickly. It is across the bottom of the window, under the sheet tabs.",
+   "ring": {
+    "x": 0,
+    "y": 696,
+    "w": 1280,
+    "h": 24
+   },
+   "how": "accessibility (window places + fit window) conf 1",
+   "picture": "design/screens/map-v1/tour-09-status-bar.png"
+  }
+ ],
+ "asks": [
+  {
+   "question": "where is the insert tab",
+   "answer": "This is the Insert tab. It holds the tools for adding things into your sheet, like pictures, charts and special symbols. You open it when you want to put something new into your work, not just type numbers. It is at the top of the window, between \"Home\" and \"Layout\", in the row of tabs.",
+   "ms": 2822,
+   "ring": {
+    "x": 432,
+    "y": 88,
+    "w": 40,
+    "h": 11,
+    "label": "Insert"
+   },
+   "lessonAt": 0,
+   "picture": "design/screens/map-v1/ask-where-is-the-insert-tab.png"
+  },
+  {
+   "question": "where is the Format tab",
+   "answer": "Sabi cannot see \"Format tab\" on your screen now.",
+   "ms": 7380,
+   "ring": null,
+   "lessonAt": 0,
+   "picture": "design/screens/map-v1/ask-where-is-the-format-tab.png"
+  }
+ ],
+ "points": [
+  {
+   "clicked": "Bold (ribbon icon)",
+   "at": {
+    "x": 288,
+    "y": 180
+   },
+   "found": "Bold button",
+   "how": "Bold button (picture of the app window)",
+   "say": "That is the Bold button, shown by the letter B. It makes the text in your selected cell thicker and easier to read. You use it when you want a heading or a total to stand out, like the word Total above your sum. Click it once to turn it on, and click it again to turn it off.",
+   "ms": 6730,
+   "ring": {
+    "x": 266,
+    "y": 158,
+    "w": 44,
+    "h": 44
+   },
+   "picture": "design/screens/map-v1/point-bold-ribbon-icon-.png"
+  },
+  {
+   "clicked": "the Home tab (ribbon word)",
+   "at": {
+    "x": 350,
+    "y": 93
+   },
+   "found": "Home",
+   "how": "Home (words read on the picture)",
+   "say": "Home is a tab of words that opens a group of basic tools. Click it when you want those everyday tools in front of you. It is at the top left of the window, between \"File\" and \"Insert\".",
+   "ms": 4598,
+   "ring": {
+    "x": 331,
+    "y": 87,
+    "w": 40,
+    "h": 11
+   },
+   "picture": "design/screens/map-v1/point-the-home-tab-ribbon-word-.png"
+  }
+ ],
+ "logs": [
+  "23384 [task] start, mode teach (chosen auto)",
+  "24808 [look] picture of the LibreOffice Calc window only, because the list is poor: nothing is listed in a band 168 px tall across the window (y 32 to 200): 1280x688 px (window 1280x688), 1060 ms, 1 document area(s) blacked out",
+  "28350 [look] vision model Groq gave 26 boxes in 3540 ms",
+  "28353 [look] text reader: 47 words, 24 labels in 1572 ms",
+  "28362 [look] the model's boxes checked against 14 words and corrected (x 0.94, y 2.14, error 11.4 px); 4 group separators seen",
+  "28362 [look] map: 61 parts (list 30, words 21, picture 10) in 4625 ms",
+  "28362 [map] t1 text tab \"File\" 240,56 24x11 conf 0.96",
+  "28362 [map] t2 text tab \"Home\" 331,55 40x11 conf 0.95",
+  "28362 [map] t3 text tab \"Insert\" 432,56 40x11 conf 0.96",
+  "28363 [map] t4 text tab \"Layout\" 529,56 46x14 conf 0.96",
+  "28363 [map] t5 text tab \"Data\" 637,56 31x11 conf 0.95",
+  "28363 [map] t6 text tab \"Functions\" 718,56 69x11 conf 0.95",
+  "28363 [map] t7 text tab \"Review\" 828,56 48x11 conf 0.96",
+  "28363 [map] t8 text tab \"View\" 936,56 34x11 conf 0.96",
+  "28363 [map] t9 text tab \"Extension\" 1018,56 68x11 conf 0.95",
+  "28363 [map] t10 text tab \"Tools\" 1133,56 38x11 conf 0.95",
+  "28363 [map] t11 text text \"Cut\" 96,103 20x9 conf 0.96",
+  "28363 [map] t12 text text \"Clone Formatting\" 166,102 98x13 conf 0.96",
+  "28363 [map] t13 text text \"Liberation Sans\" 285,103 108x11 conf 0.95",
+  "28363 [map] t14 text text \"10 pt\" 527,103 32x14 conf 0.96",
+  "28363 [map] t15 text text \"General\" 934,103 57x11 conf 0.96",
+  "28363 [map] t16 text text \"Home\" 1197,114 40x11 conf 0.93",
+  "28363 [map] t17 text text \"Paste\" 21,140 32x8 conf 0.95",
+  "28363 [map] t18 text text \"Clear\" 166,142 31x9 conf 0.96",
+  "28363 [map] t19 text text \"Conditional\" 837,138 66x10 conf 0.96",
+  "28363 [map] t20 text text \"Copy\" 96,142 30x12 conf 0.96",
+  "28363 [map] r1 text tabs \"Tabs\" 234,51 943x23 conf 0.95",
+  "28363 [map] p1 picture group \"Clipboard\" 14,88 121x112 conf 0.85",
+  "28363 [map] p2 picture group \"Font\" 137,88 545x112 conf 0.85",
+  "28363 [map] p3 picture group \"Alignment\" 684,88 139x112 conf 0.85",
+  "28363 [map] p4 picture group \"Number\" 825,88 248x112 conf 0.85",
+  "28363 [map] p5 picture button \"Bold\" 305,146 25x30 conf 0.5 (no ring)",
+  "28363 [map] p6 picture button \"Italic\" 329,146 25x30 conf 0.5 (no ring)",
+  "28363 [map] p7 picture button \"Underline\" 353,146 25x30 conf 0.5 (no ring)",
+  "28363 [map] p8 picture button \"Superscript\" 425,146 25x30 conf 0.5 (no ring)",
+  "28363 [map] p9 picture button \"Subscript\" 450,146 25x30 conf 0.5 (no ring)",
+  "28363 [map] p10 picture button \"Home\" 1115,103 73x30 conf 0.5 (no ring)",
+  "34021 [model] plan: DeepSeek in 5657 ms",
+  "34025 lesson: 9 parts, 7 practice steps, planned in 5657 ms, map 61 parts (with a picture)",
+  "34026 lesson part 1 Tabs: {\"x\":234,\"y\":83,\"w\":943,\"h\":23} (words read on the picture conf 0.95)",
+  "34026 [ring] part \"Tabs\": drawn at 234,83 943x23",
+  "36644 [answer] \"insert tab\": found t3 text tab \"Insert\" 432,56 40x11 conf 0.96",
+  "38179 [ring] part \"Insert\": drawn at 432,88 40x11",
+  "39580 [look] new map: the person asked about \"format tab\" and it is not on the map",
+  "40539 [look] picture of the LibreOffice Calc window only, because the person asked about \"format tab\" and it is not on the map: 1280x688 px (window 1280x688), 947 ms, 1 document area(s) blacked out",
+  "41460 [look] text reader: 47 words, 24 labels in 810 ms",
+  "41463 [look] the model's boxes checked against 0 words and corrected (x 1.00, y 1.00, error 0 px); 4 group separators seen",
+  "41463 [look] map: 60 parts (list 30, words 20, picture 10) in 1883 ms",
+  "41463 [map] t1 text text \"File\" 240,56 24x11 conf 0.96",
+  "41463 [map] t2 text text \"Home\" 331,55 40x11 conf 0.95",
+  "41463 [map] t3 text text \"Insert\" 432,56 40x11 conf 0.96",
+  "41463 [map] t4 text text \"Layout\" 529,56 46x14 conf 0.96",
+  "41463 [map] t5 text text \"Data\" 637,56 31x11 conf 0.95",
+  "41463 [map] t6 text text \"Functions\" 718,56 69x11 conf 0.95",
+  "41463 [map] t7 text text \"Review\" 828,56 48x11 conf 0.96",
+  "41463 [map] t8 text text \"View\" 936,56 34x11 conf 0.96",
+  "41463 [map] t9 text text \"Extension\" 1018,56 68x11 conf 0.95",
+  "41463 [map] t10 text text \"Tools\" 1133,56 38x11 conf 0.95",
+  "41463 [map] t11 text text \"Cut\" 96,103 20x9 conf 0.96",
+  "41463 [map] t12 text text \"Clone Formatting\" 166,102 98x13 conf 0.96",
+  "41463 [map] t13 text text \"Liberation Sans\" 285,103 108x11 conf 0.95",
+  "41463 [map] t14 text text \"10 pt\" 527,103 32x14 conf 0.96",
+  "41463 [map] t15 text text \"General\" 934,103 57x11 conf 0.96",
+  "41463 [map] t16 text text \"Home\" 1197,114 40x11 conf 0.93",
+  "41463 [map] t17 text text \"Paste\" 21,140 32x8 conf 0.95",
+  "41463 [map] t18 text text \"Clear\" 166,142 31x9 conf 0.96",
+  "41463 [map] t19 text text \"Conditional\" 837,138 66x10 conf 0.96",
+  "41464 [map] t20 text text \"Copy\" 96,142 30x12 conf 0.96",
+  "41464 [map] p1 picture group \"Clipboard\" 14,88 121x112 conf 0.85",
+  "41464 [map] p2 picture group \"Font\" 137,88 545x112 conf 0.85",
+  "41464 [map] p3 picture group \"Alignment\" 684,88 139x112 conf 0.85",
+  "41464 [map] p4 picture group \"Number\" 825,88 248x112 conf 0.85",
+  "41464 [map] p5 picture button \"Bold\" 305,146 25x30 conf 0.5 (no ring)",
+  "41464 [map] p6 picture button \"Italic\" 329,146 25x30 conf 0.5 (no ring)",
+  "41464 [map] p7 picture button \"Underline\" 353,146 25x30 conf 0.5 (no ring)",
+  "41464 [map] p8 picture button \"Superscript\" 425,146 25x30 conf 0.5 (no ring)",
+  "41464 [map] p9 picture button \"Subscript\" 450,146 25x30 conf 0.5 (no ring)",
+  "41464 [map] p10 picture button \"Home\" 1115,103 73x30 conf 0.5 (no ring)",
+  "43961 [look] looked for \"format\" in a picture: not found",
+  "43961 [answer] \"format tab\": not on the screen after a fresh look",
+  "45479 [ring] answer: none: the thing is not on the screen",
+  "52189 what is this: Bold button (picture of the app window)",
+  "52189 [ring] part \"Bold button\": drawn at 266,158 44x44",
+  "56987 what is this: Home (words read on the picture)",
+  "56987 [ring] part \"Home\": drawn at 331,87 40x11",
+  "58090 lesson part 2 Clipboard group: {\"x\":14,\"y\":120,\"w\":121,\"h\":112} (vision model box conf 0.85)",
+  "58090 [ring] part \"Clipboard group\": drawn at 14,120 121x112",
+  "59502 lesson part 3 Font group: {\"x\":137,\"y\":120,\"w\":545,\"h\":112} (vision model box conf 0.85)",
+  "59502 [ring] part \"Font group\": drawn at 137,120 545x112",
+  "60902 lesson part 4 Alignment group: {\"x\":684,\"y\":120,\"w\":139,\"h\":112} (vision model box conf 0.85)",
+  "60902 [ring] part \"Alignment group\": drawn at 684,120 139x112",
+  "62323 lesson part 5 Number group: {\"x\":825,\"y\":120,\"w\":248,\"h\":112} (vision model box conf 0.85)",
+  "62324 [ring] part \"Number group\": drawn at 825,120 248x112",
+  "63719 lesson part 6 Name Box: {\"x\":4,\"y\":237,\"w\":148,\"h\":36} (accessibility (window places + fit window) conf 1)",
+  "63719 [ring] part \"Name Box\": drawn at 4,237 148x36",
+  "65110 lesson part 7 Input line: {\"x\":280,\"y\":242,\"w\":938,\"h\":26} (accessibility (window places + fit window) conf 1)",
+  "65110 [ring] part \"Input line\": drawn at 280,242 938x26",
+  "66621 lesson part 8 Sheet grid: {\"x\":48,\"y\":301,\"w\":1161,\"h\":356} (accessibility (window places + fit window) conf 1)",
+  "66621 [ring] part \"Sheet grid\": drawn at 48,301 1161x356",
+  "68054 lesson part 9 Status bar: {\"x\":0,\"y\":696,\"w\":1280,\"h\":24} (accessibility (window places + fit window) conf 1)",
+  "68055 [ring] part \"Status bar\": drawn at 0,696 1280x24",
+  "69662 lesson part 10 Click a cell: {\"x\":48,\"y\":301,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "69662 [ring] practice \"Click a cell\": drawn at 48,301 82x17",
+  "69835 lesson part 11 Type a number: {\"x\":48,\"y\":301,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "69835 [ring] practice \"Type a number\": drawn at 48,301 82x17",
+  "70038 lesson part 12 Click the next cell: {\"x\":48,\"y\":318,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "70038 [ring] practice \"Click the next cell\": drawn at 48,318 82x17",
+  "70247 lesson part 13 Type another number: {\"x\":48,\"y\":318,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "70247 [ring] practice \"Type another number\": drawn at 48,318 82x17",
+  "70448 lesson part 14 Click a third cell: {\"x\":48,\"y\":335,\"w\":82,\"h\":17} expects active (accessibility (spreadsheet cell))",
+  "70448 [ring] practice \"Click a third cell\": drawn at 48,335 82x17",
+  "70648 lesson part 15 Type the sum: {\"x\":48,\"y\":335,\"w\":82,\"h\":17} expects cell (accessibility (spreadsheet cell))",
+  "70648 [ring] practice \"Type the sum\": drawn at 48,335 82x17",
+  "71113 lesson part 16 Check the answer: {\"x\":882,\"y\":698,\"w\":203,\"h\":21} expects value (accessibility (window places + fit window) conf 1)",
+  "71113 [ring] practice \"Check the answer\": drawn at 882,698 203x21",
+  "71353 [task] end: done, 23 steps, 47968 ms, app LibreOffice Calc"
+ ],
+ "loPid": 927617,
+ "questions": [],
+ "firstPartMs": 10657,
+ "mode": "teach",
+ "app": "LibreOffice Calc",
+ "title": "Calc: doing sums in a spreadsheet",
+ "map": {
+  "picture": true,
+  "why": "the list is poor: nothing is listed in a band 168 px tall across the window (y 32 to 200)",
+  "ms": {
+   "shot": 1060,
+   "ocr": 1572,
+   "vision": 3540,
+   "total": 4625
+  },
+  "model": "Groq",
+  "win": {
+   "x": 0,
+   "y": 32,
+   "w": 1280,
+   "h": 688
+  },
+  "frame": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 688
+  },
+  "entries": [
+   {
+    "id": "a0",
+    "name": "Minimize",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 1166,
+     "y": 38,
+     "w": 32,
+     "h": 24
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a1",
+    "name": "Restore",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 1204,
+     "y": 38,
+     "w": 32,
+     "h": 24
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a2",
+    "name": "Close",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 1242,
+     "y": 38,
+     "w": 32,
+     "h": 24
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a3",
+    "name": "Untitled 1 — LibreOffice Calc",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 527,
+     "y": 40,
+     "w": 226,
+     "h": 19
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a4",
+    "name": "Sheet grid",
+    "role": "grid",
+    "source": "list",
+    "rect": {
+     "x": 48,
+     "y": 301,
+     "w": 1161,
+     "h": 356
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a5",
+    "name": "Move To Home",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 6,
+     "y": 671,
+     "w": 25,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a6",
+    "name": "Move Left",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 31,
+     "y": 671,
+     "w": 25,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a7",
+    "name": "Move Right",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 56,
+     "y": 671,
+     "w": 25,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a8",
+    "name": "Move To End",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 81,
+     "y": 671,
+     "w": 25,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a9",
+    "name": "Add",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 112,
+     "y": 671,
+     "w": 25,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a10",
+    "name": "Sheet tabs",
+    "role": "tablist",
+    "source": "list",
+    "rect": {
+     "x": 143,
+     "y": 671,
+     "w": 1066,
+     "h": 25
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a11",
+    "name": "Menu",
+    "role": "switch",
+    "source": "list",
+    "rect": {
+     "x": 1236,
+     "y": 239,
+     "w": 34,
+     "h": 34
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a12",
+    "name": "Toolbar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 1232,
+     "y": 278,
+     "w": 42,
+     "h": 42
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a13",
+    "name": "Toolbar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 1232,
+     "y": 320,
+     "w": 42,
+     "h": 42
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a14",
+    "name": "Toolbar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 1232,
+     "y": 362,
+     "w": 42,
+     "h": 42
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a15",
+    "name": "Toolbar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 1232,
+     "y": 404,
+     "w": 42,
+     "h": 42
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a16",
+    "name": "Toolbar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 1232,
+     "y": 446,
+     "w": 42,
+     "h": 42
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a17",
+    "name": "Formula Tool Bar",
+    "role": "toolbar",
+    "source": "list",
+    "rect": {
+     "x": 0,
+     "y": 235,
+     "w": 1223,
+     "h": 44
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a19",
+    "name": "Name Box",
+    "role": "textbox",
+    "source": "list",
+    "rect": {
+     "x": 4,
+     "y": 237,
+     "w": 148,
+     "h": 36
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a21",
+    "name": "Function Wizard",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 194,
+     "y": 242,
+     "w": 25,
+     "h": 27
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a22",
+    "name": "Select Function",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 219,
+     "y": 242,
+     "w": 36,
+     "h": 27
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a23",
+    "name": "Formula",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 255,
+     "y": 242,
+     "w": 25,
+     "h": 27
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a24",
+    "name": "Input line",
+    "role": "textbox",
+    "source": "list",
+    "rect": {
+     "x": 280,
+     "y": 242,
+     "w": 938,
+     "h": 26
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a25",
+    "name": "Expand Formula Bar",
+    "role": "button",
+    "source": "list",
+    "rect": {
+     "x": 1202,
+     "y": 242,
+     "w": 16,
+     "h": 26
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a26",
+    "name": "Status bar",
+    "role": "statusbar",
+    "source": "list",
+    "rect": {
+     "x": 0,
+     "y": 696,
+     "w": 1280,
+     "h": 24
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a27",
+    "name": "Sheet 1 of 1",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 35,
+     "y": 698,
+     "w": 157,
+     "h": 21
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a28",
+    "name": "Default",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 361,
+     "y": 698,
+     "w": 141,
+     "h": 21
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a29",
+    "name": "English (Nigeria)",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 508,
+     "y": 698,
+     "w": 197,
+     "h": 21
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a30",
+    "name": "Average: ; Sum: 0",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 882,
+     "y": 698,
+     "w": 203,
+     "h": 21
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "a31",
+    "name": "100%",
+    "role": "label",
+    "source": "list",
+    "rect": {
+     "x": 1234,
+     "y": 698,
+     "w": 40,
+     "h": 21
+    },
+    "conf": 1,
+    "ring": true
+   },
+   {
+    "id": "t1",
+    "name": "File",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 240,
+     "y": 88,
+     "w": 24,
+     "h": 11
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t2",
+    "name": "Home",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 331,
+     "y": 87,
+     "w": 40,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t3",
+    "name": "Insert",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 432,
+     "y": 88,
+     "w": 40,
+     "h": 11
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t4",
+    "name": "Layout",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 529,
+     "y": 88,
+     "w": 46,
+     "h": 14
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t5",
+    "name": "Data",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 637,
+     "y": 88,
+     "w": 31,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t6",
+    "name": "Functions",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 718,
+     "y": 88,
+     "w": 69,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t7",
+    "name": "Review",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 828,
+     "y": 88,
+     "w": 48,
+     "h": 11
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t8",
+    "name": "View",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 936,
+     "y": 88,
+     "w": 34,
+     "h": 11
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t9",
+    "name": "Extension",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 1018,
+     "y": 88,
+     "w": 68,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t10",
+    "name": "Tools",
+    "role": "tab",
+    "source": "text",
+    "rect": {
+     "x": 1133,
+     "y": 88,
+     "w": 38,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t11",
+    "name": "Cut",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 96,
+     "y": 135,
+     "w": 20,
+     "h": 9
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t12",
+    "name": "Clone Formatting",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 166,
+     "y": 134,
+     "w": 98,
+     "h": 13
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t13",
+    "name": "Liberation Sans",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 285,
+     "y": 135,
+     "w": 108,
+     "h": 11
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t14",
+    "name": "10 pt",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 527,
+     "y": 135,
+     "w": 32,
+     "h": 14
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t15",
+    "name": "General",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 934,
+     "y": 135,
+     "w": 57,
+     "h": 11
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t16",
+    "name": "Home",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 1197,
+     "y": 146,
+     "w": 40,
+     "h": 11
+    },
+    "conf": 0.93,
+    "ring": true
+   },
+   {
+    "id": "t17",
+    "name": "Paste",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 21,
+     "y": 172,
+     "w": 32,
+     "h": 8
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "t18",
+    "name": "Clear",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 166,
+     "y": 174,
+     "w": 31,
+     "h": 9
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t19",
+    "name": "Conditional",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 837,
+     "y": 170,
+     "w": 66,
+     "h": 10
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "t20",
+    "name": "Copy",
+    "role": "text",
+    "source": "text",
+    "rect": {
+     "x": 96,
+     "y": 174,
+     "w": 30,
+     "h": 12
+    },
+    "conf": 0.96,
+    "ring": true
+   },
+   {
+    "id": "r1",
+    "name": "Tabs",
+    "role": "tabs",
+    "source": "text",
+    "rect": {
+     "x": 234,
+     "y": 83,
+     "w": 943,
+     "h": 23
+    },
+    "conf": 0.95,
+    "ring": true
+   },
+   {
+    "id": "p1",
+    "name": "Clipboard",
+    "role": "group",
+    "source": "picture",
+    "rect": {
+     "x": 14,
+     "y": 120,
+     "w": 121,
+     "h": 112
+    },
+    "conf": 0.85,
+    "ring": true
+   },
+   {
+    "id": "p2",
+    "name": "Font",
+    "role": "group",
+    "source": "picture",
+    "rect": {
+     "x": 137,
+     "y": 120,
+     "w": 545,
+     "h": 112
+    },
+    "conf": 0.85,
+    "ring": true
+   },
+   {
+    "id": "p3",
+    "name": "Alignment",
+    "role": "group",
+    "source": "picture",
+    "rect": {
+     "x": 684,
+     "y": 120,
+     "w": 139,
+     "h": 112
+    },
+    "conf": 0.85,
+    "ring": true
+   },
+   {
+    "id": "p4",
+    "name": "Number",
+    "role": "group",
+    "source": "picture",
+    "rect": {
+     "x": 825,
+     "y": 120,
+     "w": 248,
+     "h": 112
+    },
+    "conf": 0.85,
+    "ring": true
+   },
+   {
+    "id": "p5",
+    "name": "Bold",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 305,
+     "y": 178,
+     "w": 25,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   },
+   {
+    "id": "p6",
+    "name": "Italic",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 329,
+     "y": 178,
+     "w": 25,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   },
+   {
+    "id": "p7",
+    "name": "Underline",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 353,
+     "y": 178,
+     "w": 25,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   },
+   {
+    "id": "p8",
+    "name": "Superscript",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 425,
+     "y": 178,
+     "w": 25,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   },
+   {
+    "id": "p9",
+    "name": "Subscript",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 450,
+     "y": 178,
+     "w": 25,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   },
+   {
+    "id": "p10",
+    "name": "Home",
+    "role": "button",
+    "source": "picture",
+    "rect": {
+     "x": 1115,
+     "y": 135,
+     "w": 73,
+     "h": 30
+    },
+    "conf": 0.5,
+    "ring": false
+   }
+  ],
+  "picture_file": "design/screens/map-v1/map-calc-tabbed.png"
+ },
+ "plan": {
+  "tour": [
+   "Tabs",
+   "Clipboard group",
+   "Font group",
+   "Alignment group",
+   "Number group",
+   "Name Box",
+   "Input line",
+   "Sheet grid",
+   "Status bar"
+  ],
+  "practice": [
+   "Click a cell",
+   "Type a number",
+   "Click the next cell",
+   "Type another number",
+   "Click a third cell",
+   "Type the sum",
+   "Check the answer"
+  ]
+ },
+ "status": "done",
+ "answer": "You learned that a cell is one small box in the grid, and the Name Box shows where you are.\nYou typed numbers in cells and used =A1+A2 to add them.\nThe answer showed in the cell, and the status bar helps you check your sums.",
+ "steps": [
+  {
+   "kind": "open",
+   "target": "LibreOffice Calc",
+   "status": "done",
+   "ms": 99,
+   "saw": null,
+   "say": "LibreOffice Calc is already open."
+  },
+  {
+   "kind": "look",
+   "target": null,
+   "status": "done",
+   "ms": null,
+   "saw": "picture",
+   "say": "Sabi looked at a picture of LibreOffice Calc."
+  },
+  {
+   "kind": "explain",
+   "target": "Tabs",
+   "status": "done",
+   "ms": 24065,
+   "saw": "list",
+   "say": "These are the tabs. Each tab holds a set of tools. You use them when you want to do something more than just type numbers. It is across the top of the window."
+  },
+  {
+   "kind": "explain",
+   "target": "Insert",
+   "status": "done",
+   "ms": 1619,
+   "saw": null,
+   "say": "This is the Insert tab. It holds the tools for adding things into your sheet, like pictures, charts and special symbols. You open it when you want to put something new into your work, not just type numbers. It is at the top of the window, between \"Home\" and \"Layout\", in the row of tabs."
+  },
+  {
+   "kind": "explain",
+   "target": "Tabs",
+   "status": "done",
+   "ms": 6098,
+   "saw": null,
+   "say": "Sabi cannot see \"Format tab\" on your screen now."
+  },
+  {
+   "kind": "explain",
+   "target": "Bold button",
+   "status": "done",
+   "ms": 5426,
+   "saw": "picture",
+   "say": "That is the Bold button, shown by the letter B. It makes the text in your selected cell thicker and easier to read. You use it when you want a heading or a total to stand out, like the word Total above your sum. Click it once to turn it on, and click it again to turn it off."
+  },
+  {
+   "kind": "explain",
+   "target": "Home",
+   "status": "done",
+   "ms": 3496,
+   "saw": null,
+   "say": "Home is a tab of words that opens a group of basic tools. Click it when you want those everyday tools in front of you. It is at the top left of the window, between \"File\" and \"Insert\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Clipboard group",
+   "status": "done",
+   "ms": 1412,
+   "saw": "list",
+   "say": "This group holds the copy and paste tools. You use them when you want to move words or numbers from one place to another. It is at the top left of the window, just left of \"Font\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Font group",
+   "status": "done",
+   "ms": 1400,
+   "saw": "list",
+   "say": "This group changes how your letters and numbers look. You use it when you want your work to be bold, bigger or a different style. It is at the top left of the window, between \"Clipboard\" and \"Alignment\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Alignment group",
+   "status": "done",
+   "ms": 1421,
+   "saw": "list",
+   "say": "A cell is one small box in the grid. You use it when you want your work to sit neatly. It is at the top of the window, between \"Font\" and \"Number\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Number group",
+   "status": "done",
+   "ms": 1396,
+   "saw": "list",
+   "say": "This group decides how numbers show, like with naira signs or decimals. You use it when you want your sums to look like money or proper numbers. It is at the top right of the window, just right of \"Alignment\"."
+  },
+  {
+   "kind": "explain",
+   "target": "Name Box",
+   "status": "done",
+   "ms": 1391,
+   "saw": "list",
+   "say": "This small box shows the address of the cell you are standing on. A cell is one small box in the grid. You use it to know where you are before you type. It is at the top left of the window, just left of \"Function Wizard\", in the Formula Tool Bar."
+  },
+  {
+   "kind": "explain",
+   "target": "Input line",
+   "status": "done",
+   "ms": 1511,
+   "saw": "list",
+   "say": "This long line shows what you are typing into the cell. You use it to see and change your number or your sum before you press Enter. It is across the top of the window, between \"Formula\" and \"Menu\", in the Formula Tool Bar."
+  },
+  {
+   "kind": "explain",
+   "target": "Sheet grid",
+   "status": "done",
+   "ms": 1433,
+   "saw": "list",
+   "say": "This is the grid where all the work happens. Each small box is a cell, and you type your numbers and sums inside the cells. It is across the middle of the window."
+  },
+  {
+   "kind": "explain",
+   "target": "Status bar",
+   "status": "done",
+   "ms": 1493,
+   "saw": "list",
+   "say": "You use it to check your answer quickly. It is across the bottom of the window, under the sheet tabs."
+  },
+  {
+   "kind": "do",
+   "target": "Click a cell",
+   "status": "skipped",
+   "ms": 201,
+   "saw": "list",
+   "say": "Click on the first cell in the grid. That is cell A1. Watch the Name Box show A1. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Type a number",
+   "status": "skipped",
+   "ms": 200,
+   "saw": "list",
+   "say": "Type the number 10 and press Enter. The number now sits in cell A1. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Click the next cell",
+   "status": "skipped",
+   "ms": 200,
+   "saw": "list",
+   "say": "Click the cell just below it. That is cell A2. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Type another number",
+   "status": "skipped",
+   "ms": 200,
+   "saw": "list",
+   "say": "Type the number 20 and press Enter. The number now sits in cell A2. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Click a third cell",
+   "status": "skipped",
+   "ms": 200,
+   "saw": "list",
+   "say": "Click the cell below A2. That is cell A3, where your answer will show. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Type the sum",
+   "status": "skipped",
+   "ms": 400,
+   "saw": "list",
+   "say": "Type =A1+A2 and press Enter. The equals sign tells Calc you want a sum, not words. (skipped)"
+  },
+  {
+   "kind": "do",
+   "target": "Check the answer",
+   "status": "skipped",
+   "ms": 399,
+   "saw": "list",
+   "say": "Look at the status bar to see the sum of the cells you marked. It helps you check that your answer is right. It is at the bottom right of the window, just left of \"100%\", in the Status bar. (skipped)"
+  },
+  {
+   "kind": "done",
+   "target": null,
+   "status": "done",
+   "ms": null,
+   "saw": null,
+   "say": "The lesson is finished. You did 0 of 7 practice steps."
+  }
+ ],
+ "planner": [
+  {
+   "kind": "map",
+   "ms": 3538,
+   "provider": "Groq",
+   "error": null,
+   "picture": true,
+   "items": 26
+  },
+  {
+   "kind": "plan",
+   "ms": 5582,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "ask",
+   "ms": 1533,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "locate",
+   "ms": 2496,
+   "provider": "Groq",
+   "box": false
+  },
+  {
+   "kind": "ask",
+   "ms": 1516,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  },
+  {
+   "kind": "what",
+   "ms": 4148,
+   "provider": "Groq",
+   "error": null,
+   "picture": true
+  },
+  {
+   "kind": "what",
+   "ms": 3375,
+   "provider": "DeepSeek",
+   "error": null,
+   "picture": false
+  }
+ ],
+ "shots": [
+  {
+   "at": 24808,
+   "crop": {
+    "x": 0,
+    "y": 32,
+    "w": 1280,
+    "h": 688
+   },
+   "reuse": false,
+   "format": "jpeg",
+   "zoom": 1,
+   "w": 1280,
+   "h": 688,
+   "ms": 102.3,
+   "mask": 1
+  },
+  {
+   "at": 24881,
+   "crop": {
+    "x": 0,
+    "y": 64,
+    "w": 1280,
+    "h": 168
+   },
+   "reuse": true,
+   "format": "png",
+   "zoom": 2,
+   "w": 2560,
+   "h": 336,
+   "ms": 36.9,
+   "mask": 0
+  },
+  {
+   "at": 26467,
+   "crop": {
+    "x": 0,
+    "y": 64,
+    "w": 1280,
+    "h": 168
+   },
+   "reuse": true,
+   "format": "vlines",
+   "zoom": 1,
+   "ms": 86.5,
+   "mask": 0
+  },
+  {
+   "at": 40539,
+   "crop": {
+    "x": 0,
+    "y": 32,
+    "w": 1280,
+    "h": 688
+   },
+   "reuse": false,
+   "format": "jpeg",
+   "zoom": 1,
+   "w": 1280,
+   "h": 688,
+   "ms": 30.2,
+   "mask": 1
+  },
+  {
+   "at": 40564,
+   "crop": {
+    "x": 0,
+    "y": 64,
+    "w": 1280,
+    "h": 168
+   },
+   "reuse": true,
+   "format": "png",
+   "zoom": 2,
+   "w": 2560,
+   "h": 336,
+   "ms": 23.1,
+   "mask": 0
+  },
+  {
+   "at": 41459,
+   "crop": {
+    "x": 0,
+    "y": 64,
+    "w": 1280,
+    "h": 168
+   },
+   "reuse": true,
+   "format": "vlines",
+   "zoom": 1,
+   "ms": 109.4,
+   "mask": 0
+  },
+  {
+   "at": 48040,
+   "crop": {
+    "x": 168,
+    "y": 100,
+    "w": 240,
+    "h": 160
+   },
+   "reuse": false,
+   "format": "jpeg",
+   "zoom": 1,
+   "w": 768,
+   "h": 512,
+   "ms": 42.6,
+   "mask": 0
+  }
+ ],
+ "totalMs": 48167,
+ "handsOn": [],
+ "logFileSample": [
+  "2026-12-03T20:28:50.907Z [look] picture of the LibreOffice Calc window only, because the list is poor: nothing is listed in a band 168 px tall across the window (y 32 to 200): 1280x688 px (window 1280x688), 1060 ms, 1 document area(s) blacked out",
+  "2026-12-03T20:28:50.907Z [look] vision model Groq gave 26 boxes in 3540 ms",
+  "2026-12-03T20:28:50.907Z [look] text reader: 47 words, 24 labels in 1572 ms",
+  "2026-12-03T20:28:50.907Z [look] the model's boxes checked against 14 words and corrected (x 0.94, y 2.14, error 11.4 px); 4 group separators seen",
+  "2026-12-03T20:28:50.907Z [look] map: 61 parts (list 30, words 21, picture 10) in 4625 ms",
+  "2026-12-03T20:28:50.908Z [ring] part \"Tabs\": drawn at 234,83 943x23",
+  "2026-12-03T20:28:50.908Z [answer] \"insert tab\": found t3 text tab \"Insert\" 432,56 40x11 conf 0.96",
+  "2026-12-03T20:28:50.908Z [ring] part \"Insert\": drawn at 432,88 40x11",
+  "2026-12-03T20:28:50.908Z [look] new map: the person asked about \"format tab\" and it is not on the map",
+  "2026-12-03T20:28:50.908Z [look] picture of the LibreOffice Calc window only, because the person asked about \"format tab\" and it is not on the map: 1280x688 px (window 1280x688), 947 ms, 1 document area(s) blacked out",
+  "2026-12-03T20:28:50.908Z [look] text reader: 47 words, 24 labels in 810 ms",
+  "2026-12-03T20:28:50.908Z [look] the model's boxes checked against 0 words and corrected (x 1.00, y 1.00, error 0 px); 4 group separators seen",
+  "2026-12-03T20:28:50.908Z [look] map: 60 parts (list 30, words 20, picture 10) in 1883 ms",
+  "2026-12-03T20:28:50.909Z [look] looked for \"format\" in a picture: not found",
+  "2026-12-03T20:28:50.909Z [answer] \"format tab\": not on the screen after a fresh look",
+  "2026-12-03T20:28:50.909Z [ring] answer: none: the thing is not on the screen",
+  "2026-12-03T20:28:50.909Z [ring] part \"Bold button\": drawn at 266,158 44x44",
+  "2026-12-03T20:28:50.909Z [ring] part \"Home\": drawn at 331,87 40x11",
+  "2026-12-03T20:28:50.909Z [ring] part \"Clipboard group\": drawn at 14,120 121x112",
+  "2026-12-03T20:28:50.909Z [ring] part \"Font group\": drawn at 137,120 545x112",
+  "2026-12-03T20:28:50.909Z [ring] part \"Alignment group\": drawn at 684,120 139x112",
+  "2026-12-03T20:28:50.909Z [ring] part \"Number group\": drawn at 825,120 248x112",
+  "2026-12-03T20:28:50.909Z [ring] part \"Name Box\": drawn at 4,237 148x36",
+  "2026-12-03T20:28:50.909Z [ring] part \"Input line\": drawn at 280,242 938x26",
+  "2026-12-03T20:28:50.909Z [ring] part \"Sheet grid\": drawn at 48,301 1161x356",
+  "2026-12-03T20:28:50.909Z [ring] part \"Status bar\": drawn at 0,696 1280x24",
+  "2026-12-03T20:28:50.909Z [ring] practice \"Click a cell\": drawn at 48,301 82x17",
+  "2026-12-03T20:28:50.909Z [ring] practice \"Type a number\": drawn at 48,301 82x17",
+  "2026-12-03T20:28:50.909Z [ring] practice \"Click the next cell\": drawn at 48,318 82x17",
+  "2026-12-03T20:28:50.909Z [ring] practice \"Type another number\": drawn at 48,318 82x17"
+ ]
+}
