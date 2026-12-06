@@ -4,26 +4,27 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { DrawIcon } from '../board/DrawIcon';
-import { consent, setTelemetry } from '../lib/telemetry';
+import { consent } from '../lib/telemetry';
+import { useAccount } from './useAccount';
 import './consent.css';
 
 type Step = 'wait' | 'ask' | 'thanks' | 'gone';
-const desktopSet = (on: boolean) => { void (window as unknown as { sabi?: { call: (n: string, p: unknown) => Promise<unknown> } }).sabi?.call('settings.set', { telemetry: on }).catch(() => {}); };
 
 export function ConsentCard({ accounts = true }: { /** false where accounts are closed: the line about signing in is left out */ accounts?: boolean }) {
   const [step, setStep] = useState<Step>(() => (consent() === 'unset' ? 'wait' : 'gone'));
   const [more, setMore] = useState(false);
+  const { setReports, reportsBonus, reportsIdentity } = useAccount();
   // not in the first seconds: the person came to do something, and that comes first
   useEffect(() => { if (step !== 'wait') return; const id = setTimeout(() => setStep(consent() === 'unset' ? 'ask' : 'gone'), 2500); return () => clearTimeout(id); }, [step]);
   useEffect(() => { if (step !== 'thanks') return; const id = setTimeout(() => setStep('gone'), 2600); return () => clearTimeout(id); }, [step]);
   if (step === 'wait' || step === 'gone') return null;
 
-  const answer = (yes: boolean) => { setTelemetry(yes); desktopSet(yes); setStep(yes ? 'thanks' : 'gone'); };
+  const answer = (yes: boolean) => { void setReports(yes); setStep(yes ? 'thanks' : 'gone'); };
 
   if (step === 'thanks') return (
     <aside className="consent thanks" role="status">
       <span className="consent-art" aria-hidden><Check size={26} strokeWidth={3} /></span>
-      <p><b>Thank you.</b> You can change this at any time in Account.</p>
+      <p><b>Thank you.</b>{reportsBonus > 0 ? ` You now have ${reportsBonus} more classes every day.` : ''} You can change this at any time in Account.</p>
     </aside>
   );
   return (
@@ -31,7 +32,8 @@ export function ConsentCard({ accounts = true }: { /** false where accounts are 
       <span className="consent-art" aria-hidden><svg viewBox="0 0 48 48" width="44" height="44"><DrawIcon id="heart" x={4} y={4} size={40} color="#0A0A0B" weight={2.2} /></svg></span>
       <div className="consent-main">
         <h2 id="consent-h">Can Sabi learn from how you use it?</h2>
-        <p id="consent-p">Sabi sends short reports: what gets used, how long things take, and what breaks. Never your questions, and never anything you type or say.{accounts ? ' If you sign in, the reports are linked to your account.' : ''}</p>
+        <p id="consent-p">Sabi sends short reports: what gets used, how long things take, and what breaks. Never your questions, and never anything you type or say.{accounts ? (reportsIdentity === 'email' ? ' If you sign in, the reports carry your name and email, so we can help you when something breaks.' : ' If you sign in, the reports are linked to your account.') : ''}</p>
+        {reportsBonus > 0 && <p className="consent-gift">Say yes and get <b>{reportsBonus} more classes every day</b>.</p>}
         {more && <ul>
           <li>Which screens and buttons are used.</li>
           <li>How long a class takes to start, and whether it finished.</li>

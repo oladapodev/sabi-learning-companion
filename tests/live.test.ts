@@ -3,7 +3,7 @@ import { newClassBoard } from '../src/engine/classModel';
 import { boardCallToBeat, mergeScene, placeBoardCall } from '../src/lib/liveBoard';
 import { pcmToFloat, toBase64 } from '../src/lib/live';
 // @ts-expect-error server runtime JavaScript
-import { BOARD_TOOL, liveInstruction, liveModel, liveReady, liveRoutes, liveSetup, LIVE_MODELS } from '../server/live.mjs';
+import { BOARD_TOOL, flagOn, liveAllowed, liveInstruction, liveMode, liveModel, liveReady, liveRoutes, liveSetup, LIVE_MODELS, __liveTest } from '../server/live.mjs';
 
 const call = (heading: string, items: unknown[], extra: Record<string, unknown> = {}) => ({ heading, items, ...extra });
 
@@ -147,5 +147,77 @@ describe('the live talk on the server', () => {
       const c = res(); await liveRoutes(req() as never, c as never, new URL('http://x/api/live/token'), deps() as never); expect(c.status).toBe(503);
     });
     const d = res(); expect(await liveRoutes(req() as never, d as never, new URL('http://x/api/other'), deps() as never)).toBe(false);
+  });
+});
+
+describe('who may talk with Sabi', () => {
+  const env = async (vars: Record<string, string | undefined>, fn: () => unknown) => {
+    const old: Record<string, string | undefined> = {};
+    for (const k of Object.keys(vars)) { old[k] = process.env[k]; if (vars[k] === undefined) delete process.env[k]; else process.env[k] = vars[k]; }
+    try { return await fn(); } finally { for (const k of Object.keys(old)) { if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; } }
+  };
+  const BASE = { GEMINI_API_KEY: 'k', SABI_PUBLIC_DEMO: '1', SABI_LIVE: 'allowed', SABI_LIVE_ALLOW: undefined, SABI_LIVE_FLAG: undefined, POSTHOG_KEY: 'phc_test', POSTHOG_HOST: undefined };
+  const ada = { id: 'usr_ada_0001', email: 'Ada@Example.org' }, ben = { id: 'usr_ben_0002', email: 'ben@example.org' };
+  const posthog = (flags: Record<string, unknown>, seen: unknown[] = []) => async (_url: string, init: { body: string }) => { seen.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ flags }) }; };
+  const res = () => { const r = { status: 0, body: '', writeHead(s: number) { r.status = s; }, end(b = '') { r.body = b; } }; return r; };
+  const req = (method = 'POST') => ({ method, headers: { host: 'sabi.test' } });
+
+  it('has three settings: off, on for everybody, or only the people who are allowed', async () => {
+    await env({ ...BASE, SABI_LIVE: undefined }, () => expect(liveMode()).toBe('off'));
+    await env({ ...BASE, SABI_LIVE: 'on' }, () => expect(liveMode()).toBe('on'));
+    await env({ ...BASE }, () => { expect(liveMode()).toBe('allowed'); expect(liveReady()).toBe(true); });
+    await env({ ...BASE, GEMINI_API_KEY: undefined }, () => expect(liveMode()).toBe('off'));
+    await env({ ...BASE, SABI_PUBLIC_DEMO: undefined, SABI_LIVE: undefined }, () => expect(liveMode()).toBe('on'));
+  });
+  it('allows the emails on the owner\'s list, whatever their capitals, and nobody who is not signed in', async () => {
+    await env({ ...BASE, SABI_LIVE_ALLOW: ' ada@example.org , someone@else.org', POSTHOG_KEY: undefined }, async () => {
+      __liveTest.reset();
+      expect(await liveAllowed(ada)).toBe(true);
+      expect(await liveAllowed(ben)).toBe(false);
+      expect(await liveAllowed(null)).toBe(false);
+    });
+  });
+  it('asks PostHog with the account id only, and remembers the answer for a while', async () => {
+    await env({ ...BASE }, async () => {
+      __liveTest.reset();
+      const seen: Array<Record<string, unknown>> = [];
+      const opts = { fetchImpl: posthog({ 'live-talk': { enabled: true } }, seen), now: 1000 };
+      expect(await liveAllowed(ada, opts)).toBe(true);
+      expect(await liveAllowed(ada, { ...opts, now: 200_000 })).toBe(true);
+      expect(seen).toEqual([{ api_key: 'phc_test', distinct_id: ada.id }]);
+      expect(JSON.stringify(seen)).not.toMatch(/example\.org/i);
+      expect(await flagOn(ben.id, { fetchImpl: posthog({ 'live-talk': { enabled: false } }), now: 1000 })).toBe(false);
+      expect(await flagOn('usr_cy_0003', { fetchImpl: posthog({ 'other-flag': { enabled: true } }), now: 1000 })).toBe(false);
+    });
+  });
+  it('says no when PostHog cannot be reached, and asks again soon', async () => {
+    await env({ ...BASE }, async () => {
+      __liveTest.reset();
+      let calls = 0;
+      const down = async () => { calls++; throw new Error('network'); };
+      expect(await flagOn(ada.id, { fetchImpl: down as never, now: 1000 })).toBe(false);
+      expect(await flagOn(ada.id, { fetchImpl: down as never, now: 10_000 })).toBe(false);
+      expect(calls).toBe(1);
+      expect(await flagOn(ada.id, { fetchImpl: posthog({ 'live-talk': { enabled: true } }) as never, now: 40_000 })).toBe(true);
+    });
+  });
+  it('gives a token only to an allowed person, and tells the app who may see the way in', async () => {
+    await env({ ...BASE, SABI_LIVE_ALLOW: 'ada@example.org', POSTHOG_KEY: undefined }, async () => {
+      __liveTest.reset();
+      const deps = (user: unknown) => ({ readJson: async () => ({ topic: 'Rain' }), chargeForClass: async () => ({ ok: true }), mint: async () => 'auth_tokens/abc', userOf: async () => user });
+      const token = async (user: unknown) => { const r = res(); await liveRoutes(req() as never, r as never, new URL('http://x/api/live/token'), deps(user) as never); return r; };
+      const access = async (user: unknown) => { const r = res(); await liveRoutes(req('GET') as never, r as never, new URL('http://x/api/live/access'), deps(user) as never); return JSON.parse(r.body); };
+      expect((await token(null)).status).toBe(401);
+      expect((await token(ben)).status).toBe(403);
+      expect((await token(ben)).body).not.toContain('auth_tokens');
+      expect((await token(ada)).status).toBe(200);
+      expect(await access(null)).toEqual({ allowed: false, signIn: true });
+      expect(await access(ben)).toEqual({ allowed: false, signIn: false });
+      expect(await access(ada)).toEqual({ allowed: true, signIn: false });
+    });
+    await env({ ...BASE, SABI_LIVE: 'on' }, async () => {
+      const r = res(); await liveRoutes(req('GET') as never, r as never, new URL('http://x/api/live/access'), { readJson: async () => ({}), chargeForClass: async () => ({ ok: true }) } as never);
+      expect(JSON.parse(r.body)).toEqual({ allowed: true, signIn: false });
+    });
   });
 });

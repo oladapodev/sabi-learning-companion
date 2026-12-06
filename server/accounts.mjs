@@ -14,10 +14,15 @@ const scrypt = promisify(scryptCb);
 const daily = (name, fallback) => { const n = Number(process.env[name]); return Number.isInteger(n) && n > 0 && n <= 1000 ? n : fallback; };
 export const GUEST_DAILY = daily('SABI_GUEST_CLASSES', 5);
 export const ACCOUNT_DAILY = daily('SABI_ACCOUNT_CLASSES', 20);
+/** Extra classes a day for someone who said yes to usage and error reports. SABI_REPORTS_CLASSES=0 is not possible; set 1 to make it small. */
+export const REPORTS_BONUS = daily('SABI_REPORTS_CLASSES', 5);
 const DAY = 86_400_000;
 const SESSION_MS = 30 * DAY;
 const SESSION_COOKIE = 'sabi_sid';
 const GUEST_COOKIE = 'sabi_gid';
+// Set when the person says yes to reports (POST /reports), cleared on a no. It only ever adds a few classes a day,
+// and saying yes is free, so nothing is gained by forging it.
+const REPORTS_COOKIE = 'sabi_reports';
 const BODY_LIMIT = 4096;
 // "Last seen" is written at most once in 10 minutes per session, so most requests do not write at all.
 const TOUCH_MS = 10 * 60_000;
@@ -267,13 +272,16 @@ function guestId(req, res, create) {
 }
 
 /** An account gets the account allowance once its address is confirmed; until then the guest allowance. */
-const allowanceFor = (user) => (user && user.verifiedAt != null ? ACCOUNT_DAILY : GUEST_DAILY);
-const ALLOWANCE = () => ({ guest: GUEST_DAILY, account: ACCOUNT_DAILY });
+const allowanceFor = (user, bonus = 0) => (user && user.verifiedAt != null ? ACCOUNT_DAILY : GUEST_DAILY) + bonus;
+const ALLOWANCE = (bonus = 0) => ({ guest: GUEST_DAILY + bonus, account: ACCOUNT_DAILY + bonus });
+/** The extra classes a day of someone who said yes to reports (0 for everyone else). */
+const bonusOf = (req) => (parseCookies(req)[REPORTS_COOKIE] === '1' ? REPORTS_BONUS : 0);
 
 async function identify(req, res, s, t) {
   const auth = await currentAuth(req, s, t);
-  if (auth) return { auth, owner: `u:${auth.user.id}`, guest: false, allowance: allowanceFor(auth.user) };
-  return { auth: null, owner: `g:${guestId(req, res, true)}`, guest: true, allowance: GUEST_DAILY };
+  const bonus = bonusOf(req);
+  if (auth) return { auth, owner: `u:${auth.user.id}`, guest: false, allowance: allowanceFor(auth.user, bonus), bonus };
+  return { auth: null, owner: `g:${guestId(req, res, true)}`, guest: true, allowance: GUEST_DAILY + bonus, bonus };
 }
 
 function newSession(req, userId, t) {
@@ -295,8 +303,8 @@ async function creditsFor(s, owner, guest, t, allowance) {
   const balance = await s.refreshWallet(owner, allowance, utcDay(t), t, randomUUID());
   return creditsShape(balance, allowance, guest, t);
 }
-async function meFor(s, user, owner, guest, t) {
-  return { user: user ? publicUser(user) : null, credits: await creditsFor(s, owner, guest, t, user ? allowanceFor(user) : GUEST_DAILY), persistent: s.persistent, mail: mailReady() };
+async function meFor(s, user, owner, guest, t, bonus = 0) {
+  return { user: user ? publicUser(user) : null, credits: await creditsFor(s, owner, guest, t, user ? allowanceFor(user, bonus) : GUEST_DAILY + bonus), persistent: s.persistent, mail: mailReady(), reportsBonus: REPORTS_BONUS, reportsIdentity: /^email$/i.test(process.env.SABI_TELEMETRY_IDENTITY || '') ? 'email' : 'id' };
 }
 
 /** Check and spend one credit for a new class. Writes the refusal itself and returns { ok: false } when the learner is out of credits. */
@@ -364,8 +372,21 @@ async function handle(req, res, sub) {
   const route = `${method} ${sub}`;
 
   if (route === 'GET /me') {
+    const { auth, owner, guest, bonus } = await identify(req, res, s, t);
+    return sendJson(res, 200, await meFor(s, auth?.user, owner, guest, t, bonus));
+  }
+
+  // The answer to "Can Sabi learn from how you use it?". Yes: a few more classes a day from now on (and today's
+  // at once, the first time). No: back to the plain allowance from the next day on; nothing is taken away today.
+  if (route === 'POST /reports') {
+    const body = await readBody(req);
+    if (typeof body.on !== 'boolean') throw new HttpError(400, 'Say yes or no: send "on" as true or false.');
     const { auth, owner, guest } = await identify(req, res, s, t);
-    return sendJson(res, 200, await meFor(s, auth?.user, owner, guest, t));
+    const plain = auth ? allowanceFor(auth.user) : GUEST_DAILY;
+    addCookie(res, cookie(req, REPORTS_COOKIE, body.on ? '1' : '', body.on ? 365 * 86400 : 0));
+    if (!body.on) return sendJson(res, 200, { on: false, bonus: REPORTS_BONUS, credits: await creditsFor(s, owner, guest, t, plain) });
+    const { balance } = await s.thankYou(owner, REPORTS_BONUS, plain, plain + REPORTS_BONUS, utcDay(t), t, { refresh: randomUUID(), thanks: randomUUID() });
+    return sendJson(res, 200, { on: true, bonus: REPORTS_BONUS, credits: creditsShape(balance, plain + REPORTS_BONUS, guest, t) });
   }
 
   if (!accountsOpen() && (OPEN_ONLY.has(route) || sub.startsWith('/link/'))) throw new HttpError(503, MSG.closed);
@@ -388,7 +409,7 @@ async function handle(req, res, sub) {
     if (old) await s.deleteSession(old.session.id);
     await startSession(req, res, s, user.id, clock());
     if (mail) background(`confirmation mail to ${maskEmail(email)}`, () => mailCode(s, user, 'verify', clock()));
-    return sendJson(res, 201, await meFor(s, user, `u:${user.id}`, false, clock()));
+    return sendJson(res, 201, await meFor(s, user, `u:${user.id}`, false, clock(), bonusOf(req)));
   }
 
   if (route === 'POST /login') {
@@ -404,7 +425,7 @@ async function handle(req, res, sub) {
     const old = await currentAuth(req, s, t);
     if (old) await s.deleteSession(old.session.id);
     await startSession(req, res, s, user.id, clock());
-    return sendJson(res, 200, await meFor(s, user, `u:${user.id}`, false, clock()));
+    return sendJson(res, 200, await meFor(s, user, `u:${user.id}`, false, clock(), bonusOf(req)));
   }
 
   if (route === 'POST /logout') {
@@ -454,14 +475,14 @@ async function handle(req, res, sub) {
   if (route === 'POST /verify') {
     const { user } = await requireUser(req, s, t);
     const body = await readBody(req);
-    if (user.verifiedAt != null) return sendJson(res, 200, { user: publicUser(user), credits: await creditsFor(s, `u:${user.id}`, false, t, ACCOUNT_DAILY) });
+    if (user.verifiedAt != null) return sendJson(res, 200, { user: publicUser(user), credits: await creditsFor(s, `u:${user.id}`, false, t, ACCOUNT_DAILY + bonusOf(req)) });
     const key = `${clientIp(req)}|${user.id}`;
     if (isLimited(codeFails, key, CODE_FAILS)) throw new HttpError(429, MSG.tooManyTries);
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const ok = /^\d{6}$/.test(code) && await s.useMailCode(user.id, 'verify', codeHash(user.id, 'verify', code), t, CODE_TRIES);
     if (!ok) { hit(codeFails, key, CODE_FAILS); throw new HttpError(400, MSG.badCode); }
-    const { balance } = await s.confirmEmail(user.id, t, utcDay(t), ALLOWANCE(), { refresh: randomUUID(), confirm: randomUUID() });
-    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: t }), credits: creditsShape(balance, ACCOUNT_DAILY, false, t) });
+    const { balance } = await s.confirmEmail(user.id, t, utcDay(t), ALLOWANCE(bonusOf(req)), { refresh: randomUUID(), confirm: randomUUID() });
+    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: t }), credits: creditsShape(balance, ACCOUNT_DAILY + bonusOf(req), false, t) });
   }
 
   // ----- a forgotten password -----
@@ -496,10 +517,10 @@ async function handle(req, res, sub) {
     const old = await currentAuth(req, s, t);
     if (old && old.user.id !== user.id) await s.deleteSession(old.session.id);
     const { raw, session } = newSession(req, user.id, t);
-    const { balance } = await s.resetPassword(user.id, hash, session, t, utcDay(t), ALLOWANCE(), { refresh: randomUUID(), confirm: randomUUID() });
+    const { balance } = await s.resetPassword(user.id, hash, session, t, utcDay(t), ALLOWANCE(bonusOf(req)), { refresh: randomUUID(), confirm: randomUUID() });
     addCookie(res, cookie(req, SESSION_COOKIE, raw, SESSION_MS / 1000));
     loginFailures.delete(`${clientIp(req)}|${email}`);
-    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: user.verifiedAt ?? t }), credits: creditsShape(balance, ACCOUNT_DAILY, false, t) });
+    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: user.verifiedAt ?? t }), credits: creditsShape(balance, ACCOUNT_DAILY + bonusOf(req), false, t) });
   }
 
   if (route === 'GET /sessions') {
@@ -556,7 +577,7 @@ export async function signedInUser(req) {
   } catch { return null; }
 }
 
-const SYNC_HELPERS = { HttpError, MSG, sendJson, readBody, requireUser, currentAuth, startSession, meFor, addCookie, parseCookies, clientIp, describeDevice, isHttps };
+const SYNC_HELPERS = { HttpError, MSG, sendJson, readBody, requireUser, currentAuth, startSession, meFor, bonusOf, addCookie, parseCookies, clientIp, describeDevice, isHttps };
 
 /** Handle /api/account/* requests. Returns true when the request was answered here. */
 export async function accountRoutes(req, res, url) {

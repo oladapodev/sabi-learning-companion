@@ -17,11 +17,53 @@ const TONES = ['blue', 'green', 'yellow', 'red', 'violet', 'pink', 'cyan', 'oran
 const KINDS = ['point', 'person', 'draw', 'diagram', 'chart', 'pie', 'line', 'sum', 'stat', 'list', 'recap'];
 
 const key = () => process.env.GEMINI_API_KEY || '';
-/** Is the live talk on? It needs a key. On the public demo it also needs SABI_LIVE=on, because it spends money. */
-export function liveReady() {
-  if (!key() || process.env.SABI_LIVE === 'off') return false;
-  return process.env.SABI_PUBLIC_DEMO === '1' ? process.env.SABI_LIVE === 'on' : true;
+/**
+ * Who may talk with Sabi here: 'off' (nobody), 'on' (everybody), or 'allowed' (only the people the owner allowed).
+ * It needs a key. SABI_LIVE says which; without it, a public demo is off (every talk costs money) and a
+ * developer's computer is on.
+ */
+export function liveMode() {
+  const asked = String(process.env.SABI_LIVE || '').toLowerCase();
+  if (!key() || asked === 'off') return 'off';
+  if (asked === 'on' || asked === 'allowed') return asked;
+  return process.env.SABI_PUBLIC_DEMO === '1' ? 'off' : 'on';
 }
+/** Is the live talk on for anybody at all? */
+export const liveReady = () => liveMode() !== 'off';
+
+// ----- the people the owner allowed -----
+// Two lists, either is enough: SABI_LIVE_ALLOW (emails, separated by commas), and a feature flag in PostHog
+// (SABI_LIVE_FLAG, "live-talk" unless set) that the owner switches on for chosen people. PostHog is asked with the
+// account id only, never the email; the answer is remembered for five minutes.
+const flagCache = new Map();
+const listed = (email) => String(process.env.SABI_LIVE_ALLOW || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean).includes(String(email || '').toLowerCase());
+export async function flagOn(userId, { fetchImpl = fetch, now = Date.now() } = {}) {
+  const apiKey = process.env.POSTHOG_KEY || '';
+  if (!apiKey || !userId) return false;
+  const flag = /^[\w.-]{1,60}$/.test(process.env.SABI_LIVE_FLAG || '') ? process.env.SABI_LIVE_FLAG : 'live-talk';
+  const hit = flagCache.get(userId);
+  if (hit && hit.until > now) return hit.on;
+  let on = false, known = false;
+  try {
+    const host = /^https?:\/\/[A-Za-z0-9.:-]+\/?$/.test(process.env.POSTHOG_HOST || '') ? process.env.POSTHOG_HOST.replace(/\/$/, '') : 'https://us.i.posthog.com';
+    const res = await fetchImpl(`${host}/flags/?v=2`, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(4000), body: JSON.stringify({ api_key: apiKey, distinct_id: userId }) });
+    const data = await res.json();
+    const f = data?.flags?.[flag];
+    on = f === true || f?.enabled === true || data?.featureFlags?.[flag] === true;
+    known = res.ok;
+  } catch { on = false; }
+  if (flagCache.size > 2000) flagCache.clear();
+  flagCache.set(userId, { on, until: now + (known ? 300_000 : 30_000) });   // a failed ask is tried again soon
+  return on;
+}
+/** May this person talk with Sabi? `user` is who is signed in ({ id, email }) or null. */
+export async function liveAllowed(user, opts) {
+  const mode = liveMode();
+  if (mode !== 'allowed') return mode === 'on';
+  if (!user) return false;
+  return listed(user.email) || await flagOn(user.id, opts);
+}
+export const __liveTest = { reset() { flagCache.clear(); } };
 export const liveModel = (asked) => (LIVE_MODELS.includes(asked) ? asked : LIVE_MODELS.includes(process.env.SABI_LIVE_MODEL) ? process.env.SABI_LIVE_MODEL : LIVE_MODELS[0]);
 
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -134,13 +176,25 @@ export async function mintLiveToken(setup, { fetchImpl = fetch, now = Date.now()
 }
 
 /** POST /api/live/token. Returns true when the route was handled. */
-export async function liveRoutes(req, res, url, { readJson, chargeForClass, mint = mintLiveToken }) {
-  if (url.pathname !== '/api/live/token') return false;
+export async function liveRoutes(req, res, url, { readJson, chargeForClass, mint = mintLiveToken, userOf = async () => null, flagOpts = undefined }) {
+  if (url.pathname !== '/api/live/token' && url.pathname !== '/api/live/access') return false;
   const json = (status, body) => { res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); return true; };
+  // GET /api/live/access: may the person who is asking talk with Sabi? The app shows the way in only on a yes.
+  if (url.pathname === '/api/live/access') {
+    if (req.method !== 'GET') return json(405, { error: 'Use GET.' });
+    const mode = liveMode();
+    const user = mode === 'allowed' ? await userOf(req) : null;
+    return json(200, { allowed: await liveAllowed(user, flagOpts), signIn: mode === 'allowed' && !user });
+  }
   if (req.method !== 'POST') return json(405, { error: 'Use POST.' });
   const origin = req.headers.origin;
   if (origin) { let host = ''; try { host = new URL(String(origin)).host; } catch { /* bad origin */ } if (host !== req.headers.host) return json(403, { error: 'Use the Sabi website to talk with Sabi.' }); }
   if (!liveReady()) return json(503, { error: 'Talking with Sabi is not turned on here.' });
+  if (liveMode() === 'allowed') {
+    const user = await userOf(req);
+    if (!user) return json(401, { error: 'Sign in to talk with Sabi.' });
+    if (!(await liveAllowed(user, flagOpts))) return json(403, { error: 'A few people are trying this for now. It is not open for your account yet.' });
+  }
   const body = await readJson(req, 8000);
   const setup = liveSetup(body);
   let token;

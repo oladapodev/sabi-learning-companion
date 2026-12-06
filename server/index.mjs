@@ -288,7 +288,7 @@ export async function requestHandler(req, res) {
     if (!publicDemoLimit(req, res, url)) return;
     if (url.pathname.startsWith('/api/account') && await accountRoutes(req, res, url)) return;
     if (url.pathname.startsWith('/api/media') && await mediaRoutes(req, res, url)) return;
-    if (url.pathname.startsWith('/api/live') && await liveRoutes(req, res, url, { readJson, chargeForClass })) return;
+    if (url.pathname.startsWith('/api/live') && await liveRoutes(req, res, url, { readJson, chargeForClass, userOf: signedInUser })) return;
     if (url.pathname.startsWith('/api/helper') && await helperRoutes(req, res, url, { providers: PROVIDERS, streamProvider, readJson, chargeForClass, route: url.pathname })) return;
     if (url.pathname === '/api/explore/plan' && req.method === 'POST') {
       // The plan step before a class: gather material (cached for the class that follows) and ask for a short outline.

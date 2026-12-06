@@ -14,7 +14,8 @@ Writes to `/api/account/*` must be JSON and same-origin (the Origin header must 
 | `GET /api/status` | which voice and AI providers are set up, whether accounts are open (`accounts`) and whether talking with Sabi is on (`live`). No keys |
 | `GET /api/warm` | wakes the providers so the first class starts faster |
 | `POST /api/t` | usage and error reports from the apps. Always answers `204`. See [the telemetry reference](TELEMETRY.md) |
-| `POST /api/live/token` | Talk with Sabi (the live voice experiment). Body: topic, level, look, model, learner → `{ token, url, model, maxSeconds }`: a token good for one talk of up to 10 minutes, with Sabi's rules and the board tool locked into it. The browser then talks to the Gemini Live API directly. Charges one credit (`402` when none are left); `503` where the experiment is off |
+| `POST /api/live/token` | Talk with Sabi (the live voice experiment). Body: topic, level, look, model, learner → `{ token, url, model, maxSeconds }`: a token good for one talk of up to 10 minutes, with Sabi's rules and the board tool locked into it. The browser then talks to the Gemini Live API directly. Charges one credit (`402` when none are left); `503` where the experiment is off. `401` (not signed in) or `403` (not allowed) where only allowed people may talk |
+| `GET /api/live/access` | may the person asking talk with Sabi → `{ allowed, signIn }` (`signIn`: they must sign in first). The app shows the way in only when `allowed` |
 
 See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a beat.
 
@@ -48,6 +49,7 @@ See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a bea
 | `DELETE /api/account/sessions/<id>` | yes | sign one device out |
 | `POST /api/account/sessions/revoke-others` | yes | sign every other device out |
 | `GET /api/account/credits` | no | balance, daily allowance, when more come back, the ledger |
+| `POST /api/account/reports` | no | `{ on: true / false }`: the answer to the question about usage and error reports. Yes gives extra classes a day (`SABI_REPORTS_CLASSES`): today's at once the first time, then every day → `{ on, bonus, credits }`. No goes back to the plain allowance from the next day |
 | `DELETE /api/account` | yes | delete the account (needs the password) |
 | `POST /api/account/verify/send` | yes | mails a new 6-digit code to confirm the address → `{ sent: true, waitSeconds }`. `409` when already confirmed, `429` with `waitSeconds` when a code went less than a minute ago (or 5 in the last hour), `503` when the server cannot send mail |
 | `POST /api/account/verify` | yes | `{ code }` → `{ user, credits }`. The account then gets 20 classes a day, topped up the same day. `400` for a wrong or ended code |

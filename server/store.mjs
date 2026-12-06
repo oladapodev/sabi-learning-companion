@@ -227,6 +227,21 @@ export const OPS = {
     ],
     map: (r) => (r[3].rows[0] ? { spent: true, balance: Number(r[3].rows[0].balance) } : { spent: false, balance: 0 }),
   }),
+  /**
+   * A thank-you for saying yes to reports: the daily reset at the plain allowance, then `amount` more classes, once
+   * per wallet owner ever (the ledger line is the memory), and never above `cap`. → { given, balance }.
+   */
+  thankYou: (owner, amount, allowance, cap, day, t, ids) => ({
+    batch: [
+      ...refreshStmts(owner, allowance, day, t, ids.refresh),
+      q(`INSERT INTO ledger (id, owner, at, change, reason, balance)
+         SELECT ?1, owner, ?2, ?3, 'Thank you for the reports', balance + ?3 FROM wallets
+         WHERE owner = ?4 AND balance + ?3 <= ?5 AND NOT EXISTS (SELECT 1 FROM ledger WHERE owner = ?4 AND reason = 'Thank you for the reports')`, [ids.thanks, t, amount, owner, cap]),
+      q('UPDATE wallets SET balance = balance + ?1, updated_at = ?2 WHERE owner = ?3 AND EXISTS (SELECT 1 FROM ledger WHERE id = ?4)', [amount, t, owner, ids.thanks]),
+      q('SELECT balance FROM wallets WHERE owner = ?1', [owner]),
+    ],
+    map: (r) => ({ given: r[3].changes > 0, balance: Number(r[4].rows[0]?.balance ?? 0) }),
+  }),
   ledger: (owner, limit) => single('SELECT * FROM ledger WHERE owner = ?1 ORDER BY seq DESC LIMIT ?2', [owner, limit], (r) => r.rows.map(ledgerRow)),
   // ----- classes (every query is scoped by user_id) -----
   classMeta: (userId, id) => single(`SELECT ${META_COLS} FROM classes WHERE user_id = ?1 AND id = ?2`, [userId, id], (r) => classRow(r.rows[0], false)),
@@ -484,6 +499,14 @@ function memoryStore() {
       const w = wallets.get(owner); w.balance = balance - 1; w.updatedAt = t;
       ledger.push({ id: ids.spend, owner, at: t, change: -1, reason, balance: balance - 1 });
       return { spent: true, balance: balance - 1 };
+    },
+    thankYou(owner, amount, allowance, cap, day, t, ids) {
+      const balance = refresh(owner, allowance, day, t, ids.refresh);
+      const w = wallets.get(owner);
+      if (balance + amount > cap || ledger.some((e) => e.owner === owner && e.reason === 'Thank you for the reports')) return { given: false, balance };
+      w.balance = balance + amount; w.updatedAt = t;
+      ledger.push({ id: ids.thanks, owner, at: t, change: amount, reason: 'Thank you for the reports', balance: w.balance });
+      return { given: true, balance: w.balance };
     },
     ledger: (owner, limit) => ledger.filter((e) => e.owner === owner).slice(-limit).reverse().map(ledgerRow),
     classMeta: (userId, id) => meta(classes.get(ck(userId, id))),

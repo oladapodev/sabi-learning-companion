@@ -8,6 +8,7 @@
 .consent-main { min-width: 0; }
 .consent h2 { margin: 2px 0 6px; font: 700 18px/1.25 var(--font-display); letter-spacing: -.01em; }
 .consent p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.consent .consent-gift { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: #0A0A0B; color: #fff; display: inline-block; }
 .consent ul { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; }
 .consent li + li { margin-top: 2px; }
 .consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }

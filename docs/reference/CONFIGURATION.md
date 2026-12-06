@@ -38,6 +38,7 @@ With no voice key the app falls back to the browser's own speech.
 | `SABI_DATA_DIR` | `data/` | where the accounts database lives |
 | `SABI_GUEST_CLASSES` | `5` | classes a guest may start each day |
 | `SABI_ACCOUNT_CLASSES` | `20` | classes an account may start each day |
+| `SABI_REPORTS_CLASSES` | `5` | extra classes a day for someone who said yes to usage and error reports |
 | `SABI_PUBLIC_URL` | the request's own origin | the address the "sign in with your browser" link uses |
 | `SABI_MEDIA` | on | set to `off` to turn off fetching facts and pictures (offline tests) |
 | `SABI_HELPER_RATE` | `60` | helper calls allowed per minute |
@@ -60,7 +61,9 @@ See [the analytics guide](../guides/ANALYTICS.md).
 | `SABI_TELEMETRY` | on | `off` records nothing; `/api/t` still answers |
 | `SABI_TELEMETRY_IDENTITY` | `id` | what the analytics store learns about a signed-in person who said yes to reports: `id` (the account id only) or `email` (also the name and email). Tell people before you set `email` |
 | `GEMINI_API_KEY` | none | a Google AI key. With it, "Talk with Sabi" (the live voice experiment) is on. It stays on the server: the browser gets a token for one talk |
-| `SABI_LIVE` | on with a key | `off` turns the experiment off. On a public demo (`SABI_PUBLIC_DEMO=1`) it is off until this is `on`, because every talk costs money |
+| `SABI_LIVE` | on with a key | who may talk with Sabi: `on` (everybody), `allowed` (only signed-in people the owner allowed, see the next two rows) or `off`. On a public demo (`SABI_PUBLIC_DEMO=1`) it is off until this is set, because every talk costs money |
+| `SABI_LIVE_ALLOW` | none | with `SABI_LIVE=allowed`: the emails of accounts that may talk with Sabi, separated by commas |
+| `SABI_LIVE_FLAG` | `live-talk` | with `SABI_LIVE=allowed`: the key of a feature flag in PostHog (`POSTHOG_KEY`). An account the flag is on for may talk with Sabi. The server asks PostHog with the account id only, and remembers the answer for five minutes |
 | `SABI_LIVE_MODEL` | `gemini-4-live` | the default model of a talk: `gemini-4-live`, `gemini-3.8-live` or `gemini-3.1-flash-live-preview` |
 | `SABI_TELEMETRY_FILE` | `data/telemetry.jsonl` | where the local file goes |
 

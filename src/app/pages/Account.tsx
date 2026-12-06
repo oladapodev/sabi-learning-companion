@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { setTelemetry, telemetryOn } from '../../lib/telemetry';
+import { telemetryOn } from '../../lib/telemetry';
 import { ChevronRight, MonitorSmartphone, Coins, CircleHelp, LogOut, Check } from 'lucide-react';
 import type { Prefs, ServerStatus } from '../../App';
 import { account } from '../../lib/account';
@@ -31,14 +31,15 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub?
 
 /** The one switch for usage and error reports from this device (docs/reference/TELEMETRY.md). */
 function ReportsSwitch() {
+  const { setReports, reportsBonus, reportsIdentity } = useAccount();
   const [on, setOn] = useState(telemetryOn);
   return <>
     <label className="ax-switch">
-      <input type="checkbox" checked={on} onChange={(e) => { const v = e.target.checked; setTelemetry(v); setOn(v); void (window as unknown as { sabi?: { call: (n: string, p: unknown) => Promise<unknown> } }).sabi?.call('settings.set', { telemetry: v }).catch(() => {}); }} />
+      <input type="checkbox" checked={on} onChange={(e) => { const v = e.target.checked; setOn(v); void setReports(v); }} />
       <span className="ax-switch-ui" aria-hidden />
       <span>Share usage and error reports</span>
     </label>
-    <p className="ax-fine">When something breaks, Sabi tells us what broke, on which system and which version. It also counts what gets used. It never sends your questions, what you type or pictures of your screen. If you are signed in, the reports are linked to your account.</p>
+    <p className="ax-fine">When something breaks, Sabi tells us what broke, on which system and which version. It also counts what gets used. It never sends your questions, what you type or pictures of your screen. {reportsIdentity === 'email' ? 'If you are signed in, the reports carry your name and email.' : 'If you are signed in, the reports are linked to your account.'}{reportsBonus > 0 ? ` While this is on, you get ${reportsBonus} more classes every day.` : ''}</p>
   </>;
 }
 

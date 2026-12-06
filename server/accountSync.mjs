@@ -215,7 +215,7 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       const old = await h.currentAuth(req, s, t);
       if (old) await s.deleteSession(old.session.id);
       await h.startSession(req, res, s, user.id, t);
-      return sendJson(res, 200, { state: 'approved', ...(await h.meFor(s, user, `u:${user.id}`, false, t)) }), true;
+      return sendJson(res, 200, { state: 'approved', ...(await h.meFor(s, user, `u:${user.id}`, false, t, h.bonusOf(req))) }), true;
     }
 
     if (action === 'info' || action === 'approve' || action === 'refuse') {

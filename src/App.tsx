@@ -14,7 +14,7 @@ import { DEFAULT_BOARD_BG, type BoardBg } from './lib/boards';
 import { DEFAULT_LEVEL, type Level } from './lib/levels';
 import { DEFAULT_LOOK, DEFAULT_WAY, type Look, type Way } from './lib/styles';
 import { parseHash, isStage, isAuth, tabOf, asksFirst, type Route } from './app/router';
-import { AccountProvider } from './app/useAccount';
+import { AccountProvider, useAccount } from './app/useAccount';
 import { TopBar, PhoneTop, TabBar, AskSheet } from './app/Shell';
 import { ClassesPage } from './app/pages/Classes';
 import { LessonsPage } from './app/pages/Lessons';
@@ -68,6 +68,15 @@ function AppRoutes() {
   const [exploreTopic, setExploreTopic] = useState('');
   const [exploreKey, setExploreKey] = useState(0);
   const [server, setServer] = useState<ServerStatus | null>(null);
+  // Talk with Sabi (the live voice experiment) may be open to everyone, or only to people the owner allowed.
+  const { user: signedIn } = useAccount();
+  const [talk, setTalk] = useState(false);
+  useEffect(() => {
+    if (!server?.live) { setTalk(false); return; }
+    let current = true;
+    fetch('/api/live/access').then((r) => r.json()).then((d) => { if (current) setTalk(Boolean(d?.allowed)); }).catch(() => { if (current) setTalk(false); });
+    return () => { current = false; };
+  }, [server?.live, signedIn?.id]);
   const [online, setOnline] = useState(true);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -191,7 +200,7 @@ function AppRoutes() {
       <TopBar tab={tab} onNav={nav} onWelcome={toWelcome} theme={prefs.theme} onTheme={toggleTheme} onHelp={() => setHelpOpen(true)} />
       <PhoneTop onNav={nav} onWelcome={toWelcome} theme={prefs.theme} onTheme={toggleTheme} />
       <main className="ax-main" id="main" tabIndex={-1}>
-        {page === 'learn' && <Home prefs={prefs} live={!!server?.live} onStart={openLesson} onExplore={openExplore} onOpenReplay={openReplay} onNav={nav} />}
+        {page === 'learn' && <Home prefs={prefs} live={talk} onStart={openLesson} onExplore={openExplore} onOpenReplay={openReplay} onNav={nav} />}
         {page === 'classes' && <ClassesPage onOpen={openReplay} onAskAgain={openExplore} onAsk={() => (matchMedia('(max-width: 760px)').matches ? setAskOpen(true) : nav('#/'))} look={look} />}
         {page === 'lessons' && <LessonsPage onStart={openLesson} />}
         {page === 'computer' && <ComputerPage prefs={prefs} />}

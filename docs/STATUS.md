@@ -6,7 +6,7 @@ Version 0.2.3, December 2026. This page says what works, how we know, and what d
 
 | Suite | Count | Covers |
 |---|---|---|
-| `npm test` (repo root) | 423 | board layout, class model, router, library, credits, accounts on both stores (local file and Cloudflare D1 behind a fake Worker), email codes, sync, the live talk, usage reports, helper rules on the server |
+| `npm test` (repo root) | 438 | board layout, class model, router, library, credits, accounts on both stores (local file and Cloudflare D1 behind a fake Worker), email codes, sync, the live talk, usage reports, helper rules on the server |
 | `npm test` (`desktop/`) | 153 | app matching, the task loop, judging changes, lessons, the click catcher, the bar's layout, screen units, the screen map, the log's redaction |
 | `npm run e2e` | 9 browser suites | board, voices, a class end to end, the library, landing, accounts, sync between two browsers, sign-in with the browser |
 
@@ -19,7 +19,7 @@ Version 0.2.3, December 2026. This page says what works, how we know, and what d
 | First-time questions | works |
 | Accounts, sessions, credits | work locally and on the website (Cloudflare D1). The account flows were run against the real database on 6 December 2026 |
 | Confirming an email address, resetting a password | work in a browser test with a local outbox. On the website the mail goes through Cloudflare Email Service; **no real mail has been received and read by a person yet** |
-| Talk with Sabi (live voice, an experiment) | works on a developer's computer with a Google AI key: checked in a real browser with a recorded question played into a fake microphone (Sabi heard it, answered out loud and drew on the board). Not tried by a person with a real microphone. Off on the website |
+| Talk with Sabi (live voice, an experiment) | works on a developer's computer with a Google AI key: checked in a real browser with a recorded question played into a fake microphone (Sabi heard it, answered out loud and drew on the board). Not tried by a person with a real microphone. On the website it is on only for signed-in people the owner allowed (an email list on the server or the PostHog flag `live-talk`); **the PostHog flag path has not been tried with a real flag** |
 | The question about usage reports | works; before a yes nothing is kept on the device. In PostHog a person appears only after a yes; **not yet confirmed by looking in PostHog** |
 | Sync of classes and settings | works; tested with two browsers. Not yet tried between real phones and laptops |
 | Sign in with your browser | works in tests; not tried in the real desktop app |

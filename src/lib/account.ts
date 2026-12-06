@@ -6,7 +6,8 @@ export interface Credits { balance: number; dailyAllowance: number; resetsAt: nu
 export interface LoginSession { id: string; current: boolean; device: string; createdAt: number; lastSeenAt: number }
 export interface LedgerEntry { id: string; at: number; change: number; reason: string; balance: number }
 /** persistent is false when the server cannot keep accounts (temporary disk or memory); the UI should say so plainly. */
-export interface Me { user: AccountUser | null; credits: Credits; persistent: boolean; /** this server can send email (codes to confirm an address and to reset a password) */ mail?: boolean }
+export interface Me { user: AccountUser | null; credits: Credits; persistent: boolean; /** this server can send email (codes to confirm an address and to reset a password) */ mail?: boolean;
+  /** extra classes a day for saying yes to usage and error reports */ reportsBonus?: number; /** what a yes links to the reports of a signed-in person: the account id only, or also the name and email */ reportsIdentity?: 'id' | 'email' }
 /** Body of the 402 answer from POST /api/explore when a learner has no classes left today. */
 export interface OutOfCredits { error: string; credits: Credits }
 /** A class as the account keeps it: the list holds only these fields, never the class itself. */
@@ -31,6 +32,8 @@ export const account = {
   signUp: (name: string, email: string, password: string) => call<Me>('POST', '/signup', { name, email, password }),
   signIn: (email: string, password: string) => call<Me>('POST', '/login', { email, password }),
   signOut: () => call<{ signedOut: boolean }>('POST', '/logout'),
+  /** The answer to the question about usage and error reports. Yes adds classes a day (`bonus`). */
+  reports: (on: boolean) => call<{ on: boolean; bonus: number; credits: Credits }>('POST', '/reports', { on }),
   /** Email codes. verifySend: send a new code to the signed-in person. forgotPassword always answers the same, so it never says whether an address has an account. */
   verifySend: () => call<{ sent: boolean; waitSeconds: number }>('POST', '/verify/send'),
   verify: (code: string) => call<{ user: AccountUser; credits: Credits }>('POST', '/verify', { code }),

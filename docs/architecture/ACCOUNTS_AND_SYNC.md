@@ -13,6 +13,8 @@ Writes need JSON and a same-origin request (the CSRF check compares the Origin w
 
 One class costs one credit. Guests get 5 a day, accounts 20 a day. An account whose address is not confirmed yet gets 5, like a guest (see below). The numbers can be changed for a deployment with `SABI_GUEST_CLASSES` and `SABI_ACCOUNT_CLASSES`. The charge happens on the server just before a class starts streaming, and a ledger keeps every change.
 
+**Extra classes for a yes to reports.** When a person says yes to the question about usage and error reports, the app tells the server (`POST /api/account/reports`). The server sets a cookie (`sabi_reports`), and while it is there the daily allowance is 5 classes higher (`SABI_REPORTS_CLASSES`), for a guest and for an account. The first yes also adds the 5 to today's balance at once: one atomic store operation (`thankYou`), which gives it once per wallet, remembered by its ledger line. A no removes the cookie; nothing is taken away that day. The cookie can be forged, and that is accepted: saying yes costs nothing, so there is nothing to gain.
+
 ## Where the data lives
 
 - **On a computer** (development, the desktop app's own server): SQLite through `node:sqlite`, one file: `data/sabi.db` (or `SABI_DATA_DIR`). If that folder cannot be written, a temporary file, then memory; both say they do not last (`persistent: false`).

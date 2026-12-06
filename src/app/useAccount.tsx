@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { track, linkAccount, unlinkAccount, onConsent } from '../lib/telemetry';
+import { track, linkAccount, unlinkAccount, consent, setTelemetry } from '../lib/telemetry';
 import { account, type AccountUser, type Credits, type Me } from '../lib/account';
 import { startSync, stopSync } from '../lib/sync';
 
@@ -13,6 +13,12 @@ export interface AccountApi {
   persistent: boolean;
   /** true when this server can send email: an address can be confirmed and a password reset. */
   mail: boolean;
+  /** Extra classes a day for saying yes to usage and error reports (0 when the server gives none). */
+  reportsBonus: number;
+  /** What a yes links to a signed-in person's reports: the account id only, or also the name and email. */
+  reportsIdentity: 'id' | 'email';
+  /** The answer to the question about reports: yes or no. Also tells the desktop app and the server (for the extra classes). */
+  setReports: (on: boolean) => Promise<void>;
   /** Set when the server could not be reached. */
   error: string;
   refresh: () => Promise<void>;
@@ -34,7 +40,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState('');
   const seq = useRef(0), lastFocus = useRef(0);
 
-  const take = useCallback((m: Me) => { setMe({ user: m.user, credits: m.credits, persistent: m.persistent, mail: m.mail }); setError(''); setReady(true); }, []);
+  const take = useCallback((m: Me) => { setMe((old) => ({ user: m.user, credits: m.credits, persistent: m.persistent, mail: m.mail, reportsBonus: m.reportsBonus ?? old?.reportsBonus, reportsIdentity: m.reportsIdentity ?? old?.reportsIdentity })); setError(''); setReady(true); }, []);
   const refresh = useCallback(async () => {
     const n = ++seq.current;
     const r = await account.me();
@@ -58,7 +64,19 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   }, [ready, userId]);
   useEffect(() => () => stopSync(), []);
   // Someone who said yes to reports and is signed in: their reports are linked to the account (and again right after a yes).
-  useEffect(() => { if (!userId) { unlinkAccount(); return; } linkAccount(); return onConsent(linkAccount); }, [userId]);
+  // Someone who said yes on this device keeps their extra classes on whichever wallet they use now (guest or account).
+  useEffect(() => {
+    if (!ready || consent() !== 'yes') return;
+    if (userId) linkAccount(); else unlinkAccount();
+    void account.reports(true).then((r) => { if (r.ok) setMe((m) => (m ? { ...m, credits: r.credits } : m)); });
+  }, [ready, userId]);
+  const setReports = useCallback(async (on: boolean) => {
+    setTelemetry(on);
+    void (window as unknown as { sabi?: { call: (n: string, p: unknown) => Promise<unknown> } }).sabi?.call('settings.set', { telemetry: on }).catch(() => {});
+    if (on && userId) linkAccount();
+    const r = await account.reports(on);
+    if (r.ok) setMe((m) => (m ? { ...m, credits: r.credits } : m));
+  }, [userId]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const r = await account.signIn(email, password);
@@ -83,9 +101,9 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const setUser = useCallback((u: AccountUser | null) => setMe((m) => (m ? { ...m, user: u } : m)), []);
 
   const value = useMemo<AccountApi>(() => ({
-    ready, error, user: me?.user ?? null, credits: me?.credits ?? null, persistent: me?.persistent ?? true, mail: me?.mail ?? false,
+    ready, error, user: me?.user ?? null, credits: me?.credits ?? null, persistent: me?.persistent ?? true, mail: me?.mail ?? false, reportsBonus: me?.reportsBonus ?? 0, reportsIdentity: me?.reportsIdentity ?? 'id', setReports,
     refresh, signIn, signUp, signOut, setUser,
-  }), [ready, error, me, refresh, signIn, signUp, signOut, setUser]);
+  }), [ready, error, me, refresh, signIn, signUp, signOut, setUser, setReports]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
