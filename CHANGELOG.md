@@ -2,6 +2,15 @@
 
 What changed for the person using Sabi. Newest first.
 
+## On the website now (not in an installer yet) — December 2026
+
+- **Accounts work on the website.** They are kept in a real database (Cloudflare D1), so an account lasts and is the same on the website and in the desktop app.
+- **Email.** A new account confirms its address with a 6-digit code. Until then it has the 5 classes a day of a guest; after, 20. A forgotten password is reset with a code sent by email.
+- **Sabi asks before it keeps anything for its reports.** One question: "Can Sabi learn from how you use it?". Before a yes, nothing is kept on the device. After a yes, the reports of a signed-in person are linked to their account. After a no, nothing is sent.
+- **Talk with Sabi (an experiment, only on a developer's computer for now).** Speak to Sabi; it answers out loud at once, draws on the board while it talks, and you can cut in. It uses Google's Gemini Live API and costs one class.
+
+Not done: nobody has yet received and read a real Sabi email; the talk has not been tried with a real microphone by a person.
+
 ## 0.2.3 — December 2026
 
 - **Usage and error reports.** Sabi now tells us what gets used and what breaks, on which system and which version: the web app, the server and the desktop app (its main process and its native helpers), with the full stack of every crash. No content is ever sent (not a question, a topic, a task, what you type, a file name or a name), the id is anonymous, and one switch turns it off: Account → Reports, or Computer → Settings → Reports. Details: `docs/reference/TELEMETRY.md`.

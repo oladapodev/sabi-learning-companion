@@ -2,7 +2,7 @@
 // no content, no IP kept. Every path here is bounded and wrapped: telemetry must never break or slow the app.
 import fs from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scrub, parseStack, resolveFrames } from './stacks.mjs';
@@ -32,6 +32,9 @@ export const CATALOGUE = {
   check_answered: ev(W, { correct: 'b', skipped: 'b' }),
   class_reopened: ev(W, { kind: 'c' }),
   credits_out: ev(W, { guest: 'b' }),
+  live_started: ev(W, { model: 'c', mic: 'b', topic: 'b' }),
+  live_ended: ev(W, { reason: 'c', model: 'c', seconds: 'n', turns: 'n', boards: 'n', interrupted: 'n', first_voice_ms: 'n', mic: 'b' }),
+  live_refused: ev(W, { status: 'x' }),
   signup: ev(W, { method: 'c' }),
   login: ev(W, { method: 'c' }),
   logout: ev(W),
@@ -39,6 +42,8 @@ export const CATALOGUE = {
   computer_task_sent: ev(W, { mode: 'c', from: 'c' }),
   bar_toggled: ev(W, { open: 'b' }),
   telemetry_off: ev([...W, ...D]),
+  telemetry_on: ev(W),
+  account_linked: ev(W),
   // desktop app, main process
   app_start: ev(D, { startAs: 'c', firstRun: 'b', serverKind: 'c' }),
   app_ready: ev(D, { ms: 'n' }),
@@ -76,7 +81,7 @@ const LABEL = /^[\p{L}\p{N} ._()+&'!,:\u2013\u2014-]{1,120}$/u;
 const SOURCE = /^(?:window|promise|react|main|main-promise|renderer-gone|child-gone|native:[a-z0-9_-]{1,24}|server|server-promise|route)$/;
 const CTX = {
   app: (v) => ['web', 'desktop', 'desktop-main'].includes(v) ? v : undefined, // "server" only from the server itself
-  version: 'c', build: 'c', id: 'id', session: 'id', os: (v) => ['linux', 'windows', 'mac', 'android', 'ios', 'other'].includes(v) ? v : undefined,
+  version: 'c', build: 'c', id: 'id', session: 'id', consent: (v) => (v === 'yes' ? 'yes' : undefined), os: (v) => ['linux', 'windows', 'mac', 'android', 'ios', 'other'].includes(v) ? v : undefined,
   osVersion: 's', arch: 'c', browser: 's', electron: 'c', packaged: 'b', desktop: 's', sessionType: 'c', screen: 'c', scale: 'n', lang: 'c', theme: 'c',
 };
 const ID = /^[A-Za-z0-9-]{8,64}$/;
@@ -260,8 +265,18 @@ export function flush() {
 // PostHog: names of our ctx fields as properties. Event props with the same name get "event_" in front.
 const CTX_PROPS = { app: 'app', version: 'app_version', build: 'build', os: 'os', osVersion: 'os_version', arch: 'arch', browser: 'browser', electron: 'electron', packaged: 'packaged', desktop: 'desktop_env', sessionType: 'session_type', screen: 'screen', scale: 'scale', lang: 'lang', theme: 'theme', country: 'country' };
 const RESERVED = new Set(Object.values(CTX_PROPS));
+/** What PostHog keeps about a person who said yes: the system and the app, never content. With SABI_TELEMETRY_IDENTITY=email
+ * the name and email of a signed-in person are added (see ingest). */
+const PERSON_PROPS = ['app', 'version', 'os', 'osVersion', 'browser', 'lang', 'country'];
 export function postHogEvent(r) {
-  const properties = { $lib: 'sabi', $process_person_profile: false, $geoip_disable: true };
+  // A person profile only for someone who said yes to reports. Everyone else stays an event with no person.
+  const agreed = r.ctx.consent === 'yes';
+  const properties = { $lib: 'sabi', $process_person_profile: agreed, $geoip_disable: true };
+  if (agreed) {
+    properties.$set = { signed_in: Boolean(r.ctx.user), ...(r.ctx.person || {}) };
+    for (const k of PERSON_PROPS) if (r.ctx[k] !== undefined) properties.$set[CTX_PROPS[k] || k] = r.ctx[k];
+    properties.$set_once = { first_app: r.ctx.app, first_version: r.ctx.version };
+  }
   for (const [k, p] of Object.entries(CTX_PROPS)) if (r.ctx[k] !== undefined) properties[p] = r.ctx[k];
   if (r.ctx.session) properties.$session_id = r.ctx.session;
   for (const [k, v] of Object.entries(r.props || {})) properties[RESERVED.has(k) ? `event_${k}` : k] = v;
@@ -285,7 +300,10 @@ export function postHogEvent(r) {
       },
     }];
   }
-  return { event, distinct_id: r.ctx.id, properties, timestamp: new Date(r.t).toISOString() };
+  // A signed-in person who said yes is one person on every device: their account id, not the device id.
+  const who = agreed && r.ctx.user ? r.ctx.user : r.ctx.id;
+  if (r.name === 'account_linked') { event = '$identify'; properties.$anon_distinct_id = r.ctx.id; }
+  return { event, distinct_id: who, properties, timestamp: new Date(r.t).toISOString() };
 }
 async function sendPostHog(batch) {
   const host = /^https?:\/\/[A-Za-z0-9.:-]+\/?$/.test(process.env.POSTHOG_HOST || '') ? process.env.POSTHOG_HOST.replace(/\/$/, '') : 'https://us.i.posthog.com';
@@ -415,18 +433,41 @@ async function readBody(req) {
 const noContent = (res) => { try { if (!res.headersSent) res.writeHead(204, { 'cache-control': 'no-store' }); if (!res.writableEnded) res.end(); } catch { /* gone */ } };
 
 /** Ingest one parsed body (also used by tests). Returns the records kept. */
-export function ingest(body, { country, now = Date.now() } = {}) {
+export function ingest(body, { country, now = Date.now(), user = null } = {}) {
   const b = cleanBatch(body, now);
   if (!b) return [];
   const ctx = { ...b.ctx };
   if (country && /^[A-Z]{2}$/.test(country) && country !== 'XX') ctx.country = country;
-  const records = b.events.map((e) => toRecord(ctx, e, now));
+  // Who it is comes from the sign-in cookie (the caller looked it up), never from what the client says, and only
+  // for someone who said yes to reports. The name and email go along only when the owner asked for that.
+  if (ctx.consent === 'yes' && user && typeof user.id === 'string' && /^[\w:.-]{6,80}$/.test(user.id)) {
+    ctx.user = user.id;
+    if (/^email$/i.test(process.env.SABI_TELEMETRY_IDENTITY || '')) ctx.person = { ...(user.name ? { name: String(user.name).slice(0, 60) } : {}), ...(user.email ? { email: String(user.email).slice(0, 120) } : {}) };
+  }
+  const events = b.events.filter((e) => e.name !== 'account_linked' || ctx.user);   // nobody to link: drop it
+  const records = events.map((e) => toRecord(ctx, e, now));
   enqueue(records);
   return records;
 }
 
 /** POST /api/t. Answers 204 every time; returns true when the request was for this route. */
-export async function telemetryRoutes(req, res, url) {
+/** Who is signed in, for a batch from someone who said yes. Looked up at most once in ten minutes per sign-in. */
+const whoCache = new Map();
+async function signedIn(req, body, userOf, now) {
+  const cookie = req.headers.cookie;
+  if (!userOf || !cookie || body?.ctx?.consent !== 'yes') return null;
+  const key = createHash('sha256').update(String(cookie)).digest('base64url');
+  const hit = whoCache.get(key);
+  if (hit && hit.until > now) return hit.user;
+  let user = null;
+  try { const u = await userOf(req); user = u && u.id ? { id: u.id, name: u.name, email: u.email } : null; } catch { user = null; }
+  if (whoCache.size > 500) whoCache.clear();
+  whoCache.set(key, { user, until: now + 600_000 });
+  return user;
+}
+
+/** POST /api/t. `userOf(req)` (optional) says which account the sign-in cookie belongs to. */
+export async function telemetryRoutes(req, res, url, { userOf = null } = {}) {
   if (url.pathname !== '/api/t') return false;
   try {
     if (req.method !== 'POST' || telemetryOff()) {
@@ -443,7 +484,7 @@ export async function telemetryRoutes(req, res, url) {
     if (typeof id === 'string' && overLimit(byId, id.slice(0, 64), RATE.idPerMin, now)) { limited(now); noContent(res); return true; }
     const country = String(req.headers['x-vercel-ip-country'] || '').toUpperCase();
     let kept = [];
-    try { kept = ingest(body, { country, now }); } catch { kept = []; }
+    try { kept = ingest(body, { country, now, user: await signedIn(req, body, userOf, now) }); } catch { kept = []; }
     if (kept.length && onVercel()) await flushForRequest();
     noContent(res);
   } catch { noContent(res); }
@@ -456,7 +497,7 @@ function limited(now) {
 }
 
 export const __test = {
-  reset() { queue = []; if (timer) clearTimeout(timer); timer = null; flushing = null; dropped = 0; byId.clear(); byIp.clear(); lastLimitedEvent = 0; serverCtxCache = null; },
+  reset() { queue = []; if (timer) clearTimeout(timer); timer = null; flushing = null; dropped = 0; byId.clear(); byIp.clear(); whoCache.clear(); lastLimitedEvent = 0; serverCtxCache = null; },
   queue: () => queue,
   dropped: () => dropped,
   RATE,

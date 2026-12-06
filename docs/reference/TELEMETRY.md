@@ -10,8 +10,10 @@ To know what works and what breaks on machines we cannot see: which system and v
 
 1. **No content.** Never the words of a question, a class topic, a task, an answer, anything typed, a file name, a window title, a name or an email. Events carry names, counts, timings, choices from fixed lists (level, mode, field of study), the system, the version, and for the desktop app the display name of the app being used ("LibreOffice Calc").
 2. **No pictures, no screen recording, no automatic capture of clicks.** Every event is sent on purpose from code and is listed below.
-3. **Anonymous by default.** A random id made on the device. No cookies. The server does not keep the sender's IP address; it keeps only the country when the host provides it.
-4. **One switch.** "Share usage and error reports" in Account (web) and in Computer → Settings (desktop). Off means nothing is sent from that device. The server's own events (timings, failures) hold no person's data and are always recorded.
+3. **Anonymous until the person says yes.** Sabi asks once ("Can Sabi learn from how you use it?"). Until there is an answer, a report carries an id that lasts for that visit only, nothing is kept on the device, and the analytics store makes no person for it. After a **yes** the device keeps one random id, the analytics store keeps a person for it (the system, the app, the version, the language, the country: nothing else), and the reports of someone who is signed in are joined to their account id. After a **no** nothing is sent. No cookies of our own are set for this. The server does not keep the sender's IP address; it keeps only the country when the host provides it.
+4. **One switch.** The answer can be changed at any time: "Share usage and error reports" in Account (web) and in Computer → Settings (desktop). Off means nothing is sent from that device, and the id kept on it is removed. The server's own events (timings, failures) hold no person's data and are always recorded.
+
+   Who a signed-in person is comes from their sign-in cookie, read by the Sabi server: a client cannot claim to be someone. By default only the account id is passed on. `SABI_TELEMETRY_IDENTITY=email` on the server adds the account's name and email to the person in the analytics store; say so in your privacy notice before you set it.
 5. **One door.** Clients send only to the Sabi server (`POST /api/t`). The server checks every event against this page, drops what does not fit, and forwards to the analytics store. No client holds an analytics key, and no third-party script runs in the app.
 
 ## Transport
@@ -25,8 +27,9 @@ To know what works and what breaks on machines we cannot see: which system and v
     "app": "web",              // "web" | "desktop" (the web app inside the desktop window) | "desktop-main" | "server"
     "version": "0.2.3",        // the release
     "build": "e006515",        // git commit of the build, 7 characters
-    "id": "b7c0…",             // anonymous device id (uuid), made once per device
+    "id": "b7c0…",             // after a yes: the device's id (uuid), made once. Before: the same as "session"
     "session": "5f1a…",        // new for each start of the app
+    "consent": "yes",          // web and desktop: only when the person said yes to reports; left out otherwise
     "os": "linux",             // linux | windows | mac | android | ios | other
     "osVersion": "PikaOS 4",   // desktop-main only (distribution and version, or Windows build)
     "arch": "x64",             // desktop-main only
@@ -89,11 +92,16 @@ Names are fixed. Add a row here before adding an event in code; the server drops
 | `check_answered` | `correct`, `skipped` | a question from Sabi is answered or skipped |
 | `class_reopened` | `kind` (`notes`, `replay`) | a saved class is opened |
 | `credits_out` | `guest` | no classes left today |
-| `signup`, `login`, `logout` | `method` (`password`, `browser_link`) for `login` | account actions (never the email) |
+| `live_started` | `model`, `mic` (the microphone was allowed), `topic` (a topic was typed; never the topic) | a talk with Sabi starts (the live voice experiment) |
+| `live_ended` | `reason` (`user`, `time`, `closed`, `error`), `model`, `seconds`, `turns`, `boards` (board calls that drew something), `interrupted`, `first_voice_ms`, `mic` | a talk ends |
+| `live_refused` | `status` | a talk could not start (402: no classes left) |
+| `signup`, `login`, `logout` | `method` (`password`, `browser_link`, `password_reset`) for `login` | account actions (never the email) |
 | `setting_changed` | `key` (the setting's name only) | a setting is changed |
 | `computer_task_sent` | `mode`, `from` (`page`, `bar`) | a task is sent to the desktop engine |
 | `bar_toggled` | `open` | the small bar is closed into Sabi or opened |
 | `telemetry_off` | – | the person turned reports off (the last event from that device). Inside the desktop app the switch in Account and the one in Computer → Settings are the same switch |
+| `telemetry_on` | – | the person said yes to reports (the question, or the switch) |
+| `account_linked` | – | a signed-in person who said yes: join this device's reports to the account. Sent once per visit. The server drops it when nobody is signed in |
 
 ### Desktop app, main process (`app: desktop-main`)
 

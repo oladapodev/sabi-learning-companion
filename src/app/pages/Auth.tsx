@@ -5,6 +5,7 @@ import { Sabi, type PersonaState } from '../Sabi';
 import { useAccount } from '../useAccount';
 import { account } from '../../lib/account';
 import { isDesktop } from '../../lib/desktop';
+import { CodeInput, ConfirmEmail, useWait } from './ConfirmEmail';
 
 /** A password input with a show/hide button. */
 export function PasswordInput({ id, value, onChange, autoComplete, label }: { id: string; value: string; onChange: (v: string) => void; autoComplete: string; label: string }) {
@@ -83,19 +84,26 @@ function BrowserSignInBox({ onSignedIn, disabled }: { onSignedIn: () => void; di
   );
 }
 
-/** Sign in and sign up. Sabi listens while you type, looks worried on an error and cheers when it works. */
+type Step = 'form' | 'confirm' | 'forgot' | 'reset';
+
+/** Sign in and sign up. Sabi listens while you type, looks worried on an error and cheers when it works.
+ * Where the server can send email: a new account confirms its address with a code, and a forgotten password is reset with one. */
 export function AuthPage({ mode, onDone, onSwitch, onBack, look }: { mode: 'signin' | 'signup'; onDone: () => void; onSwitch: () => void; onBack: () => void; look: 'gele' | 'fila' }) {
-  const { signIn, signUp, user, persistent } = useAccount();
+  const { signIn, signUp, user, persistent, mail, refresh } = useAccount();
   const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [done, setDone] = useState(false), [typing, setTyping] = useState(false);
+  const [step, setStep] = useState<Step>('form');
+  const [code, setCode] = useState('');
+  const [wait, setWait] = useWait();
   const typingTimer = useRef(0);
   const up = mode === 'signup';
   useEffect(() => () => clearTimeout(typingTimer.current), []);
-  useEffect(() => { setError(''); }, [mode]);
+  useEffect(() => { setError(''); setStep('form'); }, [mode]);
   const type = (set: (v: string) => void) => (v: string) => {
     set(v); setError(''); setTyping(true);
     clearTimeout(typingTimer.current); typingTimer.current = window.setTimeout(() => setTyping(false), 900);
   };
+  const finish = () => { setDone(true); setTimeout(onDone, 900); };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
@@ -103,17 +111,41 @@ export function AuthPage({ mode, onDone, onSwitch, onBack, look }: { mode: 'sign
     const r = up ? await signUp(name.trim(), email.trim(), password) : await signIn(email.trim(), password);
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
-    setDone(true);
-    setTimeout(onDone, 900);
+    // a new account on a server that sends email: the address is confirmed with a code before the welcome
+    if (up && r.verified === false) { setStep('confirm'); return; }
+    finish();
   };
-  const face: PersonaState = done ? 'celebrate' : error ? 'oops' : busy ? 'thinking' : typing ? 'listening' : up ? 'wink' : 'idle';
+  const sendReset = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy || wait > 0) return;
+    setBusy(true); setError('');
+    const r = await account.forgotPassword(email.trim());
+    setBusy(false);
+    if (!r.ok) { setError(r.error); return; }
+    setWait(60); setCode(''); setPassword(''); setStep('reset');
+  };
+  const saveReset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
+    const r = await account.resetPassword(email.trim(), code, password);
+    if (!r.ok) { setBusy(false); setError(r.error); return; }
+    track('login', { method: 'password_reset' });
+    await refresh();
+    setBusy(false);
+    finish();
+  };
+  const face: PersonaState = done ? 'celebrate' : error ? 'oops' : busy ? 'thinking' : typing ? 'listening' : step === 'confirm' || step === 'reset' ? 'pointing' : up ? 'wink' : 'idle';
   const line = done ? (up ? 'Welcome! Your account is ready.' : 'Welcome back!')
     : error ? 'That did not work. Read the message below the form.'
     : busy ? 'One moment…'
+    : step === 'confirm' ? 'I sent a code to your email. Type it here.'
+    : step === 'forgot' ? 'I will send a code to your email.'
+    : step === 'reset' ? 'Type the code from your email, then a new password.'
     : typing ? 'I am not looking at your password.'
     : up ? 'An account gives you 20 classes a day.' : 'Sign in to see your account on this device.';
 
-  if (user && !done) return (
+  if (user && !done && step === 'form') return (
     <div className="ax-page ax-auth">
       <div className="ui-empty"><Sabi state="proud" look={look} size={96} /><b>You are signed in as {user.name}.</b>
         <button type="button" className="ui-btn primary" onClick={onDone}>Continue</button></div>
@@ -122,13 +154,44 @@ export function AuthPage({ mode, onDone, onSwitch, onBack, look }: { mode: 'sign
 
   return (
     <div className="ax-page ax-auth">
-      <button type="button" className="ui-btn sm quiet ax-back" onClick={onBack}><ArrowLeft size={15} aria-hidden /> Back</button>
+      <button type="button" className="ui-btn sm quiet ax-back" onClick={step === 'forgot' || step === 'reset' ? () => { setStep('form'); setError(''); } : onBack}><ArrowLeft size={15} aria-hidden /> Back</button>
       <div className="ax-auth-grid">
         <div className="ax-auth-sabi">
           <Sabi state={face} look={look} size={132} />
           <p className="ax-bubble" aria-live="polite">{line}</p>
         </div>
-        <form className="ax-auth-form" onSubmit={submit} noValidate>
+
+        {step === 'confirm' && <div className="ax-auth-form">
+          <h1 className="ui-display">Confirm your email</h1>
+          <p className="ax-sub">Sabi sent a 6-digit code to <b>{user?.email ?? email}</b>. Type it here to get 20 classes a day.</p>
+          <ConfirmEmail email={user?.email ?? email} autoFocus sentAlready onDone={finish} />
+          <p className="ax-switch-line">No email yet? Look in your spam folder. <button type="button" className="ax-linkbtn" onClick={onDone}>Do this later</button></p>
+        </div>}
+
+        {step === 'forgot' && <form className="ax-auth-form" onSubmit={sendReset} noValidate>
+          <h1 className="ui-display">Reset your password</h1>
+          <p className="ax-sub">Type the email of your account. Sabi sends a code to it.</p>
+          <div className="ax-field"><label className="ui-label" htmlFor="forgot-email">Email</label>
+            <input id="forgot-email" className="ui-input" type="email" inputMode="email" value={email} onChange={(e) => type(setEmail)(e.target.value)} autoComplete="email" autoFocus required /></div>
+          {error && <p className="ax-error" role="alert">{error}</p>}
+          <button type="submit" className="ui-btn primary lg wide" disabled={busy || wait > 0 || !email.trim()}>{busy ? 'Please wait…' : wait > 0 ? `Send again in ${wait} s` : 'Send me a code'}</button>
+        </form>}
+
+        {step === 'reset' && <form className="ax-auth-form" onSubmit={saveReset} noValidate>
+          <h1 className="ui-display">Choose a new password</h1>
+          <p className="ax-sub">If <b>{email.trim()}</b> has an account, Sabi sent a 6-digit code to it. The code works for 15 minutes.</p>
+          <div className="ax-field"><label className="ui-label" htmlFor="reset-code">The code from your email</label>
+            <CodeInput id="reset-code" value={code} onChange={(v) => { setCode(v); setError(''); }} autoFocus />
+            <p className="ax-fine" id="reset-code-hint">6 digits.</p></div>
+          <div className="ax-field"><label className="ui-label" htmlFor="reset-password">New password</label>
+            <PasswordInput id="reset-password" label="New password" value={password} onChange={type(setPassword)} autoComplete="new-password" />
+            <p className="ax-fine">At least 8 characters. Your other devices are signed out.</p></div>
+          {error && <p className="ax-error" role="alert">{error}</p>}
+          <button type="submit" className="ui-btn primary lg wide" disabled={busy || done || code.length !== 6 || !password}>{busy ? 'Please wait…' : 'Save new password'}</button>
+          <p className="ax-switch-line">No email? <button type="button" className="ax-linkbtn" onClick={() => { void sendReset(); }} disabled={wait > 0}>{wait > 0 ? `Send again in ${wait} s` : 'Send the code again'}</button></p>
+        </form>}
+
+        {step === 'form' && <form className="ax-auth-form" onSubmit={submit} noValidate>
           <h1 className="ui-display">{up ? 'Create an account' : 'Sign in'}</h1>
           <p className="ax-sub">{up ? 'Free. 20 new classes a day instead of 5.' : 'Use the email and password you signed up with.'}</p>
           {up && <div className="ax-field"><label className="ui-label" htmlFor="auth-name">Your name</label>
@@ -137,13 +200,14 @@ export function AuthPage({ mode, onDone, onSwitch, onBack, look }: { mode: 'sign
             <input id="auth-email" className="ui-input" type="email" inputMode="email" value={email} onChange={(e) => type(setEmail)(e.target.value)} autoComplete="email" required /></div>
           <div className="ax-field"><label className="ui-label" htmlFor="auth-password">Password</label>
             <PasswordInput id="auth-password" label="Password" value={password} onChange={type(setPassword)} autoComplete={up ? 'new-password' : 'current-password'} />
-            {up && <p className="ax-fine">At least 8 characters.</p>}</div>
+            {up && <p className="ax-fine">At least 8 characters.</p>}
+            {!up && mail && <button type="button" className="ax-linkbtn ax-forgot" onClick={() => { setStep('forgot'); setError(''); }}>Forgot your password?</button>}</div>
           {error && <p className="ax-error" role="alert">{error}</p>}
           {!persistent && <p className="ax-fine warn">Accounts on this server are temporary. They may be lost when the server restarts.</p>}
           <button type="submit" className="ui-btn primary lg wide" disabled={busy || done}>{busy ? 'Please wait…' : up ? 'Create account' : 'Sign in'}</button>
-          <BrowserSignInBox disabled={busy || done} onSignedIn={() => { setDone(true); setTimeout(onDone, 900); }} />
+          <BrowserSignInBox disabled={busy || done} onSignedIn={finish} />
           <p className="ax-switch-line">{up ? 'Already have an account?' : 'New to Sabi?'} <button type="button" className="ax-linkbtn" onClick={onSwitch}>{up ? 'Sign in' : 'Create an account'}</button></p>
-        </form>
+        </form>}
       </div>
     </div>
   );

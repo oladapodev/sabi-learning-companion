@@ -12,6 +12,7 @@ import { listSessions } from '../../engine/recorder';
 import { Sabi } from '../Sabi';
 import { Dialog, PageHead } from '../kit';
 import { useAccount, initialOf } from '../useAccount';
+import { ConfirmEmail } from './ConfirmEmail';
 import { ServiceStatus, VoiceControls, lookOf } from '../VoiceSettings';
 import { PasswordInput } from './Auth';
 import { SyncLine } from '../SyncLine';
@@ -37,7 +38,7 @@ function ReportsSwitch() {
       <span className="ax-switch-ui" aria-hidden />
       <span>Share usage and error reports</span>
     </label>
-    <p className="ax-fine">When something breaks, Sabi tells us what broke, on which system and which version. It also counts what gets used. It never sends your questions, what you type, your name or pictures of your screen.</p>
+    <p className="ax-fine">When something breaks, Sabi tells us what broke, on which system and which version. It also counts what gets used. It never sends your questions, what you type or pictures of your screen. If you are signed in, the reports are linked to your account.</p>
   </>;
 }
 
@@ -123,7 +124,7 @@ function DeleteAccount({ onClose, onDeleted }: { onClose: () => void; onDeleted:
 
 /** Account: profile, voice, look, what is switched on, data. Works for guests too. */
 export function AccountPage({ server, online, prefs, setPrefs, onNav, onHelp }: { server: ServerStatus | null; online: boolean; prefs: Prefs; setPrefs: SetPrefs; onNav: Nav; onHelp: () => void }) {
-  const { user, credits, persistent, signOut, refresh } = useAccount();
+  const { user, credits, persistent, signOut, refresh, mail } = useAccount();
   const [talking, setTalking] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -146,6 +147,12 @@ export function AccountPage({ server, online, prefs, setPrefs, onNav, onHelp }: 
             <div className="ax-actions"><button type="button" className="ui-btn primary sm" onClick={() => onNav('#/signin')}>Sign in</button><button type="button" className="ui-btn sm" onClick={() => onNav('#/signup')}>Create account</button></div></div>
         </>}
       </div>
+
+      {user && user.verified === false && mail && <section className="ax-verify" aria-labelledby="verify-h">
+        <h2 id="verify-h">Confirm your email to get 20 classes a day</h2>
+        <p>Sabi sent a 6-digit code to <b>{user.email}</b> when you made your account. Until you confirm, you have 5 classes a day.</p>
+        <ConfirmEmail email={user.email} onDone={() => { void refresh(); }} />
+      </section>}
 
       <nav className="ax-links" aria-label="Account pages">
         <Link icon={Coins} label="Credits" hint={credits ? `${credits.balance} of ${credits.dailyAllowance} classes left today` : 'Classes left today'} onClick={() => onNav('#/account/credits')} />

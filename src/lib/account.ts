@@ -1,11 +1,12 @@
 // Client for accounts, sessions and credits. The server side is server/accounts.mjs.
 // Every call resolves to { ok: true, ...data } or { ok: false, error } with a plain-English error. It never throws.
-export interface AccountUser { id: string; name: string; email: string; createdAt: number }
+/** verified: the email address was confirmed with a code. Until then the account gets the guest's classes a day. */
+export interface AccountUser { id: string; name: string; email: string; createdAt: number; verified?: boolean }
 export interface Credits { balance: number; dailyAllowance: number; resetsAt: number; guest: boolean }
 export interface LoginSession { id: string; current: boolean; device: string; createdAt: number; lastSeenAt: number }
 export interface LedgerEntry { id: string; at: number; change: number; reason: string; balance: number }
 /** persistent is false when the server cannot keep accounts (temporary disk or memory); the UI should say so plainly. */
-export interface Me { user: AccountUser | null; credits: Credits; persistent: boolean }
+export interface Me { user: AccountUser | null; credits: Credits; persistent: boolean; /** this server can send email (codes to confirm an address and to reset a password) */ mail?: boolean }
 /** Body of the 402 answer from POST /api/explore when a learner has no classes left today. */
 export interface OutOfCredits { error: string; credits: Credits }
 /** A class as the account keeps it: the list holds only these fields, never the class itself. */
@@ -30,6 +31,11 @@ export const account = {
   signUp: (name: string, email: string, password: string) => call<Me>('POST', '/signup', { name, email, password }),
   signIn: (email: string, password: string) => call<Me>('POST', '/login', { email, password }),
   signOut: () => call<{ signedOut: boolean }>('POST', '/logout'),
+  /** Email codes. verifySend: send a new code to the signed-in person. forgotPassword always answers the same, so it never says whether an address has an account. */
+  verifySend: () => call<{ sent: boolean; waitSeconds: number }>('POST', '/verify/send'),
+  verify: (code: string) => call<{ user: AccountUser; credits: Credits }>('POST', '/verify', { code }),
+  forgotPassword: (email: string) => call<{ sent: boolean }>('POST', '/password/forgot', { email }),
+  resetPassword: (email: string, code: string, password: string) => call<{ user: AccountUser; credits: Credits }>('POST', '/password/reset', { email, code, password }),
   updateProfile: (name: string) => call<{ user: AccountUser }>('POST', '/profile', { name }),
   /** Signs out every other session; signedOutOthers is how many. */
   changePassword: (current: string, next: string) => call<{ signedOutOthers: number }>('POST', '/password', { current, next }),

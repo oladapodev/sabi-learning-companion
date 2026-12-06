@@ -1,6 +1,7 @@
 # The public address of Sabi, on Cloudflare: https://sabi.oladapo.dev
 # A Worker with a custom domain (Cloudflare makes the DNS record and the certificate itself) that passes every
-# request on to the deployment. See README.md in this folder.
+# request on to the deployment, and gives the Sabi server its database (D1) and its mail (Email Service) on
+# internal routes under /__sabi/. See README.md in this folder.
 name = "sabi-site"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -10,5 +11,21 @@ routes = [{ pattern = "sabi.oladapo.dev", custom_domain = true }]
 
 [vars]
 UPSTREAM = "https://sabi-three-chi.vercel.app"
+# Who the mails come from. The domain must have Email Sending turned on in Cloudflare.
+MAIL_FROM = "hello@sabi.oladapo.dev"
+MAIL_NAME = "Sabi"
 
-# PROXY_KEY is a secret (wrangler secret put PROXY_KEY). The same value is SABI_PROXY_KEY on the server.
+# Accounts, sessions, credits, synced classes and settings.
+[[d1_databases]]
+binding = "DB"
+database_name = "sabi"
+database_id = "177a7a91-95ae-474c-afad-0534e1b3c4e6"
+
+# Mail out through Cloudflare Email Service, only from the one address above.
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["hello@sabi.oladapo.dev"]
+
+# Secrets (never in this file):
+# PROXY_KEY: wrangler secret put PROXY_KEY. The same value is SABI_PROXY_KEY on the server.
+# CLOUD_KEY: wrangler secret put CLOUD_KEY. The same value is SABI_CLOUD_KEY on the server. A different value from PROXY_KEY.

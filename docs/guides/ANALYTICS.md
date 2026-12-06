@@ -52,6 +52,8 @@ To switch everything off on a server: `SABI_TELEMETRY=off`.
 | Which apps do people want help with? | `task_ended` and `lesson_started` broken down by `app` |
 | How fast is it? | `class_first_beat.ms`, `explore_class.firstMs`, `helper_step.ms`, `task_ended.plannerMs`: median and 95th percentile, broken down by `provider` |
 | Who turns reports off? | Count of `telemetry_off` |
+| How many say yes? | `telemetry_on` against `telemetry_off` |
+| Is talking with Sabi used, and does it work? | `live_started`, `live_ended` by `reason` and `model`, median `first_voice_ms` |
 
 ### What is breaking?
 
@@ -70,7 +72,9 @@ Every release changes `app_version` and `build`. After a release, compare the er
 
 - No content, ever: not the question, the topic, the task, what is typed, a file name, a window title, a name or an email. See the rules at the top of [the reference](../reference/TELEMETRY.md).
 - An anonymous id per device, no cookies, no person profiles, no IP address kept.
-- One switch: Account → Reports on the web, Computer → Settings → Reports in the desktop app.
+- Sabi asks once. Until the answer, reports are anonymous and nothing is kept on the device. After a yes there is a person in PostHog (system, app, version, language, country), and a signed-in person is their account id on every device. After a no, nothing is sent.
+- One switch to change the answer: Account → Reports on the web, Computer → Settings → Reports in the desktop app.
+- To see names and emails in PostHog, set `SABI_TELEMETRY_IDENTITY=email` on the server. Without it a person is an account id; look the id up in the account database when you need to know who it is.
 - Adding an event means adding its row to the reference first. The server drops names and props it does not know, so a mistake in app code cannot leak content.
 
 ## Adding an event

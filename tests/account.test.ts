@@ -10,6 +10,9 @@ import type { AddressInfo } from 'node:net';
 import { accountRoutes, chargeForClass, describeDevice, __test } from '../server/accounts.mjs';
 // @ts-expect-error server runtime JavaScript
 import { openStore } from '../server/store.mjs';
+// @ts-expect-error server runtime JavaScript
+import { openRemoteStore } from '../server/remoteStore.mjs';
+import { fakeCloud } from './fakeCloud';
 
 const DAY = 86_400_000;
 let now = Date.UTC(2026, 11, 3, 10, 0, 0);
@@ -67,6 +70,11 @@ async function signedUp(name = 'Ada') {
 
 const dirs: string[] = [];
 const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sabi-acct-')); dirs.push(d); return d; };
+/** The same behaviour is checked on the local file store and on the cloud store (D1 through the real Worker, faked). */
+const STORES = ['sqlite', 'remote'] as const;
+const makeStore = (kind: typeof STORES[number]) => (kind === 'remote'
+  ? (() => { const cloud = fakeCloud(); return openRemoteStore(cloud.cfg, { fetch: cloud.fetch, log: quiet }); })()
+  : openStore({ dir: tempDir(), onFallback: quiet }));
 
 beforeAll(async () => {
   __test.useStore(openStore({ dir: tempDir(), onFallback: quiet }));
@@ -78,15 +86,17 @@ beforeAll(async () => {
 afterAll(async () => { __test.setClock(null); await new Promise((ok) => server.close(ok)); });
 beforeEach(() => { __test.resetLimits(); });
 
-describe('accounts', () => {
+describe.each(STORES)('accounts (%s store)', (kind) => {
+  beforeAll(() => { __test.useStore(makeStore(kind)); });
   it('signs up, sets a safe session cookie, and never returns the password', async () => {
     const c = client(); const e = email();
     const r = await c.post('/api/account/signup', { name: '  Ada\u0007  Lovelace ', email: `  ${e.toUpperCase()} `, password: 'correct horse' });
     expect(r.status).toBe(201);
     expect(r.json.user).toMatchObject({ name: 'Ada Lovelace', email: e });
-    expect(Object.keys(r.json.user).sort()).toEqual(['createdAt', 'email', 'id', 'name']);
+    expect(Object.keys(r.json.user).sort()).toEqual(['createdAt', 'email', 'id', 'name', 'verified']);
+    expect(r.json.user.verified).toBe(true); // no mail on this server: nothing to confirm
     expect(JSON.stringify(r.json)).not.toMatch(/correct horse|scrypt/);
-    expect(r.json.credits).toEqual({ balance: 20, dailyAllowance: 20, resetsAt: Date.UTC(2026, 11, 4), guest: false });
+    expect(r.json.credits).toEqual({ balance: 20, dailyAllowance: 20, resetsAt: (Math.floor(now / DAY) + 1) * DAY, guest: false });
     expect(r.json.persistent).toBe(true);
     const sid = r.cookies.find((x) => x.startsWith('sabi_sid='))!;
     expect(sid).toMatch(/^sabi_sid=[A-Za-z0-9_-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=2592000$/);
@@ -197,19 +207,20 @@ describe('accounts', () => {
     expect((await c.post('/api/account/signup', { name: 'S', email: email(), password: 'correct horse' })).status).toBe(429);
   });
 
-  it('expires sessions after 30 days and refreshes lastSeenAt at most once a minute', async () => {
+  it('expires sessions after 30 days and refreshes lastSeenAt at most once in 10 minutes', async () => {
     const { c } = await signedUp();
     const first = (await c.get('/api/account/sessions')).json.sessions[0].lastSeenAt;
-    now += 30_000;
+    now += 9 * 60_000;
     expect((await c.get('/api/account/sessions')).json.sessions[0].lastSeenAt).toBe(first);
-    now += 31_000;
+    now += 61_000;
     expect((await c.get('/api/account/sessions')).json.sessions[0].lastSeenAt).toBe(now);
     now += 30 * DAY;
     expect((await c.get('/api/account/me')).json.user).toBeNull();
   });
 });
 
-describe('credits', () => {
+describe.each(STORES)('credits (%s store)', (kind) => {
+  beforeAll(() => { __test.useStore(makeStore(kind)); });
   const explore = (c: ReturnType<typeof client>, body: object) => c.post('/api/explore', body);
 
   it('gives guests 5 classes a day, keeps follow-ups free, then refuses with 402', async () => {
@@ -268,8 +279,8 @@ describe('credits', () => {
 });
 
 describe('account deletion and storage', () => {
-  it('deletes the user, their sessions and ledger after checking the password', async () => {
-    const store = openStore({ dir: tempDir(), onFallback: quiet });
+  it.each(STORES)('deletes the user, their sessions and ledger after checking the password (%s store)', async (kind) => {
+    const store = makeStore(kind);
     __test.useStore(store);
     const { c, email: e, me } = await signedUp();
     const other = client();
@@ -278,9 +289,9 @@ describe('account deletion and storage', () => {
     const r = await c.del('/api/account', { password: 'correct horse' });
     expect(r).toMatchObject({ status: 200, json: { deleted: true } });
     expect((await other.get('/api/account/me')).json.user).toBeNull();
-    expect(store.userById(me.user.id)).toBeUndefined();
-    expect(store.listSessions(me.user.id)).toHaveLength(0);
-    expect(store.ledger(`u:${me.user.id}`, 50)).toHaveLength(0);
+    expect(await store.userById(me.user.id)).toBeFalsy();
+    expect(await store.listSessions(me.user.id)).toHaveLength(0);
+    expect(await store.ledger(`u:${me.user.id}`, 50)).toHaveLength(0);
     expect((await client().post('/api/account/login', { email: e, password: 'correct horse' })).status).toBe(401);
   });
 
@@ -294,7 +305,7 @@ describe('account deletion and storage', () => {
     __test.useStore(b);
     expect(b.persistent).toBe(true);
     expect((await client().post('/api/account/login', { email: e, password: 'correct horse' })).status).toBe(200);
-    const user = b.userByEmail(e);
+    const user = await b.userByEmail(e);
     expect(user.password).toMatch(/^scrypt\$16384\$8\$1\$[A-Za-z0-9+/=]{24}\$[A-Za-z0-9+/=]{88}$/);
     expect(fs.existsSync(path.join(dir, 'sabi.db-wal'))).toBe(true);
     const raw = fs.readFileSync(path.join(dir, 'sabi.db')).toString('latin1') + fs.readFileSync(path.join(dir, 'sabi.db-wal')).toString('latin1');
@@ -319,7 +330,7 @@ describe('account deletion and storage', () => {
     expect((await c.post('/api/explore', { topic: 'Memory' })).status).toBe(200);
     expect((await c.get('/api/account/credits')).json.ledger[0].change).toBe(-1);
     expect((await c.del('/api/account', { password: 'correct horse' })).status).toBe(200);
-    expect(mem.userById(me.user.id)).toBeUndefined();
+    expect(await mem.userById(me.user.id)).toBeUndefined();
   });
 });
 

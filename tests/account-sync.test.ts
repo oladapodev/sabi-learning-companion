@@ -13,6 +13,9 @@ import { accountRoutes, __test } from '../server/accounts.mjs';
 import { openStore } from '../server/store.mjs';
 // @ts-expect-error server runtime JavaScript
 import { SYNC_LIMITS } from '../server/accountSync.mjs';
+// @ts-expect-error server runtime JavaScript
+import { openRemoteStore } from '../server/remoteStore.mjs';
+import { fakeCloud } from './fakeCloud';
 
 const DAY = 86_400_000;
 let now = Date.UTC(2026, 11, 3, 10, 0, 0);
@@ -75,6 +78,13 @@ const session = (id: string, updatedAt: number, extra: Record<string, unknown> =
 
 const dirs: string[] = [];
 const tempDir = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sabi-sync-')); dirs.push(d); return d; };
+/** The same behaviour is checked on the local file store and on the cloud store (D1 through the real Worker, faked). */
+const STORES = ['sqlite', 'remote'] as const;
+function useKind(kind: typeof STORES[number]) {
+  if (kind === 'remote') { const cloud = fakeCloud({ delay: false }); store = openRemoteStore(cloud.cfg, { fetch: cloud.fetch, log: quiet }); }
+  else store = openStore({ dir: tempDir(), onFallback: quiet });
+  __test.useStore(store);
+}
 
 beforeAll(async () => {
   store = openStore({ dir: tempDir(), onFallback: quiet });
@@ -87,7 +97,8 @@ beforeAll(async () => {
 afterAll(async () => { __test.setClock(null); await new Promise((ok) => server.close(ok)); });
 beforeEach(() => { __test.resetLimits(); });
 
-describe('class sync', () => {
+describe.each(STORES)('class sync (%s store)', (kind) => {
+  beforeAll(() => useKind(kind));
   it('needs a session for every class and settings route', async () => {
     const guest = client();
     for (const r of [
@@ -113,7 +124,7 @@ describe('class sync', () => {
     const one = await c.get('/api/account/classes/explore-1');
     expect(one.json.class).toEqual(s1);
     // stored gzipped
-    const row = store.classFull(user.id, 'explore-1');
+    const row = await store.classFull(user.id, 'explore-1');
     expect(row.body[0]).toBe(0x1f); expect(row.body[1]).toBe(0x8b);
 
     // another account cannot see, read, overwrite or delete it
@@ -190,7 +201,7 @@ describe('class sync', () => {
 
   it('caps the number of classes an account keeps, with a plain message', async () => {
     const { c, user } = await signedUp();
-    for (let i = 0; i < 500; i++) store.putClass(user.id, { id: `cap-${i}`, title: 't', lessonId: 'explore', field: null, createdAt: now, updatedAt: now, changedAt: now, size: 10, body: Buffer.from('x') });
+    for (let i = 0; i < 500; i++) await store.putClass(user.id, { id: `cap-${i}`, title: 't', lessonId: 'explore', field: null, createdAt: now, updatedAt: now, changedAt: now, size: 10, body: Buffer.from('x') });
     const r = await c.put('/api/account/classes/one-more', { session: session('one-more', now) });
     expect(r).toMatchObject({ status: 409 });
     expect(r.json.error).toMatch(/^Your account holds 500 classes/);
@@ -214,12 +225,13 @@ describe('class sync', () => {
     await c.put('/api/account/classes/g1', { session: session('g1', now) });
     await c.put('/api/account/prefs', { prefs: { theme: 'light' }, updatedAt: now });
     expect((await c.del('/api/account', { password: 'correct horse' })).status).toBe(200);
-    expect(store.classMeta(user.id, 'g1')).toBeFalsy();
-    expect(store.prefs(user.id)).toBeNull();
+    expect(await store.classMeta(user.id, 'g1')).toBeFalsy();
+    expect(await store.prefs(user.id)).toBeNull();
   });
 });
 
-describe('settings sync', () => {
+describe.each(STORES)('settings sync (%s store)', (kind) => {
+  beforeAll(() => useKind(kind));
   it('saves settings with last write wins', async () => {
     const { c } = await signedUp();
     expect((await c.get('/api/account/prefs')).json).toEqual({ prefs: null, updatedAt: 0 });
@@ -235,7 +247,8 @@ describe('settings sync', () => {
   });
 });
 
-describe('sign in with your browser', () => {
+describe.each(STORES)('sign in with your browser (%s store)', (kind) => {
+  beforeAll(() => useKind(kind));
   async function startLink() {
     const app = client({ 'user-agent': ELECTRON });
     const r = await app.post('/api/account/link/start');
@@ -251,7 +264,7 @@ describe('sign in with your browser', () => {
     expect(expiresAt).toBe(now + 10 * 60_000);
     expect(app.jar.get('sabi_link')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     // stored hashed: the plain code is nowhere in the store
-    const row = store.linkByHash(createHash('sha256').update(code).digest('hex'));
+    const row = await store.linkByHash(createHash('sha256').update(code).digest('hex'));
     expect(row.state).toBe('pending');
     expect(JSON.stringify(row)).not.toContain(code);
 
@@ -335,10 +348,12 @@ describe('storage upgrade', () => {
     // make it look like a database from before this change
     const { DatabaseSync } = await import('node:sqlite');
     const db = new DatabaseSync(path.join(dir, 'sabi.db'));
-    db.exec('DROP TABLE classes; DROP TABLE prefs; DROP TABLE link_codes; PRAGMA user_version = 1;');
+    db.exec('DROP TABLE classes; DROP TABLE prefs; DROP TABLE link_codes; DROP TABLE mail_codes; DROP TABLE mail_sends; ALTER TABLE users DROP COLUMN verified_at; PRAGMA user_version = 1;');
     db.close();
     const b = openStore({ dir, onFallback: quiet });
+    expect(b.persistent).toBe(true); // the same file, not a fallback
     expect(b.userByEmail('old@example.com').name).toBe('Old');
+    expect(b.userByEmail('old@example.com').verifiedAt).toBe(now); // accounts from before count as confirmed
     b.putClass('u-old', { id: 'c1', title: 't', lessonId: 'explore', field: null, createdAt: now, updatedAt: now, changedAt: now, size: 1, body: Buffer.from('x') });
     expect(b.classMeta('u-old', 'c1').title).toBe('t');
     b.close();
@@ -355,7 +370,7 @@ describe('storage upgrade', () => {
     m.createLink({ codeHash: 'h', pollHash: 'p', device: 'd', createdAt: 1, expiresAt: 10 });
     expect(m.setLinkState('h', 'approved', 'u1')).toBe(1);
     expect(m.setLinkState('h', 'refused', null)).toBe(0);
-    m.deleteExpiredLinks(10);
+    m.prune({ now: 10, guestsBefore: 0, tombstonesBefore: 0 });
     expect(m.linkByHash('h')).toBeFalsy();
   });
 });

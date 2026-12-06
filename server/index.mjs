@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beatLine, planLine, planApproach, exploreMessages, createClassState, MAX_BEATS, planMessages, parsePlan } from './explore.mjs';
-import { accountRoutes, chargeForClass, accountsOpen } from './accounts.mjs';
+import { accountRoutes, chargeForClass, accountsOpen, signedInUser } from './accounts.mjs';
 import { fromProxy } from './proxy.mjs';
+import { liveRoutes, liveReady } from './live.mjs';
 import { mediaRoutes, findSummary, resolveBeatMedia, findImage, topicQuery } from './media.mjs';
 import { publicDemoLimit } from './publicLimits.mjs';
 import { helperRoutes } from './helper.mjs';
@@ -283,10 +284,11 @@ export async function requestHandler(req, res) {
   const url = new URL(req.url, 'http://local');
   watchResponse(res, url);
   try {
-    if (await telemetryRoutes(req, res, url)) return;
+    if (await telemetryRoutes(req, res, url, { userOf: signedInUser })) return;
     if (!publicDemoLimit(req, res, url)) return;
     if (url.pathname.startsWith('/api/account') && await accountRoutes(req, res, url)) return;
     if (url.pathname.startsWith('/api/media') && await mediaRoutes(req, res, url)) return;
+    if (url.pathname.startsWith('/api/live') && await liveRoutes(req, res, url, { readJson, chargeForClass })) return;
     if (url.pathname.startsWith('/api/helper') && await helperRoutes(req, res, url, { providers: PROVIDERS, streamProvider, readJson, chargeForClass, route: url.pathname })) return;
     if (url.pathname === '/api/explore/plan' && req.method === 'POST') {
       // The plan step before a class: gather material (cached for the class that follows) and ask for a short outline.
@@ -403,7 +405,7 @@ export async function requestHandler(req, res) {
     }
     if (url.pathname === '/api/status') {
       res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); // no secrets here; lets the desktop helper check voice status
-      return res.end(JSON.stringify({ accounts: accountsOpen(), primary: ELEVEN_KEY ? { provider: 'elevenlabs', model: ELEVEN_PRIMARY_MODEL, female: (({ name, accent }) => ({ name, accent }))(elVoice('female')), male: (({ name, accent }) => ({ name, accent }))(elVoice('male')) } : null, azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
+      return res.end(JSON.stringify({ accounts: accountsOpen(), live: liveReady(), primary: ELEVEN_KEY ? { provider: 'elevenlabs', model: ELEVEN_PRIMARY_MODEL, female: (({ name, accent }) => ({ name, accent }))(elVoice('female')), male: (({ name, accent }) => ({ name, accent }))(elVoice('male')) } : null, azure: Boolean(KEY && REGION), voice: VOICE, ai: PROVIDERS.map((p) => ({ name: p.name, model: p.model })), eleven: ELEVEN_KEY && SHOW_AUDITIONS ? Object.entries(ELEVEN_VOICES).map(([k, v]) => ({ key: k, name: v.name, accent: v.accent })) : [] }));
     }
     // AI tutor: streamed, sentence-validated replies as Server-Sent Events.
     if (url.pathname === '/api/tutor' && req.method === 'POST') {

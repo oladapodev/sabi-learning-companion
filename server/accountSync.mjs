@@ -1,6 +1,8 @@
 // Classes and settings kept with the account, and "Sign in with your browser" for the desktop app.
 // Routes live under /api/account (see accounts.mjs, which passes its helpers in). Client: src/lib/sync.ts, src/app/pages/Link.tsx.
 // Every class and settings query is scoped to the signed-in user's id: no route can read or change another user's rows.
+// Every store call is awaited. Read-then-write units are single atomic store methods (putClassIfNewer,
+// tombstoneIfNewer, savePrefsIfNewer, setLinkState, consumeLink): see server/store.mjs.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 
@@ -8,7 +10,7 @@ const MB = 1024 * 1024;
 export const SYNC_LIMITS = {
   /** Biggest class request we read (raw JSON). */
   classRequest: 8 * MB,
-  /** Biggest class we keep, after compression. */
+  /** Biggest class we keep, after compression. The cloud store keeps less (store.limits.classStored): D1 rows hold at most 2,000,000 bytes. */
   classStored: 2 * MB,
   /** Most classes one account keeps (deleted ones are not counted). */
   classCount: 500,
@@ -90,15 +92,15 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
 
   // ---------- classes ----------
   if (sub === '/classes' || sub.startsWith('/classes/')) {
-    const { user } = h.requireUser(req, s, t);
+    const { user } = await h.requireUser(req, s, t);
     if (limited(`sync|${user.id}`, RATE.sync, t)) throw new HttpError(429, SYNC_MSG.tooMany);
 
     if (sub === '/classes') {
       if (method !== 'GET') throw new HttpError(405, h.MSG.method);
       const sinceRaw = Number(new URL(req.url || '/', 'http://x').searchParams.get('since') || 0);
       const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? Math.floor(sinceRaw) : 0;
-      const list = s.listClasses(user.id, since).map(publicMeta);
-      const totals = s.classTotals(user.id);
+      const list = (await s.listClasses(user.id, since)).map(publicMeta);
+      const totals = await s.classTotals(user.id);
       return sendJson(res, 200, { classes: list, serverTime: t, count: totals.count, maxCount: SYNC_LIMITS.classCount }), true;
     }
 
@@ -107,7 +109,7 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
     if (!ID.test(id)) throw new HttpError(404, SYNC_MSG.noClass);
 
     if (method === 'GET') {
-      const row = s.classFull(user.id, id);
+      const row = await s.classFull(user.id, id);
       if (!row) throw new HttpError(404, SYNC_MSG.noClass);
       if (row.deletedAt != null || !row.body) return sendJson(res, 200, { class: null, updatedAt: row.updatedAt, deletedAt: row.deletedAt }), true;
       let session;
@@ -123,21 +125,14 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       if (!isTime(updatedAt)) throw new HttpError(400, SYNC_MSG.badClass);
       if (updatedAt > t + 86_400_000) throw new HttpError(400, SYNC_MSG.badTime);
       const packed = gzipSync(Buffer.from(JSON.stringify(c), 'utf8'));
-      if (packed.length > SYNC_LIMITS.classStored) throw new HttpError(413, SYNC_MSG.classTooBig);
-      const out = s.tx(() => {
-        const old = s.classMeta(user.id, id);
-        if (old && old.deletedAt != null && old.deletedAt >= updatedAt) return { applied: false, updatedAt: old.updatedAt, deletedAt: old.deletedAt };
-        if (old && old.deletedAt == null && old.updatedAt >= updatedAt) return { applied: false, updatedAt: old.updatedAt, deletedAt: null };
-        const totals = s.classTotals(user.id);
-        const live = old && old.deletedAt == null;
-        if (!live && totals.count >= SYNC_LIMITS.classCount) throw new HttpError(409, SYNC_MSG.classCount);
-        if (totals.bytes - (live ? old.size : 0) + packed.length > SYNC_LIMITS.accountBytes) throw new HttpError(409, SYNC_MSG.accountFull);
-        s.putClass(user.id, {
-          id, title: clip(c.title, 200) || 'Untitled class', lessonId: clip(c.lessonId, 60), field: typeof c.field === 'string' ? clip(c.field, 40) : null,
-          createdAt: c.createdAt, updatedAt, changedAt: t, size: packed.length, body: packed,
-        });
-        return { applied: true, updatedAt, deletedAt: null };
-      });
+      if (packed.length > (s.limits?.classStored ?? SYNC_LIMITS.classStored)) throw new HttpError(413, SYNC_MSG.classTooBig);
+      // One atomic store call: newer than what is there (live or deleted), and within the count and size caps.
+      const out = await s.putClassIfNewer(user.id, {
+        id, title: clip(c.title, 200) || 'Untitled class', lessonId: clip(c.lessonId, 60), field: typeof c.field === 'string' ? clip(c.field, 40) : null,
+        createdAt: c.createdAt, updatedAt, changedAt: t, size: packed.length, body: packed,
+      }, { classCount: SYNC_LIMITS.classCount, accountBytes: SYNC_LIMITS.accountBytes });
+      if (out.refused === 'count') throw new HttpError(409, SYNC_MSG.classCount);
+      if (out.refused) throw new HttpError(409, SYNC_MSG.accountFull);
       return sendJson(res, 200, out), true;
     }
 
@@ -146,14 +141,8 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       const deletedAt = body.deletedAt === undefined ? t : body.deletedAt;
       if (!isTime(deletedAt)) throw new HttpError(400, SYNC_MSG.badClass);
       if (deletedAt > t + 86_400_000) throw new HttpError(400, SYNC_MSG.badTime);
-      const out = s.tx(() => {
-        const old = s.classMeta(user.id, id);
-        // A newer change on another device wins over this delete: never lose a class on doubt.
-        if (old && old.deletedAt == null && old.updatedAt > deletedAt) return { deleted: false, updatedAt: old.updatedAt };
-        if (old && old.deletedAt != null && old.deletedAt >= deletedAt) return { deleted: true, deletedAt: old.deletedAt };
-        s.tombstoneClass(user.id, id, deletedAt, t);
-        return { deleted: true, deletedAt };
-      });
+      // One atomic store call. A newer change on another device wins over this delete: never lose a class on doubt.
+      const out = await s.tombstoneIfNewer(user.id, id, deletedAt, t);
       return sendJson(res, 200, out), true;
     }
     throw new HttpError(405, h.MSG.method);
@@ -161,10 +150,10 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
 
   // ---------- settings ----------
   if (sub === '/prefs') {
-    const { user } = h.requireUser(req, s, t);
+    const { user } = await h.requireUser(req, s, t);
     if (limited(`sync|${user.id}`, RATE.sync, t)) throw new HttpError(429, SYNC_MSG.tooMany);
     if (method === 'GET') {
-      const p = s.prefs(user.id);
+      const p = await s.prefs(user.id);
       let prefs = null;
       try { prefs = p ? JSON.parse(p.body) : null; } catch { prefs = null; }
       return sendJson(res, 200, { prefs, updatedAt: p ? p.updatedAt : 0 }), true;
@@ -176,12 +165,11 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       if (updatedAt > t + 86_400_000) throw new HttpError(400, SYNC_MSG.badTime);
       const json = JSON.stringify(prefs);
       if (json.length > SYNC_LIMITS.prefsBytes) throw new HttpError(413, h.MSG.tooLarge);
-      const out = s.tx(() => {
-        const old = s.prefs(user.id);
-        if (old && old.updatedAt >= updatedAt) { let p = null; try { p = JSON.parse(old.body); } catch { p = null; } return { applied: false, prefs: p, updatedAt: old.updatedAt }; }
-        s.savePrefs(user.id, json, updatedAt);
-        return { applied: true, prefs, updatedAt };
-      });
+      // One atomic store call: saved only when newer; otherwise the kept settings come back.
+      const saved = await s.savePrefsIfNewer(user.id, json, updatedAt);
+      let out;
+      if (saved.applied) out = { applied: true, prefs, updatedAt };
+      else { let p = null; try { p = JSON.parse(saved.body); } catch { p = null; } out = { applied: false, prefs: p, updatedAt: saved.updatedAt }; }
       return sendJson(res, 200, out), true;
     }
     throw new HttpError(405, h.MSG.method);
@@ -198,7 +186,7 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       if (limited(`link-start|${ip}`, RATE.linkStart, t)) throw new HttpError(429, SYNC_MSG.tooManyLinks);
       const code = token(16), poll = token(32);
       const expiresAt = t + SYNC_LIMITS.linkMs;
-      s.createLink({ codeHash: sha256(code), pollHash: sha256(poll), device: h.describeDevice(req.headers['user-agent']), createdAt: t, expiresAt });
+      await s.createLink({ codeHash: sha256(code), pollHash: sha256(poll), device: h.describeDevice(req.headers['user-agent']), createdAt: t, expiresAt });
       // The poll secret goes only to the device that started, so someone who sees the link cannot take the sign-in.
       h.addCookie(res, `${LINK_COOKIE}=${poll}; HttpOnly; SameSite=Strict; Path=/api/account/link; Max-Age=${SYNC_LIMITS.linkMs / 1000}${h.isHttps(req) ? '; Secure' : ''}`);
       return sendJson(res, 200, { code, url: `${siteOrigin(req, h.isHttps)}/#/link/${code}`, expiresAt }), true;
@@ -207,7 +195,7 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
     const body = await h.readBody(req);
     const code = typeof body.code === 'string' && CODE.test(body.code) ? body.code : '';
     const codeHash = code ? sha256(code) : '';
-    const found = code ? s.linkByHash(codeHash) : null;
+    const found = code ? await s.linkByHash(codeHash) : null;
     const row = found && sameHash(found.codeHash, codeHash) ? found : null;
     const live = row && row.expiresAt > t;
 
@@ -217,35 +205,30 @@ export async function syncRoutes(req, res, sub, method, s, t, h) {
       const mine = live && typeof poll === 'string' && POLL.test(poll) && sameHash(row.pollHash, sha256(poll));
       if (!mine) return sendJson(res, 200, { state: 'expired' }), true;
       if (row.state === 'pending') return sendJson(res, 200, { state: 'pending', expiresAt: row.expiresAt }), true;
-      // One use: the code is burned whatever the answer.
-      s.deleteLink(row.codeHash);
+      // One use: the code is burned whatever the answer. Burning returns the row, so of two claims at once only one gets it.
+      const burned = await s.consumeLink(row.codeHash);
       h.addCookie(res, `${LINK_COOKIE}=; HttpOnly; SameSite=Strict; Path=/api/account/link; Max-Age=0${h.isHttps(req) ? '; Secure' : ''}`);
-      if (row.state === 'refused') return sendJson(res, 200, { state: 'refused' }), true;
-      const user = row.state === 'approved' && row.userId ? s.userById(row.userId) : null;
+      if (!burned) return sendJson(res, 200, { state: 'expired' }), true;
+      if (burned.state === 'refused') return sendJson(res, 200, { state: 'refused' }), true;
+      const user = burned.state === 'approved' && burned.userId ? await s.userById(burned.userId) : null;
       if (!user) return sendJson(res, 200, { state: 'expired' }), true;
-      const old = h.currentAuth(req, s, t);
-      if (old) s.deleteSession(old.session.id);
-      h.startSession(req, res, s, user.id, t);
-      return sendJson(res, 200, { state: 'approved', ...h.meFor(s, user, `u:${user.id}`, false, t) }), true;
+      const old = await h.currentAuth(req, s, t);
+      if (old) await s.deleteSession(old.session.id);
+      await h.startSession(req, res, s, user.id, t);
+      return sendJson(res, 200, { state: 'approved', ...(await h.meFor(s, user, `u:${user.id}`, false, t)) }), true;
     }
 
     if (action === 'info' || action === 'approve' || action === 'refuse') {
-      const { user } = h.requireUser(req, s, t);
+      const { user } = await h.requireUser(req, s, t);
       if (action !== 'info' && limited(`link-approve|${user.id}`, RATE.linkApprove, t)) throw new HttpError(429, SYNC_MSG.tooMany);
       if (!live) throw new HttpError(410, SYNC_MSG.linkExpired);
       if (action === 'info') return sendJson(res, 200, { state: row.state, device: row.device, expiresAt: row.expiresAt }), true;
       if (row.state !== 'pending') throw new HttpError(409, SYNC_MSG.linkUsed);
-      if (!s.setLinkState(row.codeHash, action === 'approve' ? 'approved' : 'refused', action === 'approve' ? user.id : null)) throw new HttpError(409, SYNC_MSG.linkUsed);
+      if (!(await s.setLinkState(row.codeHash, action === 'approve' ? 'approved' : 'refused', action === 'approve' ? user.id : null))) throw new HttpError(409, SYNC_MSG.linkUsed);
       return sendJson(res, 200, { state: action === 'approve' ? 'approved' : 'refused', device: row.device }), true;
     }
     throw new HttpError(404, h.MSG.notFound);
   }
 
   return false;
-}
-
-/** Hourly cleanup, called from accounts.mjs maintain(). */
-export function syncMaintenance(s, t) {
-  s.deleteExpiredLinks(t);
-  s.pruneTombstones(t - SYNC_LIMITS.tombstoneMs);
 }

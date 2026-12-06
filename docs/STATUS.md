@@ -6,7 +6,7 @@ Version 0.2.3, December 2026. This page says what works, how we know, and what d
 
 | Suite | Count | Covers |
 |---|---|---|
-| `npm test` (repo root) | 282 | board layout, class model, router, library, credits, accounts, sync, helper rules on the server |
+| `npm test` (repo root) | 423 | board layout, class model, router, library, credits, accounts on both stores (local file and Cloudflare D1 behind a fake Worker), email codes, sync, the live talk, usage reports, helper rules on the server |
 | `npm test` (`desktop/`) | 153 | app matching, the task loop, judging changes, lessons, the click catcher, the bar's layout, screen units, the screen map, the log's redaction |
 | `npm run e2e` | 9 browser suites | board, voices, a class end to end, the library, landing, accounts, sync between two browsers, sign-in with the browser |
 
@@ -17,12 +17,15 @@ Version 0.2.3, December 2026. This page says what works, how we know, and what d
 | Landing page, Learn, top bar | works; the owner approved the look |
 | Classes: plan, teach, board, voice, questions, library | works with a Groq or DeepSeek key |
 | First-time questions | works |
-| Accounts, sessions, credits | works locally |
+| Accounts, sessions, credits | work locally and on the website (Cloudflare D1). The account flows were run against the real database on 6 December 2026 |
+| Confirming an email address, resetting a password | work in a browser test with a local outbox. On the website the mail goes through Cloudflare Email Service; **no real mail has been received and read by a person yet** |
+| Talk with Sabi (live voice, an experiment) | works on a developer's computer with a Google AI key: checked in a real browser with a recorded question played into a fake microphone (Sabi heard it, answered out loud and drew on the board). Not tried by a person with a real microphone. Off on the website |
+| The question about usage reports | works; before a yes nothing is kept on the device. In PostHog a person appears only after a yes; **not yet confirmed by looking in PostHog** |
 | Sync of classes and settings | works; tested with two browsers. Not yet tried between real phones and laptops |
 | Sign in with your browser | works in tests; not tried in the real desktop app |
 | Guided lesson and replay screens | work; not reviewed since the redesign |
 | Phone layout | built; not tested on real phones |
-| Hosting | the web app and API run at https://sabi.oladapo.dev (Vercel, behind a Cloudflare Worker on the domain). Accounts are closed there: the host has no storage that lasts, so sign-up waits for a real database. Guests' daily credits can reset when the host restarts |
+| Hosting | the web app and API run at https://sabi.oladapo.dev: a Cloudflare Worker on the domain passes requests to the server on Vercel, and gives the server its database (Cloudflare D1) and its mail (Cloudflare Email Service). Accounts are open there. The limits per network (sign-ups, wrong passwords) are counted per server instance, not across all of them |
 
 Known: the ElevenLabs key in use returns 401, so the voice falls back to Azure.
 

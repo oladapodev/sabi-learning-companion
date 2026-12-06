@@ -340,6 +340,86 @@ describe('telemetry: sinks', () => {
   });
 });
 
+describe('telemetry: people who said yes to reports', () => {
+  const USER = { id: 'usr_4f9a2c7e1b', name: 'Tolu Ade', email: 'tolu@example.org' };
+  const view = [{ t: NOW, name: 'page_view', props: { page: 'learn' } }];
+  const withEnv = async (vars: Rec, fn: () => unknown) => {
+    const old: Rec = {};
+    for (const k of Object.keys(vars)) { old[k] = process.env[k]; if (vars[k] === undefined) delete process.env[k]; else process.env[k] = vars[k]; }
+    try { return await fn(); } finally { for (const k of Object.keys(old)) { if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k]; } }
+  };
+
+  it('a yes gets a person profile with the system and the app, and nothing else', () => {
+    const [r] = ingest(body(view, { consent: 'yes', os: 'linux', version: '0.2.3', lang: 'en-GB' }), { now: NOW, country: 'NG' });
+    const e = postHogEvent(r);
+    expect(e.distinct_id).toBe(ID);
+    expect(e.properties.$process_person_profile).toBe(true);
+    expect(e.properties.$set).toMatchObject({ signed_in: false, app: 'web', app_version: '0.2.3', os: 'linux', lang: 'en-GB', country: 'NG' });
+    for (const k of Object.keys(e.properties.$set)) expect(['signed_in', 'app', 'app_version', 'os', 'os_version', 'browser', 'lang', 'country']).toContain(k);
+    expect(e.properties.$set_once).toEqual({ first_app: 'web', first_version: '0.2.3' });
+  });
+  it('no answer yet, or anything but "yes": no person profile, whatever the client claims', () => {
+    for (const consent of [undefined, 'unset', 'no', true, 'YES']) {
+      const [r] = ingest(body(view, { consent, user: 'usr_someone_else', person: { email: 'x@y.z' } }), { now: NOW, user: USER });
+      const e = postHogEvent(r);
+      expect(e.properties.$process_person_profile).toBe(false);
+      expect(e.distinct_id).toBe(ID);
+      expect(JSON.stringify(e)).not.toMatch(/usr_|@/);
+    }
+  });
+  it('who is signed in comes from the server, never from the client', () => {
+    const [r] = ingest(body(view, { consent: 'yes', user: 'usr_someone_else', person: { email: 'x@y.z' } }), { now: NOW, user: null });
+    const e = postHogEvent(r);
+    expect(e.distinct_id).toBe(ID);
+    expect(JSON.stringify(e)).not.toMatch(/usr_someone_else|x@y\.z/);
+  });
+  it('a signed-in person who said yes is their account, without name or email unless the owner asks for them', async () => {
+    await withEnv({ SABI_TELEMETRY_IDENTITY: undefined }, () => {
+      const [r] = ingest(body(view, { consent: 'yes' }), { now: NOW, user: USER });
+      const e = postHogEvent(r);
+      expect(e.distinct_id).toBe(USER.id);
+      expect(e.properties.$set.signed_in).toBe(true);
+      expect(JSON.stringify(e)).not.toMatch(/Tolu|example\.org/);
+    });
+    await withEnv({ SABI_TELEMETRY_IDENTITY: 'email' }, () => {
+      const [r] = ingest(body(view, { consent: 'yes' }), { now: NOW, user: USER });
+      expect(postHogEvent(r).properties.$set).toMatchObject({ signed_in: true, name: 'Tolu Ade', email: 'tolu@example.org' });
+    });
+  });
+  it('linking joins the device to the account once there is an account, and is dropped when there is none', () => {
+    const link = [{ t: NOW, name: 'account_linked' }];
+    const [r] = ingest(body(link, { consent: 'yes' }), { now: NOW, user: USER });
+    const e = postHogEvent(r);
+    expect(e.event).toBe('$identify');
+    expect(e.distinct_id).toBe(USER.id);
+    expect(e.properties.$anon_distinct_id).toBe(ID);
+    expect(ingest(body(link, { consent: 'yes' }), { now: NOW, user: null })).toEqual([]);
+    expect(ingest(body(link), { now: NOW, user: USER })).toEqual([]);
+  });
+  it('the route asks who is signed in only for a yes with a sign-in cookie, and at most once in a while', async () => {
+    await withEnv({ SABI_TELEMETRY_FILE: path.join(tmp(), 't.jsonl'), SABI_TELEMETRY: undefined }, async () => {
+      __test.reset();
+      let asked = 0;
+      const userOf = async () => { asked++; return USER; };
+      const post = async (b: Rec, cookie?: string) => {
+        const text = JSON.stringify(b);
+        const req: Rec = { method: 'POST', headers: { host: 'sabi.test', origin: 'http://sabi.test', 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, socket: { remoteAddress: '10.0.0.9' },
+          on(ev: string, fn: (c?: Buffer) => void) { if (ev === 'data') fn(Buffer.from(text)); if (ev === 'end') fn(); return this; }, [Symbol.asyncIterator]: async function* () { yield Buffer.from(text); } };
+        const res: Rec = { writeHead() { return this; }, end() {}, setHeader() {} };
+        await telemetryRoutes(req, res, new URL('http://x/api/t'), { userOf });
+      };
+      await post(body(view));                                   // no yes
+      await post(body(view, { consent: 'yes' }));               // yes, but not signed in
+      expect(asked).toBe(0);
+      await post(body(view, { consent: 'yes' }), 'sabi_session=abc');
+      await post(body(view, { consent: 'yes' }), 'sabi_session=abc');
+      expect(asked).toBe(1);
+      const users = __test.queue().map((r: Rec) => r.ctx.user);
+      expect(users).toEqual([undefined, undefined, USER.id, USER.id]);
+    });
+  });
+});
+
 describe('telemetry: route patterns', () => {
   it('never keeps ids or queries', () => {
     expect(routePattern('/api/explore')).toBe('/api/explore');

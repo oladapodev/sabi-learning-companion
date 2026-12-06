@@ -1,0 +1,28 @@
+/* Talk with Sabi (an experiment). The screen is the class screen (classroom.css); these are the few extra parts. */
+.lv-tag { flex-shrink: 0; height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; background: var(--c-yellow); color: #0A0A0B; font: 650 12.5px/1 var(--font-text); letter-spacing: .01em; }
+.lv-time { flex-shrink: 0; height: 44px; padding: 0 16px; border-radius: 22px; display: inline-flex; align-items: center; background: var(--s2); color: var(--text); font: 600 14.5px/1 var(--font-text); font-variant-numeric: tabular-nums; }
+.lv-time.low { background: var(--c-red); color: #fff; }
+
+/* The microphone button: a ring that grows with the learner's voice. --lv is set from the sound level (0 to 1). */
+.lv-mic { position: relative; }
+.lv-mic::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid var(--c-green); opacity: calc(var(--lv, 0) * 1.6); transform: scale(calc(1 + var(--lv, 0) * .35)); transition: opacity .09s linear, transform .09s linear; pointer-events: none; }
+.lv-mic.off { background: var(--c-red); color: #fff; }
+.lv-mic.off:hover:not(:disabled) { background: color-mix(in srgb, var(--c-red) 86%, #000); }
+.lv-mic.off::after { display: none; }
+
+.cx-line.lv-line { min-width: min(520px, calc(100% - 32px)); }
+.cx-line.lv-line p { flex: 1; }
+.cx-line.lv-line p.you { color: var(--text-2); }
+.cx-line.lv-line p.you::before { content: 'You: '; font-weight: 650; color: var(--text); }
+.cx-line.lv-line p.wait { color: var(--text-3); }
+.cx-line.lv-line .ui-ask { flex: 1; min-width: 0; }
+
+.lv-hint { position: absolute; left: 50%; bottom: 92px; z-index: 6; transform: translateX(-50%); max-width: min(560px, calc(100% - 32px)); padding: 10px 16px; border-radius: 16px; background: var(--c-yellow); color: #0A0A0B; font: 600 14.5px/1.4 var(--font-text); text-align: center; }
+.cx.phone .lv-hint { bottom: 84px; }
+.lv-fine { font-size: 14px; line-height: 1.5; color: var(--text-3); max-width: 46ch; }
+.lv-models { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.lv-models > span { font: 600 12.5px/1 var(--font-text); color: var(--text-3); }
+.lv-now { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: min(640px, 100%); }
+.lv-now p { font-size: clamp(19px, 2.6vw, 26px); line-height: 1.4; color: var(--text); text-wrap: balance; min-height: 2.8em; }
+.lv-now p.you { color: var(--text-2); }
+.lv-now p.wait { color: var(--text-3); }

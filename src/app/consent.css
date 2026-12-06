@@ -1,0 +1,27 @@
+/* The question about usage and error reports. One flat yellow block, bottom left. It opens out of its own round
+   picture, so it reads as one thing arriving, not a panel fading in. */
+.consent { position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 70; width: min(440px, calc(100vw - 32px)); display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px 18px 18px; border-radius: 24px; background: var(--c-yellow, #FFC83D); color: #0A0A0B; font-family: var(--font-text);
+  animation: consent-open .46s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes consent-open { from { clip-path: circle(30px at 46px 46px); } to { clip-path: circle(150% at 46px 46px); } }
+.consent-art { flex-shrink: 0; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #0A0A0B; animation: consent-beat 2.4s .6s ease-in-out infinite; }
+@keyframes consent-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.1); } 30% { transform: scale(.97); } 42% { transform: scale(1.05); } }
+.consent-main { min-width: 0; }
+.consent h2 { margin: 2px 0 6px; font: 700 18px/1.25 var(--font-display); letter-spacing: -.01em; }
+.consent p { margin: 0; font-size: 14.5px; line-height: 1.5; }
+.consent ul { margin: 10px 0 0; padding: 0 0 0 18px; font-size: 14px; line-height: 1.5; }
+.consent li + li { margin-top: 2px; }
+.consent-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.consent-row button { min-height: 40px; padding: 0 16px; border-radius: 999px; cursor: pointer; font: 650 14px var(--font-text); transition: transform .12s, background .15s; }
+.consent-row button:active { transform: scale(.96); }
+.consent-yes { border: 0; background: #0A0A0B; color: #fff; }
+.consent-yes:hover { background: #26262B; }
+.consent-no { border: 2px solid #0A0A0B; background: transparent; color: #0A0A0B; }
+.consent-no:hover { background: rgba(10, 10, 11, .08); }
+.consent-row .consent-more { min-height: 40px; padding: 0 6px; border: 0; background: none; color: #0A0A0B; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.consent :focus-visible { outline: 3px solid #0A0A0B; outline-offset: 2px; }
+.consent.thanks { align-items: center; width: auto; max-width: min(440px, calc(100vw - 32px)); background: var(--c-green, #3DDC84); animation: none; }
+.consent.thanks .consent-art { width: 44px; height: 44px; animation: consent-pop .4s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes consent-pop { from { transform: scale(.4); } }
+/* phones: above the bottom tabs of the app */
+@media (max-width: 760px) { .ax-shell .consent { bottom: calc(82px + env(safe-area-inset-bottom)); } .consent { padding: 16px; gap: 12px; } .consent-art { width: 44px; height: 44px; } .consent-art svg { width: 34px; height: 34px; } }
+@media (prefers-reduced-motion: reduce) { .consent, .consent-art, .consent.thanks .consent-art { animation: none; } }

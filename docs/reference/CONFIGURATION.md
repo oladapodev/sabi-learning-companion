@@ -43,7 +43,10 @@ With no voice key the app falls back to the browser's own speech.
 | `SABI_HELPER_RATE` | `60` | helper calls allowed per minute |
 | `SABI_PUBLIC_DEMO` | off | `1` turns on extra limits for a public demo deployment (`server/publicLimits.mjs`) |
 | `SABI_PROXY_KEY` | none | the key shared with the Cloudflare Worker on the public address (`infra/cloudflare-proxy`). With it, the server trusts that proxy's word on the visitor's address, country and the public host name. Without it nothing of the kind is trusted |
-| `SABI_ACCOUNTS` | open, except on Vercel | `off` closes sign-up and sign-in with a plain message (for a host without storage that lasts); `on` opens them |
+| `SABI_ACCOUNTS` | open, except on Vercel without the cloud store | `off` closes sign-up and sign-in with a plain message (for a host without storage that lasts); `on` opens them |
+| `SABI_CLOUD_URL` | none | the Worker's internal address, `https://sabi.oladapo.dev/__sabi`. With `SABI_CLOUD_KEY`, accounts are kept in Cloudflare D1 and mail goes out through Cloudflare Email Service. Without both, accounts are kept in the local file (`SABI_DATA_DIR`) |
+| `SABI_CLOUD_KEY` | none | the key for those internal routes: the same value as the Worker's secret `CLOUD_KEY`. Not the same as `SABI_PROXY_KEY` |
+| `SABI_MAIL` | on | `off` sends no mail at all. `outbox` makes the development outbox count as a mail service, so sign-up asks for a code (for tests and local trials). Without the cloud, mails are written to `<SABI_DATA_DIR>/outbox.jsonl` and the server logs one line saying so |
 | `SABI_DEBUG` | off | more server logging |
 
 ### Usage and error reports
@@ -55,6 +58,10 @@ See [the analytics guide](../guides/ANALYTICS.md).
 | `POSTHOG_KEY` | none | the PostHog project API key. With it, reports are forwarded to PostHog. Without it they are written to a local file (and nothing is recorded on a host with a read-only disk) |
 | `POSTHOG_HOST` | `https://us.i.posthog.com` | use `https://eu.i.posthog.com` for the EU cloud |
 | `SABI_TELEMETRY` | on | `off` records nothing; `/api/t` still answers |
+| `SABI_TELEMETRY_IDENTITY` | `id` | what the analytics store learns about a signed-in person who said yes to reports: `id` (the account id only) or `email` (also the name and email). Tell people before you set `email` |
+| `GEMINI_API_KEY` | none | a Google AI key. With it, "Talk with Sabi" (the live voice experiment) is on. It stays on the server: the browser gets a token for one talk |
+| `SABI_LIVE` | on with a key | `off` turns the experiment off. On a public demo (`SABI_PUBLIC_DEMO=1`) it is off until this is `on`, because every talk costs money |
+| `SABI_LIVE_MODEL` | `gemini-4-live` | the default model of a talk: `gemini-4-live`, `gemini-3.8-live` or `gemini-3.1-flash-live-preview` |
 | `SABI_TELEMETRY_FILE` | `data/telemetry.jsonl` | where the local file goes |
 
 The build writes the web app's source maps to `maps/` (git-ignored, never served). The server reads them to turn a crash in minified code into real file names and lines, so `maps/` must be deployed with the server.

@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { track } from '../lib/telemetry';
+import { track, linkAccount, unlinkAccount, onConsent } from '../lib/telemetry';
 import { account, type AccountUser, type Credits, type Me } from '../lib/account';
 import { startSync, stopSync } from '../lib/sync';
 
-export type AuthResult = { ok: true } | { ok: false; error: string };
+export type AuthResult = { ok: true; /** after sign-up: false when the address still has to be confirmed with the code Sabi sent */ verified?: boolean } | { ok: false; error: string };
 export interface AccountApi {
   /** false until the first answer from the server (or a failure). */
   ready: boolean;
@@ -11,6 +11,8 @@ export interface AccountApi {
   credits: Credits | null;
   /** false when this server cannot keep accounts (temporary disk). */
   persistent: boolean;
+  /** true when this server can send email: an address can be confirmed and a password reset. */
+  mail: boolean;
   /** Set when the server could not be reached. */
   error: string;
   refresh: () => Promise<void>;
@@ -32,7 +34,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState('');
   const seq = useRef(0), lastFocus = useRef(0);
 
-  const take = useCallback((m: Me) => { setMe({ user: m.user, credits: m.credits, persistent: m.persistent }); setError(''); setReady(true); }, []);
+  const take = useCallback((m: Me) => { setMe({ user: m.user, credits: m.credits, persistent: m.persistent, mail: m.mail }); setError(''); setReady(true); }, []);
   const refresh = useCallback(async () => {
     const n = ++seq.current;
     const r = await account.me();
@@ -55,6 +57,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     if (userId) startSync(userId); else stopSync();
   }, [ready, userId]);
   useEffect(() => () => stopSync(), []);
+  // Someone who said yes to reports and is signed in: their reports are linked to the account (and again right after a yes).
+  useEffect(() => { if (!userId) { unlinkAccount(); return; } linkAccount(); return onConsent(linkAccount); }, [userId]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthResult> => {
     const r = await account.signIn(email, password);
@@ -66,7 +70,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     const r = await account.signUp(name, email, password);
     if (!r.ok) return { ok: false, error: r.error };
     track('signup');
-    seq.current++; take(r); return { ok: true };
+    seq.current++; take(r); return { ok: true, verified: r.user?.verified !== false };
   }, [take]);
   const signOut = useCallback(async (): Promise<AuthResult> => {
     const r = await account.signOut();
@@ -79,7 +83,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const setUser = useCallback((u: AccountUser | null) => setMe((m) => (m ? { ...m, user: u } : m)), []);
 
   const value = useMemo<AccountApi>(() => ({
-    ready, error, user: me?.user ?? null, credits: me?.credits ?? null, persistent: me?.persistent ?? true,
+    ready, error, user: me?.user ?? null, credits: me?.credits ?? null, persistent: me?.persistent ?? true, mail: me?.mail ?? false,
     refresh, signIn, signUp, signOut, setUser,
   }), [ready, error, me, refresh, signIn, signUp, signOut, setUser]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

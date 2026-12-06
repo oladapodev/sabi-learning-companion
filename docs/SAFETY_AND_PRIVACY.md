@@ -37,20 +37,23 @@ Settings let the person turn pictures off, keep "only the app" on, and stop Sabi
 | The topic | Wikipedia and Wikimedia Commons | to fetch a summary and pictures |
 | The task text, the list of controls of the app in use, the names of installed and open apps | the Sabi server, then an AI provider | a desktop task or lesson |
 | A picture of the app window (masked) | the Sabi server, then a vision model | only when the list is not enough |
-| Account email, name, password hash, classes, settings | the Sabi server's database | for accounts |
+| Account email, name, password hash, classes, settings | the Sabi server's database: on the website, Cloudflare D1 (through Sabi's own Worker); on a computer, a local file | for accounts |
+| The email address and a 6-digit code | Cloudflare Email Service, then the person's mail provider | to confirm an address or reset a password |
 | Usage and error reports: event names, counts, timings, the system and version, error stacks | the Sabi server, then the analytics store (PostHog) when one is set up | while reports are switched on |
+| Talk with Sabi (the live voice experiment): the sound of the microphone while a talk is on, what is typed into the talk, the topic, the level and what the learner told Sabi about themselves | Google (the Gemini Live API), straight from the browser, with a token that is good for one talk | to understand the learner and to answer out loud. Nothing of a talk is saved by Sabi |
 
 Never sent: passwords typed by the person into apps, the whole screen, other apps' windows, file contents (beyond what a visible control's name shows), the helper's log.
 
 ### Usage and error reports
 
-Sabi reports what gets used and what breaks, so problems on a system or a version we cannot see get fixed. The reports hold no content: never a question, a topic, a task, anything typed, a file name, a window title, a name or an email. They use an anonymous id made on the device, no cookies, and the server does not keep the sender's address. Every event is listed in [the telemetry reference](reference/TELEMETRY.md), and the server drops anything that is not on that list. One switch turns them off for a device: Account → Reports on the web, Computer → Settings → Reports in the desktop app.
+Sabi reports what gets used and what breaks, so problems on a system or a version we cannot see get fixed. The reports hold no content: never a question, a topic, a task, anything typed, a file name, a window title, a name or an email. Sabi asks once whether it may send them. Until the answer, a report carries an id that lasts for one visit and nothing is kept on the device. After a yes, the device keeps one random id and the reports of a signed-in person are joined to their account id (and to their name and email only where the owner of the server switched that on). After a no, nothing is sent. The server does not keep the sender's address. Every event is listed in [the telemetry reference](reference/TELEMETRY.md), and the server drops anything that is not on that list. One switch turns them off for a device: Account → Reports on the web, Computer → Settings → Reports in the desktop app.
 
 Keys for AI and voice providers exist only on the server.
 
 ## What is stored
 
-- **Server:** `data/sabi.db` (accounts, sessions, credits, synced classes and settings), `cache/tts` (audio by text).
+- **Server:** accounts, sessions, credits, synced classes and settings. On the website these are in Cloudflare D1 (database `sabi`); a server on a computer keeps them in `data/sabi.db`. Also `cache/tts` (audio by text).
+- **Mail:** a mail holds only what the code is for, the code, that it lasts 15 minutes, and "If you did not ask for this, you can ignore this email." No images, no links that track. The server keeps a hash of the code (never the code), and a hash of the address with a count, for an hour, to limit how many mails go to it. Logs show an address only as `a***@domain` and never show a code.
 - **Browser:** preferences in `localStorage`, classes in IndexedDB.
 - **Desktop app:** `~/.config/sabi-overlay/`: settings, history of tasks (the task text and the steps), replays, the bar's place, the log (no typed text, document content, file names or keys), the permission token, the sign-in cookie.
 

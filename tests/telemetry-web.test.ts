@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { __testTransport, browserOf, flush, osOf, reportError, setTelemetry, telemetryOn, track } from '../src/lib/telemetry';
+import { __testTransport, browserOf, consent, flush, linkAccount, onConsent, osOf, reportError, setTelemetry, telemetryOn, track, unlinkAccount } from '../src/lib/telemetry';
 
 let sent: Array<{ v: number; ctx: Record<string, unknown>; events: Array<{ name: string; props?: Record<string, unknown>; error?: Record<string, unknown> }> }> = [];
 beforeEach(() => { localStorage.clear(); sent = []; __testTransport((body) => sent.push(JSON.parse(body))); });
@@ -29,15 +29,58 @@ describe('reports from the web app', () => {
     expect(events.map((e) => e.name)).toEqual(['page_view', 'class_started']);
     expect(ctx.app).toBe('web');
     expect(String(ctx.id)).toMatch(/^[\w-]{10,}$/);
-    expect(ctx.session).not.toBe(ctx.id);
+    expect(ctx.id).toBe(ctx.session); // not asked yet: the id lasts for this visit only
     expect(Object.keys(ctx).sort()).toEqual(['app', 'browser', 'build', 'id', 'lang', 'os', 'screen', 'session', 'theme', 'version']);
   });
 
-  it('keeps the same anonymous id on this device', () => {
+  it('keeps nothing on the device before the person has answered', () => {
+    localStorage.setItem('sabi.tid', 'an-id-from-an-older-version');
     track('page_view', { page: 'learn' }); flush();
     track('page_view', { page: 'classes' }); flush();
-    expect(sent[0].ctx.id).toBe(sent[1].ctx.id);
-    expect(localStorage.getItem('sabi.tid')).toBe(sent[0].ctx.id);
+    expect(consent()).toBe('unset');
+    expect(sent[0].ctx.id).toBe(sent[1].ctx.id);          // one visit, one id
+    expect(sent[0].ctx).not.toHaveProperty('consent');
+    expect(localStorage.getItem('sabi.tid')).toBeNull();   // and the old stored id is gone
+  });
+
+  it('after a yes the device keeps one id, and says so with every batch', () => {
+    track('page_view', { page: 'learn' }); flush();
+    setTelemetry(true); flush();
+    track('page_view', { page: 'classes' }); flush();
+    expect(consent()).toBe('yes');
+    const yes = sent.at(-2)!, later = sent.at(-1)!;
+    expect(yes.events.map((e) => e.name)).toEqual(['telemetry_on']);
+    expect(yes.ctx.consent).toBe('yes');
+    expect(later.ctx.id).toBe(yes.ctx.id);
+    expect(later.ctx.id).not.toBe(later.ctx.session);
+    expect(localStorage.getItem('sabi.tid')).toBe(later.ctx.id);
+    expect(Object.keys(later.ctx).sort()).toEqual(['app', 'browser', 'build', 'consent', 'id', 'lang', 'os', 'screen', 'session', 'theme', 'version']);
+  });
+
+  it('after a no it sends one last event, forgets the id, and then nothing', () => {
+    setTelemetry(true); flush();
+    setTelemetry(false);
+    expect(sent.at(-1)!.events.map((e) => e.name)).toEqual(['telemetry_off']);
+    const n = sent.length;
+    track('page_view', { page: 'learn' }); flush();
+    expect(sent).toHaveLength(n);
+    expect(consent()).toBe('no');
+    expect(localStorage.getItem('sabi.tid')).toBeNull();
+  });
+
+  it('links a signed-in person to their account only after a yes, once, and never names them', () => {
+    linkAccount(); flush();
+    expect(sent).toHaveLength(0);                           // not asked yet: no link
+    const heard: string[] = []; const stop = onConsent(() => { heard.push('yes'); linkAccount(); });
+    setTelemetry(true);
+    linkAccount(); linkAccount(); flush();
+    stop();
+    const names = sent.flatMap((b) => b.events.map((e) => e.name));
+    expect(heard).toEqual(['yes']);
+    expect(names.filter((n) => n === 'account_linked')).toHaveLength(1);
+    expect(JSON.stringify(sent)).not.toMatch(/email|@|"name":"(?!telemetry_on|account_linked)[^"]*"/);
+    unlinkAccount(); linkAccount(); flush();                // signed out and in again: linked again
+    expect(sent.flatMap((b) => b.events.map((e) => e.name)).filter((n) => n === 'account_linked')).toHaveLength(2);
   });
 
   it('sends at once when twenty events are waiting', () => {

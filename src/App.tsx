@@ -4,6 +4,8 @@ import { Explore } from './app/Explore';
 import { Home } from './app/Home';
 import { LessonView } from './app/LessonView';
 import { ReplayView } from './app/Replay';
+import { LivePage } from './app/Live';
+import { ConsentCard } from './app/ConsentCard';
 import { SettingsDrawer } from './app/SettingsDrawer';
 import { HelpDialog } from './app/HelpDialog';
 import { hasSavedLesson, clearSavedLesson } from './engine/useSession';
@@ -43,6 +45,8 @@ export interface ServerStatus {
   ai?: Array<{ name: string; model: string }>;
   /** false on a website where accounts are closed (no storage that lasts): the sign-in buttons are hidden. */
   accounts?: boolean;
+  /** true where talking with Sabi (the live voice experiment) is turned on. */
+  live?: boolean;
 }
 export interface Prefs { gender: 'female' | 'male'; rate: number; theme: 'light' | 'dark'; aiOn: boolean; board: BoardBg; level: Level; look: Look; way: Way; askFirst: boolean;
   /** About the learner, from the first-time questions (#/start). See src/lib/profile.ts. */
@@ -153,6 +157,7 @@ function AppRoutes() {
   if (page === 'welcome') return (
     <Suspense fallback={<div className="boot" />}>
       <Landing onOpenApp={() => wipeThen(() => nav('#/'))} onAsk={(topic) => wipeThen(() => openExplore(topic))} onSignIn={() => wipeThen(() => nav('#/signin'))} />
+      <ConsentCard accounts={server?.accounts !== false} />
     </Suspense>
   );
 
@@ -173,6 +178,7 @@ function AppRoutes() {
       {page === 'lesson' && <LessonView key={lessonKey} server={server} online={online} prefs={prefs} setPrefs={setPrefs} resume={resume}
         onSettings={() => setSettingsOpen(true)} onExit={() => nav('#/')} onOpenReplay={openReplay} />}
       {page === 'replay' && route.id && <ReplayView key={route.id} id={route.id} onBack={() => nav('#/classes')} prefs={prefs} />}
+      {page === 'live' && <LivePage server={server} prefs={prefs} onExit={() => nav('#/')} />}
       {dialogs}
     </div>
   );
@@ -180,11 +186,12 @@ function AppRoutes() {
   const tab = tabOf(page);
   return (
     <div className="ax-shell">
+      <ConsentCard accounts={server?.accounts !== false} />
       <a className="ax-skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById('main')?.focus(); }}>Skip to content</a>
       <TopBar tab={tab} onNav={nav} onWelcome={toWelcome} theme={prefs.theme} onTheme={toggleTheme} onHelp={() => setHelpOpen(true)} />
       <PhoneTop onNav={nav} onWelcome={toWelcome} theme={prefs.theme} onTheme={toggleTheme} />
       <main className="ax-main" id="main" tabIndex={-1}>
-        {page === 'learn' && <Home prefs={prefs} onStart={openLesson} onExplore={openExplore} onOpenReplay={openReplay} onNav={nav} />}
+        {page === 'learn' && <Home prefs={prefs} live={!!server?.live} onStart={openLesson} onExplore={openExplore} onOpenReplay={openReplay} onNav={nav} />}
         {page === 'classes' && <ClassesPage onOpen={openReplay} onAskAgain={openExplore} onAsk={() => (matchMedia('(max-width: 760px)').matches ? setAskOpen(true) : nav('#/'))} look={look} />}
         {page === 'lessons' && <LessonsPage onStart={openLesson} />}
         {page === 'computer' && <ComputerPage prefs={prefs} />}

@@ -1,9 +1,12 @@
 // Accounts, login sessions and credits (docs/design/OVERHAUL_PLAN.md, section 8). Client: src/lib/account.ts.
 // Wired in server/index.mjs: accountRoutes() answers /api/account/*, chargeForClass() runs before a new class streams.
-import { createHash, randomBytes, randomUUID, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+// Every store call is awaited; each read-then-write unit is one atomic store method (see server/store.mjs).
+import { createHash, randomBytes, randomInt, randomUUID, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { openStore } from './store.mjs';
-import { syncRoutes, syncMaintenance, resetSyncLimits } from './accountSync.mjs';
+import { openRemoteStore, cloudConfig } from './remoteStore.mjs';
+import { mailReady, sendMail, codeMail, maskEmail } from './mail.mjs';
+import { syncRoutes, resetSyncLimits, SYNC_LIMITS } from './accountSync.mjs';
 
 const scrypt = promisify(scryptCb);
 
@@ -16,26 +19,51 @@ const SESSION_MS = 30 * DAY;
 const SESSION_COOKIE = 'sabi_sid';
 const GUEST_COOKIE = 'sabi_gid';
 const BODY_LIMIT = 4096;
-const TOUCH_MS = 60_000;
+// "Last seen" is written at most once in 10 minutes per session, so most requests do not write at all.
+const TOUCH_MS = 10 * 60_000;
 const LOGIN_FAILS = { max: 8, windowMs: 15 * 60_000 };
 const SIGNUPS = { max: 10, windowMs: 60 * 60_000 };
+// Mailed codes: 6 digits, 15 minutes, 5 wrong tries. Per address: one mail a minute, 5 an hour (kept in the store, so
+// every server instance sees the same count). Per network: CODE_SENDS mails asked for, CODE_TRIES wrong codes.
+const CODE_MS = 15 * 60_000;
+const CODE_TRIES = 5;
+const MAIL_RULE = { minuteMs: 60_000, perHour: 5 };
+const CODE_SENDS = { max: 10, windowMs: 60 * 60_000 };
+const CODE_FAILS = { max: 20, windowMs: 15 * 60_000 };
 const SCRYPT = { N: 16384, r: 8, p: 1, keylen: 64 };
 
 let clock = () => Date.now();
 let store = null;
-const getStore = () => (store ||= openStore());
+/** The D1 store when SABI_CLOUD_URL and SABI_CLOUD_KEY are set; else the local file (or memory). */
+const getStore = () => {
+  if (store) return store;
+  const cfg = cloudConfig();
+  store = cfg ? openRemoteStore(cfg) : openStore();
+  return store;
+};
 
-/** Test hooks: inject a store and a clock, clear the in-memory rate limits. */
+// Work that must not hold up the answer (cleanup, mail). Tests wait for it with __test.settle().
+const pending = new Set();
+function background(label, fn) {
+  const p = Promise.resolve().then(fn).catch((e) => console.warn(`[accounts] ${label} failed: ${e?.message || e}`)).finally(() => pending.delete(p));
+  pending.add(p);
+  // On Vercel an instance may be frozen once the answer is sent. Its request context can be told to wait for this
+  // work (the same door @vercel/functions' waitUntil uses), so a confirmation mail is not lost.
+  try { globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(p); } catch { /* not on Vercel */ }
+}
+
+/** Test hooks: inject a store and a clock, clear the in-memory rate limits, wait for background work. */
 export const __test = {
   useStore(s) { store = s; lastMaintenance = 0; },
   setClock(fn) { clock = fn || (() => Date.now()); },
-  resetLimits() { loginFailures.clear(); signupAttempts.clear(); resetSyncLimits(); },
+  resetLimits() { loginFailures.clear(); signupAttempts.clear(); codeSends.clear(); codeFails.clear(); resetSyncLimits(); },
+  async settle() { while (pending.size) await Promise.allSettled([...pending]); },
 };
 
 // ---------- plain-English messages ----------
 /** Accounts need storage that lasts. A hosted deployment without it (Vercel's /tmp) keeps them closed, so nobody
  * makes an account that disappears. SABI_ACCOUNTS=on|off decides; without it, closed on Vercel and open elsewhere. */
-export const accountsOpen = () => (process.env.SABI_ACCOUNTS ? process.env.SABI_ACCOUNTS !== 'off' : !process.env.VERCEL);
+export const accountsOpen = () => (process.env.SABI_ACCOUNTS ? process.env.SABI_ACCOUNTS !== 'off' : !process.env.VERCEL || Boolean(cloudConfig()));
 
 const MSG = {
   closed: 'Accounts are not open on this website yet. You can use Sabi without one.',
@@ -60,9 +88,20 @@ const MSG = {
   server: 'Something went wrong on our side. Try again.',
   outGuest: 'You have used all your classes for today. Create a free account to get 20 classes a day, or come back after midnight UTC.',
   outUser: 'You have used all your classes for today. You get 20 new classes after midnight UTC.',
+  outUnconfirmed: 'You have used all your classes for today. Confirm your email address to get 20 classes a day, or come back after midnight UTC.',
+  storeDown: 'Accounts are not working right now. Try again in a few minutes.',
+  noMail: 'This website cannot send email yet.',
+  noMailReset: 'This website cannot send email yet, so a password cannot be reset here.',
+  mailFailed: 'The email could not be sent. Try again in a few minutes.',
+  mailWait: 'A code was sent a moment ago. Wait a minute before you ask for another one.',
+  mailHour: 'Too many codes were sent to this address. Wait an hour and try again.',
+  tooManyCodes: 'Too many codes from this network. Wait an hour and try again.',
+  tooManyTries: 'Too many wrong codes. Wait 15 minutes and try again.',
+  badCode: 'That code is not right, or it has ended. Ask for a new code.',
+  confirmed: 'Your email address is already confirmed.',
 };
 
-class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
+class HttpError extends Error { constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; } }
 
 // ---------- small helpers ----------
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
@@ -114,6 +153,8 @@ export function describeDevice(ua) {
 // ---------- rate limits (per server instance, in memory) ----------
 const loginFailures = new Map();
 const signupAttempts = new Map();
+const codeSends = new Map();
+const codeFails = new Map();
 function limitState(map, key, windowMs) {
   const t = clock();
   if (map.size > 5000) for (const [k, v] of map) if (v.until <= t) map.delete(k);
@@ -196,24 +237,23 @@ function checkCsrf(req) {
 
 // ---------- sessions and identity ----------
 let lastMaintenance = 0;
+/** Cleanup about once an hour per server instance, in the background: never makes a request wait. */
 function maintain(s, t) {
   if (t - lastMaintenance < 3_600_000) return;
   lastMaintenance = t;
-  s.deleteExpiredSessions(t);
-  s.pruneGuests(t - 3 * DAY);
-  syncMaintenance(s, t);
+  background('cleanup', () => s.prune({ now: t, guestsBefore: t - 3 * DAY, tombstonesBefore: t - SYNC_LIMITS.tombstoneMs }));
 }
 
-/** The signed-in user for this request, or null. */
-function currentAuth(req, s, t) {
+/** The signed-in user for this request, or null. One read; a write only when the session ended or was not seen for 10 minutes. */
+async function currentAuth(req, s, t) {
   const raw = parseCookies(req)[SESSION_COOKIE];
   if (!raw || !/^[A-Za-z0-9_-]{43}$/.test(raw)) return null;
-  const session = s.sessionByHash(sha256(raw));
-  if (!session) return null;
-  if (session.expiresAt <= t) { s.deleteSession(session.id); return null; }
-  const user = s.userById(session.userId);
+  const found = await s.authBySession(sha256(raw));
+  if (!found) return null;
+  const { session, user } = found;
+  if (session.expiresAt <= t) { await s.deleteSession(session.id); return null; }
   if (!user) return null;
-  if (t - session.lastSeenAt >= TOUCH_MS) { s.touchSession(session.id, t); session.lastSeenAt = t; }
+  if (t - session.lastSeenAt >= TOUCH_MS) { await s.touchSession(session.id, t); session.lastSeenAt = t; }
   return { session, user };
 }
 
@@ -226,41 +266,37 @@ function guestId(req, res, create) {
   return id;
 }
 
-function identify(req, res, s, t) {
-  const auth = currentAuth(req, s, t);
-  if (auth) return { auth, owner: `u:${auth.user.id}`, guest: false };
-  return { auth: null, owner: `g:${guestId(req, res, true)}`, guest: true };
+/** An account gets the account allowance once its address is confirmed; until then the guest allowance. */
+const allowanceFor = (user) => (user && user.verifiedAt != null ? ACCOUNT_DAILY : GUEST_DAILY);
+const ALLOWANCE = () => ({ guest: GUEST_DAILY, account: ACCOUNT_DAILY });
+
+async function identify(req, res, s, t) {
+  const auth = await currentAuth(req, s, t);
+  if (auth) return { auth, owner: `u:${auth.user.id}`, guest: false, allowance: allowanceFor(auth.user) };
+  return { auth: null, owner: `g:${guestId(req, res, true)}`, guest: true, allowance: GUEST_DAILY };
 }
 
-function startSession(req, res, s, userId, t) {
+function newSession(req, userId, t) {
   const raw = token(32);
-  const session = { id: token(12), tokenHash: sha256(raw), userId, device: describeDevice(req.headers['user-agent']), createdAt: t, lastSeenAt: t, expiresAt: t + SESSION_MS };
-  s.createSession(session);
+  return { raw, session: { id: token(12), tokenHash: sha256(raw), userId, device: describeDevice(req.headers['user-agent']), createdAt: t, lastSeenAt: t, expiresAt: t + SESSION_MS } };
+}
+async function startSession(req, res, s, userId, t) {
+  const { raw, session } = newSession(req, userId, t);
+  await s.createSession(session);
   addCookie(res, cookie(req, SESSION_COOKIE, raw, SESSION_MS / 1000));
   return session;
 }
 const clearSessionCookie = (req, res) => addCookie(res, cookie(req, SESSION_COOKIE, '', 0));
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, createdAt: u.createdAt, verified: u.verifiedAt != null });
 
 // ---------- credits ----------
-/** Applies the daily reset lazily and returns the balance. Call inside a transaction. */
-function refreshWallet(s, owner, guest, t) {
-  const allowance = guest ? GUEST_DAILY : ACCOUNT_DAILY;
-  const day = utcDay(t);
-  const w = s.wallet(owner);
-  if (w && w.day === day) return w.balance;
-  const balance = Math.max(allowance, 0);
-  const change = balance - (w ? w.balance : 0);
-  s.saveWallet(owner, balance, day, t);
-  if (change) s.addLedger({ id: randomUUID(), owner, at: t, change, reason: 'Daily classes', balance });
-  return balance;
+const creditsShape = (balance, allowance, guest, t) => ({ balance, dailyAllowance: allowance, resetsAt: nextReset(t), guest });
+async function creditsFor(s, owner, guest, t, allowance) {
+  const balance = await s.refreshWallet(owner, allowance, utcDay(t), t, randomUUID());
+  return creditsShape(balance, allowance, guest, t);
 }
-function creditsFor(s, owner, guest, t) {
-  const balance = s.tx(() => refreshWallet(s, owner, guest, t));
-  return { balance, dailyAllowance: guest ? GUEST_DAILY : ACCOUNT_DAILY, resetsAt: nextReset(t), guest };
-}
-function meFor(s, user, owner, guest, t) {
-  return { user: user ? publicUser(user) : null, credits: creditsFor(s, owner, guest, t), persistent: s.persistent };
+async function meFor(s, user, owner, guest, t) {
+  return { user: user ? publicUser(user) : null, credits: await creditsFor(s, owner, guest, t, user ? allowanceFor(user) : GUEST_DAILY), persistent: s.persistent, mail: mailReady() };
 }
 
 /** Check and spend one credit for a new class. Writes the refusal itself and returns { ok: false } when the learner is out of credits. */
@@ -270,16 +306,12 @@ export async function chargeForClass(req, res, info = {}) {
   try {
     const s = getStore(); const t = clock();
     maintain(s, t);
-    const { owner, guest } = identify(req, res, s, t);
-    const spent = s.tx(() => {
-      const balance = refreshWallet(s, owner, guest, t);
-      if (balance <= 0) return false;
-      s.saveWallet(owner, balance - 1, utcDay(t), t);
-      s.addLedger({ id: randomUUID(), owner, at: t, change: -1, reason: `New class: ${clipTopic(info.topic)}`, balance: balance - 1 });
-      return true;
-    });
+    const { auth, owner, guest, allowance } = await identify(req, res, s, t);
+    // One atomic store call: the daily reset, then one credit, never below zero even with two requests at once.
+    const { spent } = await s.spendCredit(owner, allowance, utcDay(t), t, { refresh: randomUUID(), spend: randomUUID() }, `New class: ${clipTopic(info.topic)}`);
     if (spent) return { ok: true };
-    refused = { error: guest ? MSG.outGuest : MSG.outUser, credits: { balance: 0, dailyAllowance: guest ? GUEST_DAILY : ACCOUNT_DAILY, resetsAt: nextReset(t), guest } };
+    const error = guest ? MSG.outGuest : auth.user.verifiedAt == null ? MSG.outUnconfirmed : MSG.outUser;
+    refused = { error, credits: creditsShape(0, allowance, guest, t) };
   } catch (e) {
     // Never block teaching because the credit store failed.
     console.error('[accounts] credit check failed, allowing the class:', e?.message || e);
@@ -289,9 +321,24 @@ export async function chargeForClass(req, res, info = {}) {
   return { ok: false };
 }
 
+// ---------- mailed codes ----------
+const codeHash = (userId, kind, code) => sha256(`${userId}|${kind}|${code}`);
+const mailKey = (email) => sha256(`mail|${email}`);
+
+/** Mail a new code to the user, if the per-address limits allow. → { sent, waitMs }. Throws when the mail could not go. */
+async function mailCode(s, user, kind, t) {
+  const gate = await s.allowMail(mailKey(user.email), t, MAIL_RULE);
+  if (!gate.ok) return { sent: false, waitMs: gate.waitMs };
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  await s.saveMailCode({ userId: user.id, kind, codeHash: codeHash(user.id, kind, code), createdAt: t, expiresAt: t + CODE_MS });
+  await sendMail({ to: user.email, ...codeMail(kind, code) });
+  return { sent: true, waitMs: gate.waitMs };
+}
+const waitError = (waitMs) => new HttpError(429, waitMs > 60_000 ? MSG.mailHour : MSG.mailWait, { waitSeconds: Math.ceil(waitMs / 1000) });
+
 // ---------- routes ----------
-function requireUser(req, s, t) {
-  const auth = currentAuth(req, s, t);
+async function requireUser(req, s, t) {
+  const auth = await currentAuth(req, s, t);
   if (!auth) throw new HttpError(401, MSG.signIn);
   return auth;
 }
@@ -306,6 +353,8 @@ async function checkOwnPassword(req, user, password, message) {
   }
 }
 
+const OPEN_ONLY = new Set(['POST /signup', 'POST /login', 'POST /password/forgot', 'POST /password/reset']);
+
 async function handle(req, res, sub) {
   const method = req.method || 'GET';
   const s = getStore();
@@ -315,11 +364,11 @@ async function handle(req, res, sub) {
   const route = `${method} ${sub}`;
 
   if (route === 'GET /me') {
-    const { auth, owner, guest } = identify(req, res, s, t);
-    return sendJson(res, 200, meFor(s, auth?.user, owner, guest, t));
+    const { auth, owner, guest } = await identify(req, res, s, t);
+    return sendJson(res, 200, await meFor(s, auth?.user, owner, guest, t));
   }
 
-  if (!accountsOpen() && (route === 'POST /signup' || route === 'POST /login' || sub.startsWith('/link/'))) throw new HttpError(503, MSG.closed);
+  if (!accountsOpen() && (OPEN_ONLY.has(route) || sub.startsWith('/link/'))) throw new HttpError(503, MSG.closed);
 
   if (route === 'POST /signup') {
     const ip = clientIp(req);
@@ -329,13 +378,17 @@ async function handle(req, res, sub) {
     const name = cleanName(body.name);
     const email = cleanEmail(body.email);
     const password = checkNewPassword(body.password);
-    if (s.userByEmail(email)) throw new HttpError(409, MSG.emailTaken);
-    const user = { id: randomUUID(), email, name, password: await hashPassword(password), createdAt: clock() };
-    try { s.createUser(user); } catch (e) { if (e.code === 'EXISTS') throw new HttpError(409, MSG.emailTaken); throw e; }
-    const old = currentAuth(req, s, t);
-    if (old) s.deleteSession(old.session.id);
-    startSession(req, res, s, user.id, clock());
-    return sendJson(res, 201, meFor(s, user, `u:${user.id}`, false, clock()));
+    if (await s.userByEmail(email)) throw new HttpError(409, MSG.emailTaken);
+    // With mail, the address must be confirmed with a mailed code; without mail there is nothing to confirm.
+    const mail = mailReady();
+    const createdAt = clock();
+    const user = { id: randomUUID(), email, name, password: await hashPassword(password), createdAt, verifiedAt: mail ? null : createdAt };
+    try { await s.createUser(user); } catch (e) { if (e.code === 'EXISTS') throw new HttpError(409, MSG.emailTaken); throw e; }
+    const old = await currentAuth(req, s, t);
+    if (old) await s.deleteSession(old.session.id);
+    await startSession(req, res, s, user.id, clock());
+    if (mail) background(`confirmation mail to ${maskEmail(email)}`, () => mailCode(s, user, 'verify', clock()));
+    return sendJson(res, 201, await meFor(s, user, `u:${user.id}`, false, clock()));
   }
 
   if (route === 'POST /login') {
@@ -344,85 +397,163 @@ async function handle(req, res, sub) {
     const key = `${clientIp(req)}|${email}`;
     if (isLimited(loginFailures, key, LOGIN_FAILS)) throw new HttpError(429, MSG.tooManyLogins);
     const password = typeof body.password === 'string' && body.password.length <= 200 ? body.password : '';
-    const user = email ? s.userByEmail(email) : undefined;
+    const user = email ? await s.userByEmail(email) : undefined;
     const ok = await verifyPassword(password, user ? user.password : await getDummyHash());
     if (!user || !ok || !password) { hit(loginFailures, key, LOGIN_FAILS); throw new HttpError(401, MSG.badLogin); }
     loginFailures.delete(key);
-    const old = currentAuth(req, s, t);
-    if (old) s.deleteSession(old.session.id);
-    startSession(req, res, s, user.id, clock());
-    return sendJson(res, 200, meFor(s, user, `u:${user.id}`, false, clock()));
+    const old = await currentAuth(req, s, t);
+    if (old) await s.deleteSession(old.session.id);
+    await startSession(req, res, s, user.id, clock());
+    return sendJson(res, 200, await meFor(s, user, `u:${user.id}`, false, clock()));
   }
 
   if (route === 'POST /logout') {
     await readBody(req);
-    const auth = currentAuth(req, s, t);
-    if (auth) s.deleteSession(auth.session.id);
+    const auth = await currentAuth(req, s, t);
+    if (auth) await s.deleteSession(auth.session.id);
     clearSessionCookie(req, res);
     return sendJson(res, 200, { signedOut: true });
   }
 
   if (route === 'POST /profile') {
-    const { user } = requireUser(req, s, t);
+    const { user } = await requireUser(req, s, t);
     const name = cleanName((await readBody(req)).name);
-    s.setUserName(user.id, name);
+    await s.setUserName(user.id, name);
     return sendJson(res, 200, { user: publicUser({ ...user, name }) });
   }
 
   if (route === 'POST /password') {
-    const { user, session } = requireUser(req, s, t);
+    const { user, session } = await requireUser(req, s, t);
     const body = await readBody(req);
     await checkOwnPassword(req, user, body.current, MSG.wrongCurrent);
     const next = checkNewPassword(body.next);
-    s.setUserPassword(user.id, await hashPassword(next));
-    const signedOutOthers = s.deleteUserSessions(user.id, session.id);
+    const signedOutOthers = await s.changePassword(user.id, await hashPassword(next), session.id);
     return sendJson(res, 200, { signedOutOthers });
   }
 
+  // ----- confirming the address -----
+  if (route === 'POST /verify/send') {
+    const { user } = await requireUser(req, s, t);
+    await readBody(req);
+    if (user.verifiedAt != null) throw new HttpError(409, MSG.confirmed);
+    if (!mailReady()) throw new HttpError(503, MSG.noMail);
+    const ip = clientIp(req);
+    if (isLimited(codeSends, ip, CODE_SENDS)) throw new HttpError(429, MSG.tooManyCodes);
+    hit(codeSends, ip, CODE_SENDS);
+    let out;
+    try { out = await mailCode(s, user, 'verify', t); }
+    catch (e) {
+      if (e?.code === 'STORE_DOWN') throw e;
+      console.error(`[accounts] confirmation mail to ${maskEmail(user.email)} failed: ${e?.message || e}`);
+      throw new HttpError(503, MSG.mailFailed);
+    }
+    if (!out.sent) throw waitError(out.waitMs);
+    return sendJson(res, 200, { sent: true, waitSeconds: Math.ceil(out.waitMs / 1000) });
+  }
+
+  if (route === 'POST /verify') {
+    const { user } = await requireUser(req, s, t);
+    const body = await readBody(req);
+    if (user.verifiedAt != null) return sendJson(res, 200, { user: publicUser(user), credits: await creditsFor(s, `u:${user.id}`, false, t, ACCOUNT_DAILY) });
+    const key = `${clientIp(req)}|${user.id}`;
+    if (isLimited(codeFails, key, CODE_FAILS)) throw new HttpError(429, MSG.tooManyTries);
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
+    const ok = /^\d{6}$/.test(code) && await s.useMailCode(user.id, 'verify', codeHash(user.id, 'verify', code), t, CODE_TRIES);
+    if (!ok) { hit(codeFails, key, CODE_FAILS); throw new HttpError(400, MSG.badCode); }
+    const { balance } = await s.confirmEmail(user.id, t, utcDay(t), ALLOWANCE(), { refresh: randomUUID(), confirm: randomUUID() });
+    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: t }), credits: creditsShape(balance, ACCOUNT_DAILY, false, t) });
+  }
+
+  // ----- a forgotten password -----
+  if (route === 'POST /password/forgot') {
+    const body = await readBody(req);
+    if (!mailReady()) throw new HttpError(503, MSG.noMailReset);
+    const email = cleanEmail(body.email);
+    const ip = clientIp(req);
+    if (isLimited(codeSends, ip, CODE_SENDS)) throw new HttpError(429, MSG.tooManyCodes);
+    hit(codeSends, ip, CODE_SENDS);
+    // The answer never waits for the lookup or the mail, so it is the same, and as fast, for every address.
+    background(`reset mail to ${maskEmail(email)}`, async () => {
+      const user = await s.userByEmail(email);
+      if (user) await mailCode(s, user, 'reset', t);
+    });
+    return sendJson(res, 200, { sent: true });
+  }
+
+  if (route === 'POST /password/reset') {
+    const body = await readBody(req);
+    const email = cleanEmail(body.email);
+    const password = checkNewPassword(body.password);
+    const key = `${clientIp(req)}|${email}`;
+    if (isLimited(codeFails, key, CODE_FAILS)) throw new HttpError(429, MSG.tooManyTries);
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
+    // The same work for a known and an unknown address: hash, one lookup, one code check.
+    const hash = await hashPassword(password);
+    const user = await s.userByEmail(email);
+    const id = user ? user.id : '-';
+    const ok = /^\d{6}$/.test(code) && await s.useMailCode(id, 'reset', codeHash(id, 'reset', code), t, CODE_TRIES);
+    if (!user || !ok) { hit(codeFails, key, CODE_FAILS); throw new HttpError(400, MSG.badCode); }
+    const old = await currentAuth(req, s, t);
+    if (old && old.user.id !== user.id) await s.deleteSession(old.session.id);
+    const { raw, session } = newSession(req, user.id, t);
+    const { balance } = await s.resetPassword(user.id, hash, session, t, utcDay(t), ALLOWANCE(), { refresh: randomUUID(), confirm: randomUUID() });
+    addCookie(res, cookie(req, SESSION_COOKIE, raw, SESSION_MS / 1000));
+    loginFailures.delete(`${clientIp(req)}|${email}`);
+    return sendJson(res, 200, { user: publicUser({ ...user, verifiedAt: user.verifiedAt ?? t }), credits: creditsShape(balance, ACCOUNT_DAILY, false, t) });
+  }
+
   if (route === 'GET /sessions') {
-    const { user, session } = requireUser(req, s, t);
-    const sessions = s.listSessions(user.id).filter((x) => x.expiresAt > t)
+    const { user, session } = await requireUser(req, s, t);
+    const sessions = (await s.listSessions(user.id)).filter((x) => x.expiresAt > t)
       .map((x) => ({ id: x.id, current: x.id === session.id, device: x.device, createdAt: x.createdAt, lastSeenAt: x.lastSeenAt }));
     return sendJson(res, 200, { sessions });
   }
 
   if (route === 'POST /sessions/revoke-others') {
-    const { user, session } = requireUser(req, s, t);
+    const { user, session } = await requireUser(req, s, t);
     await readBody(req);
-    return sendJson(res, 200, { signedOut: s.deleteUserSessions(user.id, session.id) });
+    return sendJson(res, 200, { signedOut: await s.deleteUserSessions(user.id, session.id) });
   }
 
   const one = /^\/sessions\/([A-Za-z0-9_-]{1,64})$/.exec(sub);
   if (one && method === 'DELETE') {
-    const { user, session } = requireUser(req, s, t);
+    const { user, session } = await requireUser(req, s, t);
     await readBody(req);
-    const target = s.listSessions(user.id).find((x) => x.id === one[1]);
+    const target = (await s.listSessions(user.id)).find((x) => x.id === one[1]);
     if (!target) throw new HttpError(404, MSG.noSession);
-    s.deleteSession(target.id);
+    await s.deleteSession(target.id);
     if (target.id === session.id) clearSessionCookie(req, res);
     return sendJson(res, 200, { signedOut: 1, current: target.id === session.id });
   }
 
   if (route === 'GET /credits') {
-    const { auth, owner, guest } = identify(req, res, s, t);
-    const credits = creditsFor(s, owner, guest, t);
-    return sendJson(res, 200, { credits, ledger: s.ledger(owner, 50), signedIn: Boolean(auth) });
+    const { auth, owner, guest, allowance } = await identify(req, res, s, t);
+    const credits = await creditsFor(s, owner, guest, t, allowance);
+    return sendJson(res, 200, { credits, ledger: await s.ledger(owner, 50), signedIn: Boolean(auth) });
   }
 
   if (route === 'DELETE ') {
-    const { user } = requireUser(req, s, t);
+    const { user } = await requireUser(req, s, t);
     const body = await readBody(req);
     await checkOwnPassword(req, user, body.password, MSG.wrongPassword);
-    s.tx(() => s.deleteUser(user.id));
+    await s.deleteUser(user.id);
     clearSessionCookie(req, res);
     return sendJson(res, 200, { deleted: true });
   }
 
   if (await syncRoutes(req, res, sub, method, s, t, SYNC_HELPERS)) return;
 
-  const known = ['/me', '/signup', '/login', '/logout', '/profile', '/password', '/sessions', '/sessions/revoke-others', '/credits', ''];
+  const known = ['/me', '/signup', '/login', '/logout', '/profile', '/password', '/sessions', '/sessions/revoke-others', '/credits', '', '/verify', '/verify/send', '/password/forgot', '/password/reset'];
   if (known.includes(sub) || one) throw new HttpError(405, MSG.method);
   throw new HttpError(404, MSG.notFound);
+}
+
+/** The signed-in user for a request, { id, name, email }, or null. For other modules. Never throws. */
+export async function signedInUser(req) {
+  try {
+    const auth = await currentAuth(req, getStore(), clock());
+    return auth ? { id: auth.user.id, name: auth.user.name, email: auth.user.email } : null;
+  } catch { return null; }
 }
 
 const SYNC_HELPERS = { HttpError, MSG, sendJson, readBody, requireUser, currentAuth, startSession, meFor, addCookie, parseCookies, clientIp, describeDevice, isHttps };
@@ -435,9 +566,12 @@ export async function accountRoutes(req, res, url) {
   try {
     await handle(req, res, sub);
   } catch (e) {
-    const status = e instanceof HttpError ? e.status : 500;
+    const down = e?.code === 'STORE_DOWN';
+    const status = e instanceof HttpError ? e.status : down ? 503 : 500;
+    if (down) console.error(`[accounts] the account store cannot be reached: ${e.message}`);
     if (status === 500) { console.error('[accounts]', e?.message || e); res.sabiError = e; } // reported as $error by the server's status watch
-    if (!res.headersSent) sendJson(res, status, { error: status === 500 ? MSG.server : e.message });
+    const message = status === 500 ? MSG.server : down ? MSG.storeDown : e.message;
+    if (!res.headersSent) sendJson(res, status, { error: message, ...(e instanceof HttpError && e.extra ? e.extra : {}) });
     else if (!res.writableEnded) res.end();
   }
   return true;

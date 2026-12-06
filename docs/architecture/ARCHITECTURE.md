@@ -10,7 +10,8 @@ Sabi is three programs and one shared library.
                          │  accounts + sync   /api/account/…        │
    browser  ───────────► │  pictures + facts  /api/media/…          │ ──► AI providers (Groq, DeepSeek)
    (src/, React)         │  helper planner    /api/helper/…         │ ──► voices (ElevenLabs, Azure, YarnGPT)
-                         │  SQLite: data/sabi.db                    │ ──► Wikipedia / Wikimedia Commons
+                         │  accounts: data/sabi.db (local), or      │ ──► Wikipedia / Wikimedia Commons
+                         │  Cloudflare D1 (website)                 │ ──► Cloudflare Worker: D1 + mail
                          └──────────────────────────────────────────┘
                                          ▲
                                          │ the same web app, loaded in a window
@@ -51,7 +52,8 @@ Plain `node:http`, no framework. One process serves the API and, with `--serve-d
 | `index.mjs` | routing, the AI provider list with fallback, voices and audio cache, `/api/explore` |
 | `explore.mjs` | the teaching prompts: plan, class, levels, ways of teaching |
 | `helper.mjs` | the planner for the desktop app: one step, a lesson plan, a question, "where is it". The always-ask rules live here, in code |
-| `accounts.mjs`, `accountSync.mjs`, `store.mjs` | accounts, sessions, credits, class and settings sync, sign-in with the browser; SQLite through `node:sqlite` |
+| `accounts.mjs`, `accountSync.mjs`, `store.mjs` | accounts, sessions, credits, class and settings sync, sign-in with the browser, confirming an address, resetting a password; SQLite through `node:sqlite` |
+| `remoteStore.mjs`, `mail.mjs` | the same account store on Cloudflare D1, and sending mail; both through the Worker on the public address |
 | `media.mjs` | a short fact summary (Wikipedia) and pictures (Wikimedia Commons) for a class |
 
 AI providers are tried in order with a fallback: Groq first, DeepSeek as backup. Keys are only on the server.
@@ -71,7 +73,18 @@ Electron. It has no interface of its own: its windows load the web app from the 
 
 The website is **https://sabi.oladapo.dev**. The domain is on Cloudflare: a small Worker (`infra/cloudflare-proxy`) is attached to that name and passes every request on to the deployment on Vercel, telling the server who the visitor really is with a shared key (`server/proxy.mjs`).
 
-`api/index.mjs` wraps the server for Vercel (`vercel.json`). Accounts use SQLite on local disk, so a hosted deployment needs a persistent disk or a different store; that work is not done (see [Status](../STATUS.md)).
+`api/index.mjs` wraps the server for Vercel (`vercel.json`). Vercel's disk does not last, so the website keeps accounts somewhere else:
+
+```
+   browser ──► Worker (sabi.oladapo.dev) ──► server on Vercel
+                  ▲                              │
+                  └── /__sabi/db, /__sabi/mail ──┘   (only with the key SABI_CLOUD_KEY = CLOUD_KEY)
+                  │
+                  ├── D1 database "sabi": accounts, sessions, credits, classes, settings
+                  └── Email Service: codes to confirm an address and to reset a password
+```
+
+The server calls the same Worker back on internal routes. Each call runs a batch of SQL statements as one transaction, or sends one mail. With `SABI_CLOUD_URL` and `SABI_CLOUD_KEY` set, the server uses them; without them it uses the local file, as on a computer. Steps: [infra/cloudflare-proxy/README.md](../../infra/cloudflare-proxy/README.md).
 
 ## Design choices worth knowing
 

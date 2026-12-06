@@ -102,6 +102,10 @@
 .ax-hero-sabi .ax-bubble { margin-bottom: 18px; }
 .ax-hero-h { margin: 0 0 var(--space-4); font-size: clamp(40px, 6.2vw, 68px); }
 .ax-hero-ask { max-width: 720px; }
+/* the way into the live voice experiment */
+.ax-talk { align-self: flex-start; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 14px; padding: 0 8px 0 16px; border-radius: 999px; background: var(--s2); color: var(--text); font: 600 15px var(--font-text); text-decoration: none; transition: background .15s; }
+.ax-talk:hover { background: var(--s3); }
+.ax-talk span { height: 28px; padding: 0 12px; border-radius: 14px; display: inline-flex; align-items: center; background: var(--c-yellow); color: #0A0A0B; font-size: 12.5px; font-weight: 650; }
 .ax-hero[data-field] .ui-ask:focus-within { border-color: var(--field); }
 .ax-hero .ax-chiprow { margin-top: var(--space-3); max-width: 760px; }
 .ax-hero-credits { margin: var(--space-3) 0 0; font-size: 14.5px; color: var(--text-2); }
@@ -181,6 +185,19 @@
 .ax-auth-form h1 { margin: 0; font-size: clamp(34px, 4.4vw, 46px); }
 .ax-auth-form .ax-sub { margin-bottom: var(--space-4); font-size: 16px; }
 .ax-field { margin-bottom: 18px; }
+/* a 6-digit code from an email */
+.ui-input.ax-code { max-width: 240px; font: 700 28px/1 var(--font-display); letter-spacing: .32em; font-variant-numeric: tabular-nums; text-align: center; padding-left: .32em; }
+.ax-confirm-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.ax-forgot { display: inline-block; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.ax-verify { margin: 0 0 22px; padding: 22px; border-radius: 22px; background: var(--c-yellow); color: #0A0A0B; }
+.ax-verify h2 { margin: 0 0 6px; font: 700 20px/1.25 var(--font-display); letter-spacing: -.01em; }
+.ax-verify > p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.5; }
+.ax-verify .ui-label, .ax-verify .ax-fine { color: #0A0A0B; }
+.ax-verify .ui-input { background: #fff; color: #0A0A0B; border-color: #0A0A0B; }
+.ax-verify .ui-btn { --b-line: #0A0A0B; --b-fg: #0A0A0B; }
+.ax-verify .ui-btn.primary { background: #0A0A0B; color: #fff; }
+.ax-verify .ax-error { color: #7A0E0E; font-weight: 600; }
+.ax-verify .ax-ok { color: #0A0A0B; font-weight: 600; }
 .ax-field .ax-fine { margin-top: 6px; }
 .ax-pw { position: relative; }
 .ax-pw .ui-input { padding-right: 52px; }

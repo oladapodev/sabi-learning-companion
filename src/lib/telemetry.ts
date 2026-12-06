@@ -10,7 +10,11 @@ interface ErrorReport { type: string; message: string; stack: string; handled: b
 interface Item { t: number; name: string; props?: Props; error?: ErrorReport }
 
 const ID = 'sabi.tid', OFF = 'sabi.telemetry';
-const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const store = {
+  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  drop: (k: string) => { try { localStorage.removeItem(k); } catch { /* private mode */ } },
+};
 const uuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 
 /** Linux, Windows, Mac, Android or iOS, from what the browser says about itself. */
@@ -41,25 +45,47 @@ let errorCount = 0;
 
 const isTest = () => { try { return (import.meta as unknown as { env?: { MODE?: string } }).env?.MODE === 'test'; } catch { return false; } };
 
-/** Are reports on for this device? Off when the person switched them off (Account, or Computer → Settings). */
+/** What the person answered when Sabi asked about reports: yes, no, or not answered yet. */
+export type Consent = 'yes' | 'no' | 'unset';
+export const consent = (): Consent => { const v = store.get(OFF); return v === 'on' ? 'yes' : v === 'off' ? 'no' : 'unset'; };
+/** Are reports on for this device? Off when the person said no (the question, Account, or Computer → Settings). */
 export const telemetryOn = () => store.get(OFF) !== 'off';
-/** The switch. Turning it off sends one last event (so we can count how many say no) and then nothing. */
+/** The switch, and the answer to the question. No: one last event (so we can count how many say no), then nothing.
+ * Yes: from now on the device keeps one id, and the reports of a signed-in person are linked to their account. */
 export function setTelemetry(on: boolean) {
-  if (!on && telemetryOn()) { track('telemetry_off'); flush(); }
+  const before = consent();
+  if (!on && before !== 'no') { track('telemetry_off'); flush(); }
   store.set(OFF, on ? 'on' : 'off');
-  if (!on) queue = [];
+  if (!on) { queue = []; store.drop(ID); linked = false; }
+  else if (before !== 'yes') { track('telemetry_on'); for (const fn of onYes) { try { fn(); } catch { /* never break the app */ } } }
 }
+const onYes = new Set<() => void>();
+/** Run something when the person says yes to reports (used to link the account that is already signed in). */
+export function onConsent(fn: () => void) { onYes.add(fn); return () => { onYes.delete(fn); }; }
+let linked = false;
+/** A person is signed in: tell the server once per visit, so their reports are linked to the account.
+ * Only after a yes. The server reads who it is from the sign-in cookie; nothing about the person is sent from here. */
+export function linkAccount() {
+  if (linked || consent() !== 'yes') return;
+  linked = true;
+  track('account_linked'); flush();
+}
+/** The person signed out: the next sign-in is linked again. */
+export function unlinkAccount() { linked = false; }
 
 function ctx() {
   const ua = navigator.userAgent, desktop = !!(window as unknown as { sabi?: unknown }).sabi;
-  let id = store.get(ID);
-  if (!id) { id = uuid(); store.set(ID, id); }
+  // Before a yes nothing is kept on the device: the id lasts for this visit only.
+  const agreed = consent() === 'yes';
+  let id = agreed ? store.get(ID) : null;
+  if (agreed && !id) { id = uuid(); store.set(ID, id); }
+  if (!agreed) { if (store.get(ID)) store.drop(ID); id = session; }
   const dpr = window.devicePixelRatio || 1;
   return {
     app: desktop ? 'desktop' : 'web',
     version: typeof __SABI_VERSION__ === 'string' ? __SABI_VERSION__ : 'dev',
     build: typeof __SABI_BUILD__ === 'string' ? __SABI_BUILD__ : 'dev',
-    id, session, os: osOf(ua), browser: browserOf(ua),
+    id, session, ...(agreed ? { consent: 'yes' } : {}), os: osOf(ua), browser: browserOf(ua),
     ...(/Electron\/([\d.]+)/.exec(ua) ? { electron: /Electron\/([\d.]+)/.exec(ua)![1] } : {}),
     screen: `${Math.round(screen.width * dpr)}x${Math.round(screen.height * dpr)}`,
     lang: navigator.language || '', theme: document.documentElement.dataset.theme || '',
@@ -135,4 +161,4 @@ export function initTelemetry() {
 }
 
 /** For tests only: catch what would be sent, and start from nothing. */
-export function __testTransport(fn: ((body: string) => void) | null) { transport = fn; queue = []; seenErrors.clear(); errorCount = 0; clearTimeout(timer); timer = 0; }
+export function __testTransport(fn: ((body: string) => void) | null) { transport = fn; queue = []; seenErrors.clear(); errorCount = 0; clearTimeout(timer); timer = 0; linked = false; }

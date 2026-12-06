@@ -11,9 +11,10 @@ Writes to `/api/account/*` must be JSON and same-origin (the Origin header must 
 | `POST /api/explore/plan` | body: topic, level, look, way, learner → a short outline of the class (chapters). No credit is charged |
 | `POST /api/explore` | body: topic, level, look, way, learner, optional outline and note → the class as a stream of JSON lines, one beat per line. Charges one credit just before the stream starts; answers `402` with a plain message when none are left |
 | `POST /api/tutor` | a learner's question inside the guided lesson → a short answer |
-| `GET /api/status` | which voice and AI providers are set up (no keys) |
+| `GET /api/status` | which voice and AI providers are set up, whether accounts are open (`accounts`) and whether talking with Sabi is on (`live`). No keys |
 | `GET /api/warm` | wakes the providers so the first class starts faster |
 | `POST /api/t` | usage and error reports from the apps. Always answers `204`. See [the telemetry reference](TELEMETRY.md) |
+| `POST /api/live/token` | Talk with Sabi (the live voice experiment). Body: topic, level, look, model, learner → `{ token, url, model, maxSeconds }`: a token good for one talk of up to 10 minutes, with Sabi's rules and the board tool locked into it. The browser then talks to the Gemini Live API directly. Charges one credit (`402` when none are left); `503` where the experiment is off |
 
 See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a beat.
 
@@ -37,7 +38,7 @@ See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a bea
 
 | Route | Needs sign-in | What it does |
 |---|---|---|
-| `GET /api/account/me` | no | who is signed in (or the guest), with credits |
+| `GET /api/account/me` | no | `{ user, credits, persistent, mail }`: who is signed in (or `user: null` for a guest), with credits. `user.verified` says whether the address is confirmed; `mail` says whether this server can send mail |
 | `POST /api/account/signup` | no | `{ name, email, password }` → account and session |
 | `POST /api/account/login` | no | `{ email, password }` → session |
 | `POST /api/account/logout` | yes | ends this session |
@@ -48,6 +49,12 @@ See [Teaching engine](../architecture/TEACHING_ENGINE.md) for the shape of a bea
 | `POST /api/account/sessions/revoke-others` | yes | sign every other device out |
 | `GET /api/account/credits` | no | balance, daily allowance, when more come back, the ledger |
 | `DELETE /api/account` | yes | delete the account (needs the password) |
+| `POST /api/account/verify/send` | yes | mails a new 6-digit code to confirm the address → `{ sent: true, waitSeconds }`. `409` when already confirmed, `429` with `waitSeconds` when a code went less than a minute ago (or 5 in the last hour), `503` when the server cannot send mail |
+| `POST /api/account/verify` | yes | `{ code }` → `{ user, credits }`. The account then gets 20 classes a day, topped up the same day. `400` for a wrong or ended code |
+| `POST /api/account/password/forgot` | no | `{ email }` → always `{ sent: true }`, whether or not the address has an account. A code is mailed when it has one. `503` when the server cannot send mail |
+| `POST /api/account/password/reset` | no | `{ email, code, password }` → `{ user, credits }` and a session here. Every other session of the account is signed out, and the address counts as confirmed. A wrong code, an ended code and an unknown address all get the same `400` |
+
+A `user` is `{ id, name, email, createdAt, verified }`. Credits are `{ balance, dailyAllowance, resetsAt, guest }`. When the account store cannot be reached, account routes answer `503` with a plain sentence; classes still start.
 
 ### Sync
 

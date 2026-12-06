@@ -1,12 +1,12 @@
 /** Hash routes for the app. Empty hash = landing page; `#/` = Learn. Pure, so it is unit tested. */
-export type Page = 'welcome' | 'learn' | 'classes' | 'lessons' | 'explore' | 'lesson' | 'replay' | 'signin' | 'signup' | 'account' | 'sessions' | 'credits' | 'start' | 'computer' | 'bar' | 'link';
+export type Page = 'welcome' | 'learn' | 'classes' | 'lessons' | 'explore' | 'lesson' | 'replay' | 'signin' | 'signup' | 'account' | 'sessions' | 'credits' | 'start' | 'computer' | 'bar' | 'link' | 'live';
 /** `id`: the replay id, the onboarding step to open (#/start/2), or the sign-in code (#/link/<code>). */
 export interface Route { page: Page; id?: string }
 export type Tab = 'learn' | 'classes' | 'lessons' | 'account' | 'computer';
 
 const SIMPLE: Record<string, Page> = {
   '': 'learn', classes: 'classes', replays: 'classes', lessons: 'lessons', explore: 'explore', lesson: 'lesson',
-  signin: 'signin', signup: 'signup', account: 'account', 'account/sessions': 'sessions', 'account/credits': 'credits', welcome: 'welcome', computer: 'computer', bar: 'bar',
+  signin: 'signin', signup: 'signup', account: 'account', 'account/sessions': 'sessions', 'account/credits': 'credits', welcome: 'welcome', computer: 'computer', bar: 'bar', live: 'live',
 };
 
 export function parseHash(hash: string): Route {
@@ -26,7 +26,7 @@ export function parseHash(hash: string): Route {
 
 const PATHS: Record<Exclude<Page, 'replay' | 'welcome' | 'start' | 'link'>, string> = {
   learn: '#/', classes: '#/classes', lessons: '#/lessons', explore: '#/explore', lesson: '#/lesson',
-  signin: '#/signin', signup: '#/signup', account: '#/account', sessions: '#/account/sessions', credits: '#/account/credits', computer: '#/computer', bar: '#/bar',
+  signin: '#/signin', signup: '#/signup', account: '#/account', sessions: '#/account/sessions', credits: '#/account/credits', computer: '#/computer', bar: '#/bar', live: '#/live',
 };
 /** The hash for a route. The landing page has no hash at all (''). */
 export function hashOf(r: Route): string {
@@ -38,7 +38,7 @@ export function hashOf(r: Route): string {
 }
 
 /** Class screens fill the window and have their own back button, so the app bars are hidden. */
-export const isStage = (p: Page) => p === 'explore' || p === 'lesson' || p === 'replay';
+export const isStage = (p: Page) => p === 'explore' || p === 'lesson' || p === 'replay' || p === 'live';
 export const isAuth = (p: Page) => p === 'signin' || p === 'signup';
 /** Pages that show the first-time questions (#/start) to someone who has not answered or skipped them. Never class screens or sign-in. */
 export const asksFirst = (p: Page) => p === 'learn' || p === 'classes' || p === 'lessons' || p === 'account' || p === 'sessions' || p === 'credits';

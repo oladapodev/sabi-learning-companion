@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Play, RotateCcw } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Mic, Play, RotateCcw } from 'lucide-react';
 import type { Prefs } from '../App';
 import { FIELDS, fieldOf, type FieldId } from '../../shared/fields.mjs';
 import { hasSavedLesson } from '../engine/useSession';
@@ -15,7 +15,7 @@ import { ClassCard, useLibrary } from './pages/ClassList';
 import type { Nav } from './Shell';
 
 /** Learn: the app's home. One big ask, the fields as colour tiles, then your last classes and the guided lesson. */
-export function Home({ prefs, onStart, onExplore, onOpenReplay, onNav }: { prefs: Prefs; onExplore: (topic: string) => void; onStart: (fresh: boolean) => void; onOpenReplay: (id: string) => void; onNav: Nav }) {
+export function Home({ prefs, onStart, onExplore, onOpenReplay, onNav, live = false }: { prefs: Prefs; /** talking with Sabi (the live voice experiment) is on */ live?: boolean; onExplore: (topic: string) => void; onStart: (fresh: boolean) => void; onOpenReplay: (id: string) => void; onNav: Nav }) {
   const { user, credits } = useAccount();
   const saved = hasSavedLesson();
   const going = !!saved && !saved.finished;
@@ -42,6 +42,7 @@ export function Home({ prefs, onStart, onExplore, onOpenReplay, onNav }: { prefs
           {who && <p className="ax-hi">Hi {who}.</p>}
           <h1 id="learn-h" className="ax-hero-h">What do you want to <span className="ax-key">learn</span>?</h1>
           <div ref={askRef} className="ax-hero-ask"><AskBox id="learn-ask" onAsk={onExplore} value={text} onChange={setText} placeholder={f ? `For example: ${f.examples[0]}` : 'Type a topic or a question'} /></div>
+          {live && <a className="ax-talk" href="#/live" onClick={link('#/live')}><Mic size={17} aria-hidden /> Talk with Sabi <span>Experiment</span></a>}
         </div>
       </section>
 
