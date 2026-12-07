@@ -183,7 +183,7 @@ Start at **[docs/README.md](docs/README.md)**.
 
 Said plainly, because a judge or a user should not have to find out:
 
-- The desktop app is furthest along on Linux (GNOME). On Windows it installs and runs, and the helper that clicks for you has crashed for some people. That is not fixed yet. There is no Mac build.
+- The desktop app is furthest along on Linux (GNOME). On Windows it installs and runs, and the helper that clicks for you has crashed for some people. That is not fixed yet. Mac installers can be built, but they have not been run on a Mac and Sabi cannot see or control a Mac's screen yet.
 - Teach me finds most controls, but not icon-only buttons in every app.
 - An AI teacher can be wrong. Sabi keeps to a reference summary and simple claims, and it is still not a replacement for a qualified teacher.
 - Talking with Sabi is an experiment and is open only to people the owner allows, because each talk costs money.
