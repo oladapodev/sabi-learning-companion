@@ -4,7 +4,7 @@
 
 Sabi is a teacher. Ask about anything and it explains it out loud while it draws the lesson on a board, checks that you followed, and answers when you cut in. On your computer it teaches you your own software: it rings the buttons on your real screen and says what each one is for.
 
-**[Try it now: sabi.oladapo.dev](https://sabi.oladapo.dev)** · no account needed · [Download the desktop app](https://github.com/oladapodev/sabi-releases/releases/latest) (Windows, Linux)
+**[Try it now: sabi.oladapo.dev](https://sabi.oladapo.dev)** · no account needed · **[Watch the 2-minute film](https://youtu.be/u7iP3Hlolw0)** · [Download the desktop app](https://github.com/oladapodev/sabi-releases/releases/latest) (Windows, Linux)
 
 ![Sabi teaching a class: it talks and the board fills in as it speaks](docs/screens/class-film.webp)
 
