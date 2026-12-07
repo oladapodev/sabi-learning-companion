@@ -1,5 +1,7 @@
 // Bounded comparison, uses existing server-side credentials, never prints them.
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { exploreMessages, beatLine } from '../server/explore.mjs';
 for (const line of fs.readFileSync('.env','utf8').split(/\r?\n/)) {
  const m=line.match(/^([A-Z0-9_]+)=(.*)$/); if(m && !process.env[m[1]])process.env[m[1]]=m[2].replace(/^["']|["']$/g,'');
@@ -10,7 +12,7 @@ const candidates=[
  {name:'deepseek-pro',model:'deepseek-v4-pro',url:'https://api.deepseek.com/chat/completions',key:process.env.DEEPSEEK_API_KEY,extra:{thinking:{type:'disabled'}}},
 ].filter(c=>c.key);
 const topics=['How does a backend handle a website request?','How does sunlight help a plant grow?'];
-const out=process.env.SABI_EVAL_OUT || '/home/dev/.jcode/scratch/sabi-teacher-comparison.json';
+const out=process.env.SABI_EVAL_OUT || path.join(os.tmpdir(), 'sabi-teacher-comparison.json');
 const results=[];
 for(const topic of topics){
  await Promise.all(candidates.map(async c=>{
